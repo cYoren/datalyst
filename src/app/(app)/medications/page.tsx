@@ -28,7 +28,7 @@ function remainingLevel(medication: Medication, now: number) {
 }
 
 export default function MedicationsPage() {
-    const { data, mutate } = useSWR<Medication[]>('/api/medications', fetcher);
+    const { data, error: loadError, mutate } = useSWR<Medication[]>('/api/medications', fetcher);
     const [showForm, setShowForm] = useState(false);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [name, setName] = useState('');
@@ -99,7 +99,7 @@ export default function MedicationsPage() {
                 <Button onClick={() => setShowForm((open) => !open)}>{showForm ? 'Close' : 'Add medication'}</Button>
             </header>
 
-            {error && <p role="alert" className="text-sm text-[var(--color-error)]">{error}</p>}
+            {(error || loadError) && <p role="alert" className="text-sm text-[var(--color-error)]">{error || 'Could not load medications. Try again later.'}</p>}
 
             {showForm && (
                 <Card className="p-5 sm:p-6">

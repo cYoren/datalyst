@@ -10,25 +10,30 @@ const doseSchema = z.object({
 });
 
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
-    const user = await getAuthenticatedUser();
-    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    const { id } = await context.params;
+    try {
+        const user = await getAuthenticatedUser();
+        if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        const { id } = await context.params;
 
-    const medication = await prisma.medication.findFirst({ where: { id, userId: user.id } });
-    if (!medication) return NextResponse.json({ error: 'Medication not found' }, { status: 404 });
+        const medication = await prisma.medication.findFirst({ where: { id, userId: user.id } });
+        if (!medication) return NextResponse.json({ error: 'Medication not found' }, { status: 404 });
 
-    const parsed = doseSchema.safeParse(await request.json().catch(() => null));
-    if (!parsed.success) return NextResponse.json({ error: parsed.error.issues }, { status: 400 });
+        const parsed = doseSchema.safeParse(await request.json().catch(() => null));
+        if (!parsed.success) return NextResponse.json({ error: parsed.error.issues }, { status: 400 });
 
-    const dose = await prisma.medicationDose.create({
-        data: {
-            userId: user.id,
-            medicationId: medication.id,
-            amount: parsed.data.amount,
-            takenAt: parsed.data.takenAt ? new Date(parsed.data.takenAt) : undefined,
-            note: parsed.data.note ?? null,
-        },
-    });
+        const dose = await prisma.medicationDose.create({
+            data: {
+                userId: user.id,
+                medicationId: medication.id,
+                amount: parsed.data.amount,
+                takenAt: parsed.data.takenAt ? new Date(parsed.data.takenAt) : undefined,
+                note: parsed.data.note ?? null,
+            },
+        });
 
-    return NextResponse.json(dose, { status: 201 });
+        return NextResponse.json(dose, { status: 201 });
+    } catch (error) {
+        console.error('Medication dose failed:', error);
+        return NextResponse.json({ error: 'Authentication service unavailable' }, { status: 503 });
+    }
 }
