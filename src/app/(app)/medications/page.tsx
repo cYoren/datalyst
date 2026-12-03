@@ -35,6 +35,8 @@ export default function MedicationsPage() {
     const [genericName, setGenericName] = useState('');
     const [halfLifeHours, setHalfLifeHours] = useState('');
     const [doseUnit, setDoseUnit] = useState('mg');
+    const [supplyQuantity, setSupplyQuantity] = useState('');
+    const [supplyUnit, setSupplyUnit] = useState('tablets');
     const [doseAmount, setDoseAmount] = useState('');
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -56,6 +58,8 @@ export default function MedicationsPage() {
                 genericName: genericName || null,
                 halfLifeHours: halfLifeHours ? Number(halfLifeHours) : null,
                 doseUnit,
+                supplyQuantity: supplyQuantity ? Number(supplyQuantity) : null,
+                supplyUnit: supplyUnit || null,
             }),
         });
         if (!response.ok) setError('Could not save medication. Check the fields and try again.');
@@ -66,6 +70,7 @@ export default function MedicationsPage() {
             setName('');
             setGenericName('');
             setHalfLifeHours('');
+            setSupplyQuantity('');
             setShowForm(false);
         }
         setSaving(false);
@@ -108,6 +113,8 @@ export default function MedicationsPage() {
                         <label className="text-sm text-[var(--text-secondary)]">Generic name<input value={genericName} onChange={(event) => setGenericName(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
                         <label className="text-sm text-[var(--text-secondary)]">Half-life in hours<input type="number" min="0.01" step="0.01" value={halfLifeHours} onChange={(event) => setHalfLifeHours(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
                         <label className="text-sm text-[var(--text-secondary)]">Dose unit<input value={doseUnit} onChange={(event) => setDoseUnit(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
+                        <label className="text-sm text-[var(--text-secondary)]">Supply quantity<input type="number" min="0" step="1" value={supplyQuantity} onChange={(event) => setSupplyQuantity(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
+                        <label className="text-sm text-[var(--text-secondary)]">Supply unit<input value={supplyUnit} onChange={(event) => setSupplyUnit(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
                         <div className="sm:col-span-2"><Button type="submit" isLoading={saving}>Save medication</Button></div>
                     </form>
                 </Card>
@@ -128,7 +135,7 @@ export default function MedicationsPage() {
                     {selected && (
                         <Card className="p-5 sm:p-6">
                             <div className="flex flex-wrap items-start justify-between gap-4">
-                                <div><h2 className="text-xl font-semibold text-[var(--text-primary)]">{selected.name}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{selected.halfLifeHours ? `Estimated half-life: ${selected.halfLifeHours} hours` : 'Add a half-life to estimate remaining level.'}</p></div>
+                                <div><h2 className="text-xl font-semibold text-[var(--text-primary)]">{selected.name}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{selected.halfLifeHours ? `Estimated half-life: ${selected.halfLifeHours} hours` : 'Add a half-life to estimate remaining level.'}</p><p className="mt-1 text-xs text-[var(--text-tertiary)]">{selected.supplyQuantity === null || selected.supplyQuantity === undefined ? 'Supply not added' : `${selected.supplyQuantity} ${selected.supplyUnit || 'units'} in supply`}</p></div>
                                 {level !== null && <div className="text-right"><span className="block text-xs text-[var(--text-tertiary)]">Estimated level now</span><strong className="text-2xl tabular-nums text-[var(--text-primary)]">{level.toFixed(1)} {selected.doseUnit}</strong></div>}
                             </div>
                             <form onSubmit={logDose} className="mt-6 flex flex-wrap gap-2"><input required type="number" min="0.01" step="0.01" value={doseAmount} onChange={(event) => setDoseAmount(event.target.value)} placeholder={`Dose (${selected.doseUnit})`} className="h-11 min-w-0 flex-1 rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /><Button type="submit" isLoading={saving}>Log dose</Button></form>
