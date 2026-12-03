@@ -12,7 +12,7 @@ type Medication = { id: string; name: string; doseUnit: string; halfLifeHours?: 
 function levelAt(medication: Medication, now: number) {
     if (!medication.halfLifeHours) return null;
     return medication.doses.reduce((total, dose) => {
-        const elapsedHours = Math.max(0, (Date.now() - new Date(dose.takenAt).getTime()) / 3_600_000);
+        const elapsedHours = Math.max(0, (now - new Date(dose.takenAt).getTime()) / 3_600_000);
         return total + dose.amount * Math.pow(0.5, elapsedHours / medication.halfLifeHours!);
     }, 0);
 }
