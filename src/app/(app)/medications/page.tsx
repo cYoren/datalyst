@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import useSWR from 'swr';
-import { fetcher } from '@/lib/hooks';
+import { fetcher, useHabits } from '@/lib/hooks';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 
@@ -17,6 +17,8 @@ type Medication = {
     supplyQuantity?: number | null;
     supplyUnit?: string | null;
     doses: Dose[];
+    symptomTracker?: { id: string; name: string; entries: Array<{ logicalDate: string; subvariableEntries: Array<{ numericValue: number; rawValue?: string | null }> }> } | null;
+    labTracker?: { id: string; name: string; entries: Array<{ logicalDate: string; subvariableEntries: Array<{ numericValue: number; rawValue?: string | null }> }> } | null;
 };
 
 function remainingLevel(medication: Medication, now: number) {
@@ -27,8 +29,16 @@ function remainingLevel(medication: Medication, now: number) {
     }, 0);
 }
 
+function latestTrackerValue(tracker?: Medication['symptomTracker']) {
+    const entry = tracker?.entries[0];
+    const value = entry?.subvariableEntries[0];
+    if (!entry || !value) return 'No linked data yet';
+    return `${value.rawValue ?? value.numericValue} on ${new Date(entry.logicalDate).toLocaleDateString()}`;
+}
+
 export default function MedicationsPage() {
     const { data, error: loadError, mutate } = useSWR<Medication[]>('/api/medications', fetcher);
+    const { habits } = useHabits();
     const [showForm, setShowForm] = useState(false);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [name, setName] = useState('');
@@ -37,6 +47,8 @@ export default function MedicationsPage() {
     const [doseUnit, setDoseUnit] = useState('mg');
     const [supplyQuantity, setSupplyQuantity] = useState('');
     const [supplyUnit, setSupplyUnit] = useState('tablets');
+    const [symptomTrackerId, setSymptomTrackerId] = useState('');
+    const [labTrackerId, setLabTrackerId] = useState('');
     const [doseAmount, setDoseAmount] = useState('');
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -60,6 +72,8 @@ export default function MedicationsPage() {
                 doseUnit,
                 supplyQuantity: supplyQuantity ? Number(supplyQuantity) : null,
                 supplyUnit: supplyUnit || null,
+                symptomTrackerId: symptomTrackerId || null,
+                labTrackerId: labTrackerId || null,
             }),
         });
         if (!response.ok) setError('Could not save medication. Check the fields and try again.');
@@ -71,6 +85,8 @@ export default function MedicationsPage() {
             setGenericName('');
             setHalfLifeHours('');
             setSupplyQuantity('');
+            setSymptomTrackerId('');
+            setLabTrackerId('');
             setShowForm(false);
         }
         setSaving(false);
@@ -115,6 +131,8 @@ export default function MedicationsPage() {
                         <label className="text-sm text-[var(--text-secondary)]">Dose unit<input value={doseUnit} onChange={(event) => setDoseUnit(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
                         <label className="text-sm text-[var(--text-secondary)]">Supply quantity<input type="number" min="0" step="1" value={supplyQuantity} onChange={(event) => setSupplyQuantity(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
                         <label className="text-sm text-[var(--text-secondary)]">Supply unit<input value={supplyUnit} onChange={(event) => setSupplyUnit(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
+                        <label className="text-sm text-[var(--text-secondary)]">Symptom tracker<select value={symptomTrackerId} onChange={(event) => setSymptomTrackerId(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]"><option value="">Choose later</option>{habits.map((habit) => <option key={habit.id} value={habit.id}>{habit.name}</option>)}</select></label>
+                        <label className="text-sm text-[var(--text-secondary)]">Lab tracker<select value={labTrackerId} onChange={(event) => setLabTrackerId(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]"><option value="">Choose later</option>{habits.map((habit) => <option key={habit.id} value={habit.id}>{habit.name}</option>)}</select></label>
                         <div className="sm:col-span-2"><Button type="submit" isLoading={saving}>Save medication</Button></div>
                     </form>
                 </Card>
@@ -135,7 +153,7 @@ export default function MedicationsPage() {
                     {selected && (
                         <Card className="p-5 sm:p-6">
                             <div className="flex flex-wrap items-start justify-between gap-4">
-                                <div><h2 className="text-xl font-semibold text-[var(--text-primary)]">{selected.name}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{selected.halfLifeHours ? `Estimated half-life: ${selected.halfLifeHours} hours` : 'Add a half-life to estimate remaining level.'}</p><p className="mt-1 text-xs text-[var(--text-tertiary)]">{selected.supplyQuantity === null || selected.supplyQuantity === undefined ? 'Supply not added' : `${selected.supplyQuantity} ${selected.supplyUnit || 'units'} in supply`}</p></div>
+                                <div><h2 className="text-xl font-semibold text-[var(--text-primary)]">{selected.name}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{selected.halfLifeHours ? `Estimated half-life: ${selected.halfLifeHours} hours` : 'Add a half-life to estimate remaining level.'}</p><p className="mt-1 text-xs text-[var(--text-tertiary)]">{selected.supplyQuantity === null || selected.supplyQuantity === undefined ? 'Supply not added' : `${selected.supplyQuantity} ${selected.supplyUnit || 'units'} in supply`}</p><div className="mt-3 space-y-1 text-xs text-[var(--text-secondary)]"><p>Symptom response: {selected.symptomTracker ? `${selected.symptomTracker.name} · ${latestTrackerValue(selected.symptomTracker)}` : 'choose a tracker'}</p><p>Labs: {selected.labTracker ? `${selected.labTracker.name} · ${latestTrackerValue(selected.labTracker)}` : 'choose a tracker'}</p></div></div>
                                 {level !== null && <div className="text-right"><span className="block text-xs text-[var(--text-tertiary)]">Estimated level now</span><strong className="text-2xl tabular-nums text-[var(--text-primary)]">{level.toFixed(1)} {selected.doseUnit}</strong></div>}
                             </div>
                             <form onSubmit={logDose} className="mt-6 flex flex-wrap gap-2"><input required type="number" min="0.01" step="0.01" value={doseAmount} onChange={(event) => setDoseAmount(event.target.value)} placeholder={`Dose (${selected.doseUnit})`} className="h-11 min-w-0 flex-1 rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /><Button type="submit" isLoading={saving}>Log dose</Button></form>
