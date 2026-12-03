@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import useSWR from 'swr';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -66,15 +66,20 @@ export default function NewExperimentPage() {
             const indHabit = habits.find(h => h.id === indParam);
             const depHabit = habits.find(h => h.id === depParam);
             if (indHabit && depHabit) {
+                // eslint-disable-next-line react-hooks/set-state-in-effect
                 setName(`Does ${indHabit.name} affect ${depHabit.name}?`);
             }
         }
     }
 
     // Reset blockSize to nearest valid multiple when conditions change
-    if (conditions.length > 0 && blockSize % conditions.length !== 0) {
-        setBlockSize(conditions.length * 2);
-    }
+    useEffect(() => {
+        const n = conditions.length;
+        if (n > 0 && blockSize % n !== 0) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setBlockSize(n * 2);
+        }
+    }, [blockSize, conditions.length]);
 
     // Two ways in, one flow (ROADMAP.md A2, A4): a Lab template
     // (`?template=caffeine`) or a pattern's "Test it" (`?independent=…&dependent=…`).

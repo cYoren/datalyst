@@ -285,21 +285,10 @@ export default function DashboardPage() {
             {/* 01 Daily Check-in: the one thing a returning user opens the app for, and
                 the first thing a new one should see. */}
             <section id="daily-checkin" className="scroll-mt-20 space-y-4">
-                {habits.length > 0 && <QuickLogBar />}
+                <TodaysLogWidget />
+                {habits.length > 0 && <QuickLogBar onOpenDate={() => setIsAdHocModalOpen(true)} />}
                 {/* Days one, three and seven: a description of what they logged, no statistics. */}
                 <FirstWeekCard />
-                <TodaysLogWidget />
-                {habits.length > 0 && (
-                    <div className="flex justify-end">
-                        <button
-                            type="button"
-                            onClick={() => setIsAdHocModalOpen(true)}
-                            className="min-h-11 px-2 text-xs font-medium text-[var(--text-secondary)] underline-offset-4 hover:underline hover:text-[var(--color-accent)] transition-colors"
-                        >
-                            Missed a day? Log another date
-                        </button>
-                    </div>
-                )}
                 {/* What is still missing for a pattern, in the engine's own terms:
                     paired days for these two variables, not a global day count. */}
                 {!hasAnswer && habits.length > 0 && readinessNote && (
@@ -312,29 +301,6 @@ export default function DashboardPage() {
             </section>
 
             <TodayVsAverage />
-
-            {/* Consistency is context, not the goal: kept, but after the statistics. */}
-            {habits.length > 0 && stats && (
-                <section aria-labelledby="consistency-heading" className="space-y-4">
-                    <SectionLabel index={3} id="consistency-heading">Consistency</SectionLabel>
-                    <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        {[
-                            { label: 'Days checked in', value: String(stats.totalLoggingDays || 0), tip: "Total unique days you've checked in at least once." },
-                            { label: `Today (${stats.dailyProgress?.completed ?? 0}/${stats.dailyProgress?.total ?? 0})`, value: `${stats.dailyProgress?.percentage || 0}%` },
-                            { label: 'Weekly completion', value: `${stats.weeklyCompletion || 0}%`, tip: 'Percentage of scheduled trackers checked in this week.' },
-                            { label: 'This week', value: `${stats.weeklySummary?.daysActive || 0}/7`, tip: 'Number of days this week you logged at least one entry.' },
-                        ].map(item => (
-                            <div key={item.label} className="min-w-0 rounded-[var(--radius-card)] bg-[var(--color-bg-card)] px-4 py-3">
-                                <dt className="label-mono flex items-center gap-1">
-                                    {item.label}
-                                    {item.tip && <InfoTooltip className="max-sm:hidden" text={item.tip} />}
-                                </dt>
-                                <dd className="mt-1 font-display text-xl font-semibold tabular-nums tracking-tight text-[var(--text-primary)]">{item.value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                </section>
-            )}
 
             {habits.length > 0 && (
                 <ActivityCalendar

@@ -43,6 +43,7 @@ export default function SettingsPage() {
     if (syncedUser !== user) {
         setSyncedUser(user);
         if (user?.profile) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             setProfile({
                 name: user.profile.name || '',
                 timezone: user.profile.timezone || 'UTC',

@@ -70,8 +70,11 @@ export const HabitForm = ({ initialData, onSubmit, isSubmitting }: HabitFormProp
         if (selectedTemplate) {
             // Only update if not in edit mode (no initialData)
             if (!initialData) {
+                // eslint-disable-next-line react-hooks/set-state-in-effect
                 setName(selectedTemplate.name);
-                if (selectedTemplate.description) setDescription(selectedTemplate.description);
+                if (selectedTemplate.description) {
+                    setDescription(selectedTemplate.description);
+                }
                 setColor(selectedTemplate.color);
                 setIcon(selectedTemplate.icon);
 

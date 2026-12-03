@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const prisma = vi.hoisted(() => Object.fromEntries(
-    ['user', 'habit', 'habitEntry', 'habitTemplate', 'experiment', 'appSessionLog', 'userEvent', 'insightsCache', 'aiDailyUsage', 'studyMember', 'studyParticipant']
+    ['user', 'habit', 'habitEntry', 'habitTemplate', 'experiment', 'appSessionLog', 'userEvent', 'insightsCache', 'aiDailyUsage', 'studyMember', 'studyParticipant', 'medication']
         .map(name => [name, { findUnique: vi.fn(), findMany: vi.fn() }]),
 ));
 vi.mock('@/lib/prisma', () => ({ prisma }));
