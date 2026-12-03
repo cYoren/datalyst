@@ -14,22 +14,24 @@
     "test": "vitest run",
     "check:migrations": "node scripts/check-migration-baseline.mjs",
     "test:watch": "vitest",
-    "test:e2e:mobile": "playwright test e2e/mobile-checkin.spec.ts --project=mobile-chromium",
+    "test:e2e:mobile": "playwright test --project=mobile-chromium",
+    "test:e2e:checkin": "playwright test e2e/mobile-checkin.spec.ts --project=mobile-chromium",
     "screenshots:stores": "node scripts/generate-appstore-screenshots.js",
     "postinstall": "prisma generate && node scripts/fix-apple-sign-in-plugin.mjs",
     "cap:sync:ios": "cap sync ios",
-    "ios:ci:prepare": "npm run build && npm run cap:sync:ios"
+    "ios:ci:prepare": "npm run build && npm run cap:sync:ios",
+    "activation:report": "node scripts/activation-report.ts"
   },
   "dependencies": {
     "@capacitor-community/apple-sign-in": "7.1.0",
     "@capacitor-community/in-app-review": "8.0.0",
     "@capacitor/android": "8.6.0",
-    "@capacitor/app": "8.1.1",
-    "@capacitor/browser": "8.0.4",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/browser": "8.0.5",
     "@capacitor/core": "8.6.0",
     "@capacitor/ios": "8.6.0",
     "@capacitor/local-notifications": "8.3.1",
-    "@capgo/capacitor-health": "8.11.4",
+    "@capgo/capacitor-health": "8.11.14",
     "@prisma/adapter-pg": "^6.19.0",
     "@prisma/client": "^6.19.0",
     "@radix-ui/react-slot": "^1.2.4",
@@ -55,7 +57,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.0",
-    "@opennextjs/cloudflare": "^1.20.14",
+    "@opennextjs/cloudflare": "^1.20.16",
     "@playwright/test": "^1.56.1",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^6.9.1",
@@ -77,6 +79,7 @@
   },
   "overrides": {
     "glob": "14.0.3",
+    "deepmerge-ts": "8.0.2",
     "@typescript-eslint/typescript-estree": {
       "minimatch": "11.0.1"
     }

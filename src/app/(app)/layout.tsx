@@ -76,17 +76,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         return () => window.removeEventListener('hashchange', syncHash);
     }, [pathname]);
 
+    // Four destinations, in the product's own vocabulary (AGENTS.md, ROADMAP.md A1):
+    // Today, Data, Lab and the profile menu, with Create kept as the centre action.
     const navItems = [
         { href: '/dashboard', icon: Calendar, label: 'Today' },
         { href: '/data', icon: BarChart3, label: 'Data' },
-        { href: '/habits/new', icon: PlusCircle, label: 'Create tracker' },
         { href: '/lab', icon: FlaskConical, label: 'Lab (Advanced)', title: 'Test what works for you' },
+        { href: '/habits/new', icon: PlusCircle, label: 'Create tracker' },
     ];
 
     const mobileNavItems = [
         { href: '/dashboard', icon: Calendar, label: 'Today' },
         { href: '/habits/new', icon: Plus, label: 'Create', isCreate: true },
         { href: '/data', icon: BarChart3, label: 'Data' },
+        { href: '/lab', icon: FlaskConical, label: 'Lab' },
     ];
 
     const isItemActive = (href: string) => {

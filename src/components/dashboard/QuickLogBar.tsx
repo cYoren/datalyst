@@ -66,7 +66,13 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                setNote(data.state === 'budget_exceeded' ? t('quick.budget') : t('quick.unavailable'));
+                const stateMessage: Record<string, string> = {
+                    budget_exceeded: t('quick.budget'),
+                    rate_limited: t('quick.rateLimited'),
+                    disabled: t('quick.disabled'),
+                    consent_required: t('quick.consentRequired'),
+                };
+                setNote(stateMessage[data.state] ?? t('quick.unavailable'));
                 return;
             }
             setProposals(data.proposals);
