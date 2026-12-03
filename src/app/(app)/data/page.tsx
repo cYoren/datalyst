@@ -1,5 +1,6 @@
 'use client';
 
+import { Suspense } from 'react';
 import { DataDashboard } from '@/components/data/DataDashboard';
 import { BarChart3 } from 'lucide-react';
 import { useDataPage, useUser } from '@/lib/hooks';
@@ -8,6 +9,14 @@ import { MedicationDataContext } from '@/components/data/MedicationDataContext';
 import { useSearchParams } from 'next/navigation';
 
 export default function DataPage() {
+    return (
+        <Suspense fallback={<DataPageSkeleton />}>
+            <DataPageContent />
+        </Suspense>
+    );
+}
+
+function DataPageContent() {
     const searchParams = useSearchParams();
     const { isLoading: userLoading } = useUser();
     const { habits, entries, isLoading: dataLoading } = useDataPage();
