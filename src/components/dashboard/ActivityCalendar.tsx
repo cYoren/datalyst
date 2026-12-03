@@ -6,6 +6,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useActivityCalendar } from '@/lib/useActivityCalendar';
 import { ActivityDay } from '@/types';
+import { formatAppMonthDay, formatAppMonthDayYear, formatAppWeekday, useTranslations } from '@/lib/i18n';
 
 interface ActivityCalendarProps {
     className?: string;
@@ -50,6 +51,7 @@ function emptyDay(date: Date): ActivityDay {
 }
 
 export function ActivityCalendar({ className, onDayClick }: ActivityCalendarProps) {
+    const t = useTranslations();
     const [weekOffset, setWeekOffset] = useState(0);
     const { days, isLoading } = useActivityCalendar(182);
     const dayByDate = useMemo(() => new Map(days.map((day) => [day.date, day])), [days]);
@@ -69,26 +71,26 @@ export function ActivityCalendar({ className, onDayClick }: ActivityCalendarProp
         <section className={cn('rounded-[var(--radius-card)] bg-[var(--color-bg-card)] p-4 shadow-[var(--shadow-card)] sm:p-6', className)}>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                 <div>
-                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">Check-in activity</h2>
-                    <p className="mt-1 text-sm text-[var(--text-secondary)]">Choose any date to open its records.</p>
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('calendar.activity')}</h2>
+                    <p className="mt-1 text-sm text-[var(--text-secondary)]">{t('calendar.chooseDate')}</p>
                 </div>
                 <div className="flex items-center justify-between gap-2 sm:justify-end">
                     <button
                         type="button"
                         onClick={() => setWeekOffset((current) => current - 1)}
                         className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--color-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                        aria-label="Previous week"
+                        aria-label={t('calendar.previous')}
                     >
                         <ChevronLeft className="h-5 w-5" />
                     </button>
                     <p className="min-w-36 text-center text-sm font-medium text-[var(--text-primary)]">
-                        {format(weekStart, 'MMM d')} – {format(weekEnd, 'MMM d, yyyy')}
+                        {formatAppMonthDay(weekStart)} – {formatAppMonthDayYear(weekEnd)}
                     </p>
                     <button
                         type="button"
                         onClick={() => setWeekOffset((current) => current + 1)}
                         className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-button)] border border-[var(--color-border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                        aria-label="Next week"
+                        aria-label={t('calendar.next')}
                     >
                         <ChevronRight className="h-5 w-5" />
                     </button>
@@ -110,14 +112,14 @@ export function ActivityCalendar({ className, onDayClick }: ActivityCalendarProp
                                 getIntensityClass(day.intensity),
                                 'hover:border-[var(--color-text-primary)] disabled:cursor-wait disabled:opacity-60'
                             )}
-                            aria-label={`${format(date, 'EEEE, MMMM d')}. ${hasRecords ? `${day.entriesCount} records` : 'No records'}. Open date.`}
+                            aria-label={`${formatAppWeekday(date)}, ${formatAppMonthDay(date)}. ${hasRecords ? t(day.entriesCount === 1 ? 'calendar.record' : 'calendar.records', { count: day.entriesCount }) : t('calendar.addRecords')}. ${t('calendar.openDate')}.`}
                         >
                             <span className="min-w-0">
-                                <span className="block text-sm font-semibold text-[var(--text-primary)]">{format(date, 'EEEE')}</span>
-                                <span className="block text-xs text-[var(--text-secondary)]">{format(date, 'MMM d')}</span>
+                                <span className="block text-sm font-semibold text-[var(--text-primary)]">{formatAppWeekday(date)}</span>
+                                <span className="block text-xs text-[var(--text-secondary)]">{formatAppMonthDay(date)}</span>
                             </span>
                             <span className="text-xs text-[var(--text-secondary)]">
-                                {hasRecords ? `${day.entriesCount} ${day.entriesCount === 1 ? 'record' : 'records'}` : 'Add records'}
+                                {hasRecords ? t(day.entriesCount === 1 ? 'calendar.record' : 'calendar.records', { count: day.entriesCount }) : t('calendar.addRecords')}
                             </span>
                         </button>
                     );
@@ -126,15 +128,15 @@ export function ActivityCalendar({ className, onDayClick }: ActivityCalendarProp
 
             <div className="mt-4 grid grid-cols-3 gap-2 text-xs text-[var(--text-secondary)]">
                 <div className="rounded-[var(--radius-input)] bg-[var(--color-bg-subtle)] p-3">
-                    <span className="block text-[var(--text-tertiary)]">Active days</span>
+                    <span className="block text-[var(--text-tertiary)]">{t('calendar.activeDays')}</span>
                     <span className="mt-1 block text-base font-semibold tabular-nums text-[var(--text-primary)]">{stats.activeDays}</span>
                 </div>
                 <div className="rounded-[var(--radius-input)] bg-[var(--color-bg-subtle)] p-3">
-                    <span className="block text-[var(--text-tertiary)]">Current streak</span>
+                    <span className="block text-[var(--text-tertiary)]">{t('calendar.currentStreak')}</span>
                     <span className="mt-1 block text-base font-semibold tabular-nums text-[var(--text-primary)]">{stats.current}</span>
                 </div>
                 <div className="rounded-[var(--radius-input)] bg-[var(--color-bg-subtle)] p-3">
-                    <span className="block text-[var(--text-tertiary)]">Best streak</span>
+                    <span className="block text-[var(--text-tertiary)]">{t('calendar.bestStreak')}</span>
                     <span className="mt-1 block text-base font-semibold tabular-nums text-[var(--text-primary)]">{stats.best}</span>
                 </div>
             </div>

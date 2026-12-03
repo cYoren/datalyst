@@ -6,6 +6,7 @@ import { ArrowUp, Loader2, Mic, X } from 'lucide-react';
 import { TrackerIcon } from '@/components/ui/TrackerIcon';
 import { Button } from '@/components/ui/Button';
 import { formatLocalDateKey } from '@/lib/dateUtils';
+import { useTranslations } from '@/lib/i18n';
 
 type Proposal = {
     habitId: string; habitName: string; habitIcon: string;
@@ -34,6 +35,7 @@ function display(p: Proposal) {
  * Hidden when no AI is configured, so the dashboard never shows a dead control.
  */
 export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
+    const t = useTranslations();
     const [ai, setAi] = useState<AiState | null>(null);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState<'parse' | 'save' | null>(null);
@@ -64,12 +66,12 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                setNote(data.state === 'budget_exceeded' ? 'Daily AI limit reached. Log in Check-in below.' : 'Quick log is unavailable right now. Log in Check-in below.');
+                setNote(data.state === 'budget_exceeded' ? t('quick.budget') : t('quick.unavailable'));
                 return;
             }
             setProposals(data.proposals);
-            if (!data.proposals.length) setNote('Nothing matched your trackers. Create one, or ask your AI to.');
-            else if (data.unmatched?.length) setNote(`Skipped: ${data.unmatched.join(', ')}`);
+                if (!data.proposals.length) setNote(t('quick.nothingMatched'));
+            else if (data.unmatched?.length) setNote(t('quick.skipped', { items: data.unmatched.join(', ') }));
         } finally {
             setBusy(null);
         }
@@ -95,7 +97,7 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
         setBusy(null);
         setProposals(null);
         setText('');
-        setNote(saved === proposals.length ? `Logged ${saved} value${saved === 1 ? '' : 's'}.` : `Logged ${saved} of ${proposals.length}. Try the rest in Check-in.`);
+        setNote(saved === proposals.length ? t('quick.logged', { count: saved, suffix: saved === 1 ? '' : 's' }) : t('quick.loggedPartial', { saved, total: proposals.length }));
     };
 
     const listen = () => {
@@ -113,45 +115,45 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
     };
 
     return (
-        <section aria-label="Quick actions" className="space-y-3">
+        <section aria-label={t('quick.actions')} className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-                <span className="label-mono mr-1">Quick actions</span>
+                <span className="label-mono mr-1">{t('quick.actions')}</span>
                 {onOpenDate && (
                     <button
                         type="button"
                         onClick={onOpenDate}
                         className="min-h-11 rounded-[var(--radius-button)] border border-[var(--color-border)] px-3 text-sm font-medium text-[var(--text-secondary)] hover:border-[var(--color-text-primary)] hover:text-[var(--text-primary)]"
                     >
-                        Log another date
+                        {t('quick.logAnotherDate')}
                     </button>
                 )}
                 <a
                     href="/habits/new"
                     className="inline-flex min-h-11 items-center rounded-[var(--radius-button)] border border-[var(--color-border)] px-3 text-sm font-medium text-[var(--text-secondary)] hover:border-[var(--color-text-primary)] hover:text-[var(--text-primary)]"
                 >
-                    Create tracker
+                    {t('quick.createTracker')}
                 </a>
             </div>
             <form
                 onSubmit={(e) => { e.preventDefault(); void (ai.consent ? parse() : undefined); }}
                 className="flex items-center gap-2 rounded-[var(--radius-card)] bg-[var(--color-bg-card)] p-2 shadow-[var(--shadow-card)]"
             >
-                <label htmlFor="quick-log" className="sr-only">Log in your own words</label>
+                <label htmlFor="quick-log" className="sr-only">{t('quick.ownWords')}</label>
                 <input
                     id="quick-log"
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     maxLength={500}
-                    placeholder="Slept 7h, two coffees, headache 4 after lunch"
+                    placeholder={t('quick.placeholder')}
                     className="min-h-11 min-w-0 flex-1 bg-transparent px-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none"
                 />
                 {canListen && (
-                    <button type="button" onClick={listen} aria-label={listening ? 'Stop dictation' : 'Dictate'} aria-pressed={listening}
+                    <button type="button" onClick={listen} aria-label={listening ? t('quick.stopDictation') : t('quick.dictate')} aria-pressed={listening}
                         className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors ${listening ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}>
                         <Mic className="h-5 w-5" />
                     </button>
                 )}
-                <button type="submit" disabled={!ai.consent || busy !== null || text.trim().length < 2} aria-label="Read my log"
+                <button type="submit" disabled={!ai.consent || busy !== null || text.trim().length < 2} aria-label={t('quick.readLog')}
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-[var(--color-on-accent)] transition-opacity disabled:opacity-40">
                     {busy === 'parse' ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
                 </button>
@@ -159,8 +161,8 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
 
             {!ai.consent && text.trim().length >= 2 && (
                 <div className="flex flex-wrap items-center gap-3 px-1 text-sm text-[var(--text-secondary)]">
-                    <span>Quick log sends what you type and your tracker names to {ai.provider ?? 'the AI provider'} to match values.</span>
-                    <Button size="sm" onClick={turnOn}>Allow and continue</Button>
+                    <span>{t('quick.consent', { provider: ai.provider ?? t('quick.aiProvider') })}</span>
+                    <Button size="sm" onClick={turnOn}>{t('quick.allow')}</Button>
                 </div>
             )}
 
@@ -174,7 +176,7 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
                                     {p.habitName === p.name ? p.name : `${p.habitName}, ${p.name}`}
                                 </span>
                                 <span className="font-medium tabular-nums text-[var(--text-primary)]">{display(p)}</span>
-                                <button onClick={() => setProposals(proposals.filter(x => x !== p))} aria-label={`Remove ${p.name}`}
+                                <button onClick={() => setProposals(proposals.filter(x => x !== p))} aria-label={t('quick.remove', { name: p.name })}
                                     className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-tertiary)] hover:text-[var(--text-primary)]">
                                     <X className="h-4 w-4" />
                                 </button>
@@ -182,8 +184,8 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
                         ))}
                     </ul>
                     <div className="flex gap-2">
-                        <Button onClick={save} isLoading={busy === 'save'}>Log {proposals.length === 1 ? 'it' : `all ${proposals.length}`}</Button>
-                        <Button variant="outline" onClick={() => setProposals(null)}>Cancel</Button>
+                        <Button onClick={save} isLoading={busy === 'save'}>{proposals.length === 1 ? t('quick.logIt') : t('quick.logAll', { count: proposals.length })}</Button>
+                        <Button variant="outline" onClick={() => setProposals(null)}>{t('quick.cancel')}</Button>
                     </div>
                 </div>
             )}
