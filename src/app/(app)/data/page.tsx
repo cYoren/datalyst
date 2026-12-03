@@ -1,15 +1,13 @@
 'use client';
 
 import { DataDashboard } from '@/components/data/DataDashboard';
-import ActivityCalendar from '@/components/dashboard/ActivityCalendar';
-import { Activity, BarChart3 } from 'lucide-react';
-import Link from 'next/link';
+import { BarChart3 } from 'lucide-react';
 import { useDataPage, useUser } from '@/lib/hooks';
 import { DataPageSkeleton } from '@/components/ui/Skeleton';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { MedicationDataContext } from '@/components/data/MedicationDataContext';
+import { useSearchParams } from 'next/navigation';
 
 export default function DataPage() {
-    const router = useRouter();
     const searchParams = useSearchParams();
     const { isLoading: userLoading } = useUser();
     const { habits, entries, isLoading: dataLoading } = useDataPage();
@@ -68,26 +66,8 @@ export default function DataPage() {
                 <p className="text-[var(--text-secondary)] mt-2">
                     Visualize your tracker progress in tables and charts.
                 </p>
-                <Link
-                    href="/levels"
-                    className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
-                >
-                    <Activity className="h-4 w-4" />
-                    Levels: what is still in you at bedtime
-                </Link>
             </header>
 
-            <ActivityCalendar
-                className="animate-fade-in"
-                onDayClick={(day) => {
-                    const params = new URLSearchParams(searchParams.toString());
-                    params.set('date', day.date);
-                    params.set('openEdit', '1');
-                    router.replace(`/data?${params.toString()}`);
-                }}
-            />
-
-            {/* On phones the chart comes before the calendar. */}
             <div className="animate-slide-up max-sm:-order-1">
                 <DataDashboard
                     key={`${searchParams.get('date') || 'all'}-${searchParams.get('openEdit') || '0'}`}
@@ -97,6 +77,8 @@ export default function DataPage() {
                     openEditOnLoad={searchParams.get('openEdit') === '1'}
                 />
             </div>
+
+            <MedicationDataContext />
         </div>
     );
 }

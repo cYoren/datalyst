@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { importUserData } from '@/services/import.service';
+import { TrackerLimitError } from '@/services/habit.service';
+import { RevenueCatUnavailableError } from '@/services/revenuecat.service';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -26,6 +28,12 @@ export async function POST(request: Request) {
     } catch (error) {
         if (error instanceof ZodError) {
             return NextResponse.json({ error: 'Not a Datalyst export file' }, { status: 400 });
+        }
+        if (error instanceof TrackerLimitError) {
+            return NextResponse.json({ error: error.message, code: 'TRACKER_LIMIT_REACHED' }, { status: 409 });
+        }
+        if (error instanceof RevenueCatUnavailableError) {
+            return NextResponse.json({ error: 'Subscription status is temporarily unavailable. Try again.' }, { status: 503 });
         }
         console.error('Import failed:', error);
         return NextResponse.json({ error: 'Import failed' }, { status: 500 });

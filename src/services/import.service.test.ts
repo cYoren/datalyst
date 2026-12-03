@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 
 const tx = vi.hoisted(() => ({
     habit: { create: vi.fn() },
+    habitCount: vi.fn(),
     habitEntry: { create: vi.fn() },
+    medication: { create: vi.fn() },
 }));
-vi.mock('@/lib/prisma', () => ({ prisma: { $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) } }));
+vi.mock('@/lib/prisma', () => ({ prisma: { habit: { count: vi.fn().mockResolvedValue(0) }, $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) } }));
 import { importUserData } from './import.service';
 
 describe('importUserData', () => {

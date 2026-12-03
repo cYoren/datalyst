@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
+import { FREE_TRACKER_LIMIT, TrackerLimitError } from './habit.service';
+import { hasUnlimitedTrackers } from './revenuecat.service';
 
 /**
  * Imports trackers and their entries from a Datalyst export file
@@ -45,15 +47,38 @@ const entrySchema = z.object({
     })).max(50),
 });
 
+const medicationSchema = z.object({
+    name: z.string().min(1).max(120),
+    genericName: z.string().max(120).nullish(),
+    rxCui: z.string().max(40).nullish(),
+    halfLifeHours: z.number().positive().nullish(),
+    halfLifeSource: z.string().url().max(500).nullish(),
+    doseUnit: z.string().min(1).max(30),
+    supplyQuantity: z.number().nonnegative().nullish(),
+    supplyUnit: z.string().max(30).nullish(),
+    doses: z.array(z.object({
+        amount: z.number().positive(),
+        takenAt: z.coerce.date(),
+        note: z.string().max(500).nullish(),
+    })).max(100_000).optional(),
+});
+
 export const importFileSchema = z.object({
     habits: z.array(habitSchema).max(500),
     entries: z.array(entrySchema).max(200_000),
+    medications: z.array(medicationSchema).max(500).optional(),
 });
 
 export type ImportResult = { trackers: number; entries: number };
 
 export async function importUserData(userId: string, input: unknown): Promise<ImportResult> {
     const data = importFileSchema.parse(input);
+
+    if (!(await hasUnlimitedTrackers(userId))) {
+        const activeTrackerCount = await prisma.habit.count({ where: { userId, archived: false } });
+        const incomingTrackerCount = data.habits.filter((habit) => !habit.archived).length;
+        if (activeTrackerCount + incomingTrackerCount > FREE_TRACKER_LIMIT) throw new TrackerLimitError();
+    }
 
     return prisma.$transaction(async (tx) => {
         const habitIds = new Map<string, string>();
@@ -120,6 +145,30 @@ export async function importUserData(userId: string, input: unknown): Promise<Im
                 },
             });
             entries++;
+        }
+
+        for (const medication of data.medications ?? []) {
+            await tx.medication.create({
+                data: {
+                    userId,
+                    name: medication.name,
+                    genericName: medication.genericName ?? null,
+                    rxCui: medication.rxCui ?? null,
+                    halfLifeHours: medication.halfLifeHours ?? null,
+                    halfLifeSource: medication.halfLifeSource ?? null,
+                    doseUnit: medication.doseUnit,
+                    supplyQuantity: medication.supplyQuantity ?? null,
+                    supplyUnit: medication.supplyUnit ?? null,
+                    doses: {
+                        create: (medication.doses ?? []).map((dose) => ({
+                            userId,
+                            amount: dose.amount,
+                            takenAt: dose.takenAt,
+                            note: dose.note ?? null,
+                        })),
+                    },
+                },
+            });
         }
 
         return { trackers: habitIds.size, entries };

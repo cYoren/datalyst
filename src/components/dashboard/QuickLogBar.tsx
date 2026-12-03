@@ -33,7 +33,7 @@ function display(p: Proposal) {
  * Type or say what happened; the configured LLM maps it to your trackers; you confirm.
  * Hidden when no AI is configured, so the dashboard never shows a dead control.
  */
-export function QuickLogBar() {
+export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
     const [ai, setAi] = useState<AiState | null>(null);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState<'parse' | 'save' | null>(null);
@@ -113,7 +113,25 @@ export function QuickLogBar() {
     };
 
     return (
-        <section aria-label="Quick log" className="space-y-3">
+        <section aria-label="Quick actions" className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+                <span className="label-mono mr-1">Quick actions</span>
+                {onOpenDate && (
+                    <button
+                        type="button"
+                        onClick={onOpenDate}
+                        className="min-h-11 rounded-[var(--radius-button)] border border-[var(--color-border)] px-3 text-sm font-medium text-[var(--text-secondary)] hover:border-[var(--color-text-primary)] hover:text-[var(--text-primary)]"
+                    >
+                        Log another date
+                    </button>
+                )}
+                <a
+                    href="/habits/new"
+                    className="inline-flex min-h-11 items-center rounded-[var(--radius-button)] border border-[var(--color-border)] px-3 text-sm font-medium text-[var(--text-secondary)] hover:border-[var(--color-text-primary)] hover:text-[var(--text-primary)]"
+                >
+                    Create tracker
+                </a>
+            </div>
             <form
                 onSubmit={(e) => { e.preventDefault(); void (ai.consent ? parse() : undefined); }}
                 className="flex items-center gap-2 rounded-[var(--radius-card)] bg-[var(--color-bg-card)] p-2 shadow-[var(--shadow-card)]"

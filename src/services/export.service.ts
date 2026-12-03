@@ -23,6 +23,7 @@ export async function buildUserExport(userId: string) {
         aiUsage,
         studyMemberships,
         studyParticipation,
+        medications,
     ] = await Promise.all([
         prisma.user.findUnique({
             where: { id: userId },
@@ -85,6 +86,11 @@ export async function buildUserExport(userId: string) {
             where: { userId },
             include: { consent: true, study: { select: { id: true, name: true, status: true, protocol: true, protocolHash: true } } },
         }),
+        prisma.medication.findMany({
+            where: { userId },
+            include: { doses: true },
+            orderBy: { createdAt: 'asc' },
+        }),
     ]);
 
     const normalizedHabits = habits.map(habit => ({
@@ -120,5 +126,6 @@ export async function buildUserExport(userId: string) {
         aiUsage,
         studyMemberships,
         studyParticipation,
+        medications,
     };
 }

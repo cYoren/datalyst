@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Activity, Calendar, Plus, PlusCircle, Settings, BarChart3, FlaskConical, BookOpen } from 'lucide-react';
+import { Calendar, Plus, PlusCircle, BarChart3, FlaskConical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { UserMenu } from '@/components/ui/UserMenu';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -77,17 +77,14 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     }, [pathname]);
 
     const navItems = [
-        { href: '/dashboard', icon: Calendar, label: 'Dashboard' },
+        { href: '/dashboard', icon: Calendar, label: 'Today' },
         { href: '/data', icon: BarChart3, label: 'Data' },
-        { href: '/levels', icon: Activity, label: 'Levels', title: 'What is still in you at bedtime' },
-        { href: '/habits/templates', icon: BookOpen, label: 'Templates' },
-        { href: '/settings', icon: Settings, label: 'Settings' },
         { href: '/habits/new', icon: PlusCircle, label: 'Create tracker' },
-        { href: '/lab', icon: FlaskConical, label: 'Experiments', title: 'Test what works for you' },
+        { href: '/lab', icon: FlaskConical, label: 'Lab (Advanced)', title: 'Test what works for you' },
     ];
 
     const mobileNavItems = [
-        { href: '/dashboard', icon: Calendar, label: 'Dashboard' },
+        { href: '/dashboard', icon: Calendar, label: 'Today' },
         { href: '/habits/new', icon: Plus, label: 'Create', isCreate: true },
         { href: '/data', icon: BarChart3, label: 'Data' },
     ];

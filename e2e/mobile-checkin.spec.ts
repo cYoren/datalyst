@@ -208,12 +208,8 @@ async function runMobileFlow(width: number, page: Page) {
         rawValue: "Okay",
     });
 
-    await page.getByLabel("Activity calendar").evaluate((node) => {
-        node.scrollLeft = node.scrollWidth;
-        node.dispatchEvent(new Event("scroll"));
-    });
-    await page.getByRole("button", { name: new RegExp(`^${today},`) }).click();
-    await page.getByRole("button", { name: /open entries for/i }).click();
+    const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(now);
+    await page.getByRole("button", { name: new RegExp(`${weekday}.*Open date`) }).click();
 
     await expect(page).toHaveURL(new RegExp(`/data\\?`));
     await expect(page.getByText(`Opened entry for ${today}.`)).toBeVisible();

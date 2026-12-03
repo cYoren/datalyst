@@ -5,6 +5,16 @@ import { SubvariableType } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { TemplateService } from './template.service';
 import type { HabitSchedule } from '@/types';
+import { hasUnlimitedTrackers } from './revenuecat.service';
+
+export const FREE_TRACKER_LIMIT = 10;
+
+export class TrackerLimitError extends Error {
+    constructor() {
+        super(`Free accounts can create up to ${FREE_TRACKER_LIMIT} trackers.`);
+        this.name = 'TrackerLimitError';
+    }
+}
 
 type SubvariableInput = Omit<z.infer<typeof createSubvariableSchema>, 'habitId'> & {
     id?: string; // Optional ID for existing subvariables
@@ -29,6 +39,8 @@ export class HabitService {
      */
     static async createHabit(userId: string, data: CreateHabitInput) {
         const { subvariables, templateId, ...habitData } = data;
+
+        const unlimited = await hasUnlimitedTrackers(userId);
 
         // If templateId provided, load template and merge with provided data
         let finalHabitData: HabitData = { ...habitData };
@@ -61,6 +73,13 @@ export class HabitService {
 
         // Use a transaction to create habit and subvariables together
         const habit = await prisma.$transaction(async (tx) => {
+            if (!unlimited) {
+                const activeTrackerCount = await tx.habit.count({
+                    where: { userId, archived: false },
+                });
+                if (activeTrackerCount >= FREE_TRACKER_LIMIT) throw new TrackerLimitError();
+            }
+
             const newHabit = await tx.habit.create({
                 data: {
                     userId,
@@ -94,7 +113,7 @@ export class HabitService {
             }
 
             return newHabit;
-        });
+        }, { isolationLevel: 'Serializable' });
 
         // Record template usage if template was used
         if (templateId) {
