@@ -9,4 +9,9 @@ describe('medication translations', () => {
     it('renders Brazilian Portuguese medication copy', () => {
         expect(translate('pt-BR', 'medications.title')).toBe('Medicamentos');
     });
+
+    it('localizes quick-log values and calendar labels', () => {
+        expect(translate('pt-BR', 'quick.yes')).toBe('Sim');
+        expect(translate('en-US', 'calendar.openDate')).toBe('Open date');
+    });
 });

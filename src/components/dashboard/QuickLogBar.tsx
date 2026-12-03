@@ -23,10 +23,10 @@ const speechCtor = (): SpeechCtor | null => {
 };
 const noop = () => () => {};
 
-function display(p: Proposal) {
-    if (p.type === 'BOOLEAN') return p.numericValue ? 'Yes' : 'No';
+function display(p: Proposal, t: ReturnType<typeof useTranslations>) {
+    if (p.type === 'BOOLEAN') return p.numericValue ? t('quick.yes') : t('quick.no');
     if (p.type === 'CATEGORY') return p.rawValue ?? String(p.numericValue);
-    if (p.type === 'SCALE_0_10') return `${p.numericValue} / 10`;
+    if (p.type === 'SCALE_0_10') return t('quick.scale', { value: p.numericValue });
     return `${p.numericValue}${p.unit ? ` ${p.unit}` : ''}`;
 }
 
@@ -175,7 +175,7 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
                                 <span className="min-w-0 flex-1 truncate text-[var(--text-secondary)]">
                                     {p.habitName === p.name ? p.name : `${p.habitName}, ${p.name}`}
                                 </span>
-                                <span className="font-medium tabular-nums text-[var(--text-primary)]">{display(p)}</span>
+                                <span className="font-medium tabular-nums text-[var(--text-primary)]">{display(p, t)}</span>
                                 <button onClick={() => setProposals(proposals.filter(x => x !== p))} aria-label={t('quick.remove', { name: p.name })}
                                     className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-tertiary)] hover:text-[var(--text-primary)]">
                                     <X className="h-4 w-4" />
