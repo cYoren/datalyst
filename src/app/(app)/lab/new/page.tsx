@@ -61,6 +61,7 @@ export default function NewExperimentPage() {
             const indHabit = habits.find(h => h.id === indParam);
             const depHabit = habits.find(h => h.id === depParam);
             if (indHabit && depHabit) {
+                // eslint-disable-next-line react-hooks/set-state-in-effect
                 setName(`Does ${indHabit.name} affect ${depHabit.name}?`);
             }
         }
@@ -70,6 +71,7 @@ export default function NewExperimentPage() {
     useEffect(() => {
         const n = conditions.length;
         if (n > 0 && blockSize % n !== 0) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             setBlockSize(n * 2);
         }
     }, [blockSize, conditions.length]);

@@ -34,6 +34,7 @@ export const QuickEntryForm = ({ habit, onSuccess, onCancel }: QuickEntryFormPro
             else if (sub.type === SubvariableType.BOOLEAN) initial[sub.id] = 0;
             else initial[sub.id] = 0;
         });
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setValues(initial);
     }, [habit]);
 

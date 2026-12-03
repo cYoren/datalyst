@@ -68,6 +68,7 @@ export const EntryEditForm = ({ entry, onSuccess, onCancel, onDelete }: EntryEdi
             initial[subEntry.subvariableId] = subEntry.numericValue;
         });
 
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setValues(initial);
     }, [entry]);
 

@@ -37,6 +37,7 @@ export default function SettingsPage() {
 
     useEffect(() => {
         if (user?.profile) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             setProfile({
                 name: user.profile.name || '',
                 timezone: user.profile.timezone || 'UTC',

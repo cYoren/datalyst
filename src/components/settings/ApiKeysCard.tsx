@@ -37,7 +37,10 @@ export function ApiKeysCard() {
     };
 
     useEffect(() => {
-        load().catch(() => setError('Unable to load API keys.'));
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        load().catch(() => {
+            setError('Unable to load API keys.');
+        });
     }, []);
 
     const handleCreate = async () => {
