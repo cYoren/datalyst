@@ -8,16 +8,11 @@ workflows:
         - 'actions/setup-java@v4.9.1'
         - 'actions/setup-node@v4.4.0'
         - 'actions/upload-artifact@v4.6.2'
-    '.github/workflows/ci.yml':
-        - 'actions/checkout@v4.4.0'
-        - 'actions/setup-node@v4.4.0'
     '.github/workflows/ios-no-expo.yml':
         - 'actions/checkout@v4.4.0'
         - 'actions/setup-node@v4.4.0'
         - 'actions/upload-artifact@v4.6.2'
         - 'ruby/setup-ruby@v1.338.0'
-    '.github/workflows/lockfile-verify.yml':
-        - 'actions/checkout@v4.4.0'
 dependencies:
     'actions/checkout@v4.4.0':
         ref: 'v4.4.0'

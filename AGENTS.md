@@ -51,7 +51,7 @@ npm run build
 npm run test:e2e:mobile
 ```
 
-The repository CI is manual and advisory to conserve GitHub Actions minutes. That does not make local verification optional. For mobile UX changes, test the acceptance widths `360px`, `390px`, and `412px`, and verify the Daily Check-in and Data flows.
+The repository has no CI, so local verification is the only gate. Run `npm run check:migrations` as well. For mobile UX changes, test the acceptance widths `360px`, `390px`, and `412px`, and verify the Daily Check-in and Data flows.
 
 ## Database and data safety
 
