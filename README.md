@@ -1,14 +1,24 @@
 # Datalyst
 
-**Log symptoms and habits and discover what affects your health.**
+**A free, open-source symptom, habit and medication tracker that shows what affects your health.**
+
+Website: [datalyst.one](https://www.datalyst.one) · Web, iPhone and Android · Published by MedHub · License: AGPL-3.0
 
 Datalyst is a symptom and habit tracker. Log a migraine, a night of sleep, a coffee, a mood, a walk.
 After a couple of weeks it shows which habits line up with how you feel (coffee and sleep, a walk and
 head pain, steps and mood) and lets you test one change at a time. A pattern is not proof of cause.
 
-- **Any tracker you want.** Numbers, 0 to 10 scales, yes/no, categories. 31 ready-made trackers and 18 packs
+- **Who it is for:** people with chronic or recurring symptoms (migraine, IBS, POTS, fatigue, menopause
+  symptoms) who want a record for their doctor, and anyone who wants to test whether a change, such as a
+  supplement or a bedtime, makes a difference for them.
+- **Is it free?** Yes. The hosted app at [datalyst.one](https://www.datalyst.one) is free, with nothing to buy
+  ([pricing](https://www.datalyst.one/pricing)), and this code is free to run yourself.
+- **Self-host:** `git clone https://github.com/cYoren/datalyst.git && cd datalyst && docker compose up -d`,
+  then open http://localhost:3000. Details below.
+
+- **Any tracker you want.** Numbers, 0 to 10 scales, yes/no, categories. Ready-made trackers and packs
   (migraine triggers, gut, pain flares, cycle, sleep, focus, spending, relationships, life balance).
-- **Correlations you can trust.** Correlations with sample sizes, autocorrelation checks and data-quality warnings, not vibes.
+- **Correlations with their caveats.** Each correlation shows its sample size, autocorrelation checks and data-quality warnings.
 - **N-of-1 experiments.** Randomized A/B schedules, washout periods, carryover and period tests, power analysis.
 - **Your data, your way.** Full JSON/CSV export and one-click import between any two Datalyst servers.
 - **Hosted pilot studies.** Preregister a protocol with a frozen hash, recruit through a consent link, collect daily outcomes, and read a pseudonymous evidence packet with a meta-analysis and a codebook. What is still missing to make hosting easy: [docs/studies-roadmap.md](docs/studies-roadmap.md).
