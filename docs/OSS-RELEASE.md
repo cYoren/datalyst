@@ -132,9 +132,11 @@ For now the project is maintained as **public PRs + mirrored snapshots**:
 ## Android and F-Droid
 
 The public snapshot carries the free-software Android build: the `fdroid` product flavor
-(package `one.datalyst.app`) has no Google Play services, no hardcoded server and opens a setup
-screen that asks for the user's own Datalyst server; the server can be changed later in Settings.
-The `play` flavor (package `com.datalyst.app`) is unchanged and still loads the hosted site.
+(package `one.datalyst.app`) has no Google Play services and no tracking; it opens the free
+Datalyst Cloud on first launch like the `play` flavor, and Settings → Server lets the user point
+it at their own self-hosted server instead (bundled setup page with an address form and a "Use
+Datalyst Cloud" fallback). The `play` flavor (package `com.datalyst.app`) is unchanged and still
+loads the hosted site.
 The F-Droid recipe (`fdroid/one.datalyst.app.yml`), listing metadata
 (`fdroid/metadata/one.datalyst.app/`), build commands and the submission steps are in
 [`FDROID.md`](FDROID.md).

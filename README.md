@@ -145,7 +145,8 @@ mirrored into the maintainer's tree and republished in the next snapshot. There 
 CI: run `npm test`, `npx tsc --noEmit` and `npm run lint` locally before pushing.
 
 Android: the free-software build is the `fdroid` product flavor
-(`cd android && ./gradlew assembleFdroidRelease`). It has no Google Play services, never points at a
-hardcoded server, and opens a setup screen that asks for your self-hosted server address (http on a
-LAN or https); the address can be changed later in Settings. F-Droid metadata and build instructions
-are in [`docs/FDROID.md`](docs/FDROID.md). The Play flavor keeps loading the hosted site.
+(`cd android && ./gradlew assembleFdroidRelease`). It has no Google Play services and no tracking.
+Install it and use the free Datalyst Cloud straight away; if you prefer your own server, open
+Settings → Server → Use my own server and enter its address (https, or http on a LAN). F-Droid
+metadata and build instructions are in [`docs/FDROID.md`](docs/FDROID.md). The Play flavor keeps
+loading the hosted site.

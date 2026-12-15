@@ -11,27 +11,30 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.util.Locale;
 
 /**
- * Self-hosted server address for the F-Droid build (docs/FDROID.md).
+ * Server choice for the F-Droid build (docs/FDROID.md).
  *
- * The bundled setup page (www/index.html) asks for the address and calls set(); the web app's
- * Settings screen can call get()/clear() to change it later. Registered only in the fdroid
- * flavor, where MainActivity reads the saved origin as the Capacitor start URL. Nothing is sent
- * anywhere by this plugin: it only stores one URL in app-private SharedPreferences.
+ * With nothing saved the app opens the free Datalyst Cloud. A self-hosted origin saved here
+ * overrides that; `openSetup()` shows the bundled setup page (www/index.html) so the user can
+ * enter or change an address, and `clear()` goes back to Cloud. The web app's Settings screen
+ * uses get()/openSetup()/clear() through `ServerConfigCard`. Nothing is sent anywhere by this
+ * plugin: it only stores one URL and a setup flag in app-private SharedPreferences.
  */
 @CapacitorPlugin(name = "ServerConfig")
 public class ServerConfigPlugin extends Plugin {
 
     private static final String PREFS = "datalyst_server";
     private static final String KEY_URL = "url";
+    private static final String KEY_SETUP = "setup";
 
-    /** The saved origin, or null when first-run setup has not completed. */
+    /** The saved custom origin, or null when the app should use Datalyst Cloud. */
     public static String getSavedServer(Context context) {
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         return normalizeServerUrl(prefs.getString(KEY_URL, ""));
     }
 
-    public static void clearSavedServer(Context context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(KEY_URL).apply();
+    /** True while the bundled setup page should be shown instead of Cloud or a saved server. */
+    public static boolean isSetupMode(Context context) {
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SETUP, false);
     }
 
     /**
@@ -68,12 +71,15 @@ public class ServerConfigPlugin extends Plugin {
 
     @PluginMethod
     public void get(PluginCall call) {
-        JSObject result = new JSObject();
         String saved = getSavedServer(getContext());
+        JSObject result = new JSObject();
         result.put("url", saved == null ? "" : saved);
+        result.put("custom", saved != null);
+        result.put("setup", isSetupMode(getContext()));
         call.resolve(result);
     }
 
+    /** Connect to a self-hosted server (from the setup page). */
     @PluginMethod
     public void set(PluginCall call) {
         String url = normalizeServerUrl(call.getString("url"));
@@ -81,16 +87,33 @@ public class ServerConfigPlugin extends Plugin {
             call.reject("Enter a server address with http:// or https:// and no path, for example https://datalyst.example.com or http://192.168.1.20:3000");
             return;
         }
-        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_URL, url).apply();
+        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_URL, url)
+                .putBoolean(KEY_SETUP, false)
+                .apply();
         JSObject result = new JSObject();
         result.put("url", url);
         call.resolve(result);
         restartActivity();
     }
 
+    /** Back to the free Datalyst Cloud; forgets the custom server and closes setup. */
     @PluginMethod
     public void clear(PluginCall call) {
-        clearSavedServer(getContext());
+        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove(KEY_URL)
+                .putBoolean(KEY_SETUP, false)
+                .apply();
+        call.resolve();
+        restartActivity();
+    }
+
+    /** Show the bundled setup page (Settings -> Server -> Use my own server / Change server). */
+    @PluginMethod
+    public void openSetup(PluginCall call) {
+        getContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_SETUP, true)
+                .apply();
         call.resolve();
         restartActivity();
     }

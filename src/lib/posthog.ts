@@ -14,7 +14,8 @@
  *      `src/app/layout.tsx`. The remaining `track(...)` calls become no-ops at build time.
  *
  * It also stays silent when: the build is self-hosted (`NEXT_PUBLIC_DATALYST_SELF_HOSTED=1`),
- * the person turned the toggle off in Settings, or the page runs inside a native shell whose
+ * the person turned the toggle off in Settings, the page runs inside the free-software F-Droid
+ * shell (its User-Agent carries DatalystFDroid), or the page runs inside a native shell whose
  * version is not newer than the build already live in the stores (see LIVE_STORE_VERSION).
  */
 
@@ -68,6 +69,8 @@ export interface AnalyticsGate {
     selfHosted?: boolean;
     optedOut?: boolean;
     platform?: AnalyticsPlatform;
+    /** True for the free-software Android shell (its User-Agent carries DatalystFDroid). */
+    fdroidShell?: boolean;
     /** The native shell's own version string, or null when it cannot be read. */
     nativeVersion?: string | null;
 }
@@ -102,6 +105,8 @@ export function postHogAllowed(gate: AnalyticsGate = {}): boolean {
     if (!key) return false;
     if (gate.selfHosted ?? SELF_HOSTED) return false;
     if (gate.optedOut) return false;
+    // The F-Droid build never sends analytics, even when it is pointed at Datalyst Cloud.
+    if (gate.fdroidShell) return false;
     const platform = gate.platform ?? 'web';
     if (platform === 'web') return true;
     return nativeVersionAllowsAnalytics(gate.nativeVersion);
@@ -479,26 +484,33 @@ export async function analyticsAllowed(): Promise<boolean> {
     if (typeof window === 'undefined') return false;
     if (isAnalyticsOptedOut()) return false;
     const shell = await nativeShell();
-    return postHogAllowed({ platform: shell.platform, nativeVersion: shell.version, selfHosted: false });
+    return postHogAllowed({
+        platform: shell.platform,
+        nativeVersion: shell.version,
+        fdroidShell: shell.fdroid,
+        selfHosted: false,
+    });
 }
 
-async function nativeShell(): Promise<{ platform: AnalyticsPlatform; version: string | null }> {
+async function nativeShell(): Promise<{ platform: AnalyticsPlatform; version: string | null; fdroid: boolean }> {
+    // MainActivity appends DatalystFDroid to the User-Agent in the fdroid flavor only.
+    const fdroid = typeof navigator !== 'undefined' && /DatalystFDroid/i.test(navigator.userAgent);
     let native = false;
     let nativePlatform: AnalyticsPlatform = 'android';
     try {
         native = Capacitor.isNativePlatform();
         nativePlatform = Capacitor.getPlatform() === 'ios' ? 'ios' : 'android';
     } catch {
-        return { platform: 'web', version: null };
+        return { platform: 'web', version: null, fdroid };
     }
-    if (!native) return { platform: 'web', version: null };
+    if (!native) return { platform: 'web', version: null, fdroid };
     try {
         const { App } = await import('@capacitor/app');
         const info = await App.getInfo();
-        return { platform: nativePlatform, version: info.version ?? null };
+        return { platform: nativePlatform, version: info.version ?? null, fdroid };
     } catch {
         // A native shell whose version we cannot read sends nothing (see the gate).
-        return { platform: nativePlatform, version: null };
+        return { platform: nativePlatform, version: null, fdroid };
     }
 }
 
@@ -529,7 +541,7 @@ async function startAnalytics(): Promise<boolean> {
         const shell = await nativeShell();
         platform = shell.platform;
         appVersion = shell.version;
-        if (!postHogAllowed({ platform, nativeVersion: shell.version })) return false;
+        if (!postHogAllowed({ platform, nativeVersion: shell.version, fdroidShell: shell.fdroid })) return false;
 
         try {
             const { default: posthog } = await import('posthog-js');

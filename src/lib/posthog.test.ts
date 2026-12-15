@@ -48,6 +48,11 @@ describe('postHogAllowed', () => {
         expect(postHogAllowed({ key: 'phc_test', platform: 'web' })).toBe(true);
     });
 
+    it('never sends from the free-software F-Droid shell, even on a newer version', () => {
+        expect(postHogAllowed({ key: 'phc_test', platform: 'android', nativeVersion: '9.9.9', fdroidShell: true })).toBe(false);
+        expect(postHogAllowed({ key: 'phc_test', platform: 'android', nativeVersion: '9.9.9', fdroidShell: false })).toBe(true);
+    });
+
     it('gates native shells on a version newer than the live store build', () => {
         expect(postHogAllowed({ key: 'phc_test', platform: 'ios', nativeVersion: LIVE_STORE_VERSION })).toBe(false);
         expect(postHogAllowed({ key: 'phc_test', platform: 'android', nativeVersion: '1.1.9' })).toBe(false);

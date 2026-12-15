@@ -6,19 +6,21 @@ import { Button } from '@/components/ui/Button';
 import { useT } from '@/i18n/client';
 
 type ServerConfigPlugin = {
-  get: () => Promise<{ url?: string }>;
+  get: () => Promise<{ url?: string; custom?: boolean }>;
+  openSetup: () => Promise<void>;
   clear: () => Promise<void>;
 };
 
 /**
- * F-Droid Android build only (docs/FDROID.md): shows which self-hosted server the shell is
- * connected to and returns to the setup screen to enter another address. Renders nothing in a
- * browser, on iOS, or in the Play build, which has no ServerConfig plugin.
+ * F-Droid Android build only (docs/FDROID.md). The open-source app opens the free Datalyst
+ * Cloud by default; this card in Settings lets its user switch to their own self-hosted server
+ * (opens the bundled setup screen) or back to Cloud. Renders nothing in a browser, on iOS, or in
+ * the Play build, which has no ServerConfig plugin.
  */
 export function ServerConfigCard() {
   const t = useT();
-  const [server, setServer] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [server, setServer] = useState<{ custom: boolean; url: string } | null>(null);
+  const [busy, setBusy] = useState<'setup' | 'cloud' | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -27,7 +29,9 @@ export function ServerConfigCard() {
         const { Capacitor, registerPlugin } = await import('@capacitor/core');
         if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('ServerConfig')) return;
         const result = await registerPlugin<ServerConfigPlugin>('ServerConfig').get();
-        if (!cancelled && result?.url) setServer(result.url);
+        if (!cancelled) {
+          setServer({ custom: Boolean(result?.custom && result.url), url: result?.url ?? '' });
+        }
       } catch {
         /* another shell or not native: the card stays hidden */
       }
@@ -39,14 +43,20 @@ export function ServerConfigCard() {
 
   if (!server) return null;
 
-  const change = async () => {
-    setBusy(true);
+  const run = async (action: 'setup' | 'cloud') => {
+    setBusy(action);
     try {
       const { registerPlugin } = await import('@capacitor/core');
-      // Native clears the saved origin and restarts at the bundled setup screen.
-      await registerPlugin<ServerConfigPlugin>('ServerConfig').clear();
+      const plugin = registerPlugin<ServerConfigPlugin>('ServerConfig');
+      if (action === 'setup') {
+        // Native shows the bundled setup screen; it prefills a saved custom server.
+        await plugin.openSetup();
+      } else {
+        // Native forgets the custom server and restarts on the free Datalyst Cloud.
+        await plugin.clear();
+      }
     } catch {
-      setBusy(false);
+      setBusy(null);
     }
   };
 
@@ -55,12 +65,25 @@ export function ServerConfigCard() {
       <div>
         <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('settings.server.title')}</h2>
         <p className="mt-1 break-words text-sm text-[var(--text-secondary)]">
-          {t('settings.server.description', { url: server })}
+          {server.custom
+            ? t('settings.server.description', { url: server.url })
+            : t('settings.server.cloudDescription')}
         </p>
       </div>
-      <Button variant="secondary" onClick={change} isLoading={busy}>
-        {busy ? t('settings.server.changing') : t('settings.server.change')}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => run('setup')} isLoading={busy === 'setup'}>
+          {busy === 'setup'
+            ? t('settings.server.changing')
+            : server.custom
+              ? t('settings.server.change')
+              : t('settings.server.useOwn')}
+        </Button>
+        {server.custom && (
+          <Button variant="ghost" onClick={() => run('cloud')} isLoading={busy === 'cloud'}>
+            {t('settings.server.useCloud')}
+          </Button>
+        )}
+      </div>
     </Card>
   );
 }

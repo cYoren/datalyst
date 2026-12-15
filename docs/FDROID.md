@@ -4,25 +4,34 @@ Status: current (2026-12-15). This doc is exported to the public snapshot.
 
 The Android project has two product flavors. The **play** flavor is the store shell that loads
 `www.datalyst.one` (package `com.datalyst.app`). The **fdroid** flavor is the free-software build
-for F-Droid and similar stores (package `one.datalyst.app`): no Google Play services, no hardcoded
-server, and a setup screen that asks for the user's own Datalyst server.
+for F-Droid and similar stores (package `one.datalyst.app`): no Google Play services, opens the
+free Datalyst Cloud immediately after install, and can be pointed at the user's own self-hosted
+server from Settings.
 
 ## What the fdroid flavor is
 
-- **Self-hosted client, not a wrapper for one site.** On first launch `www/index.html` asks for a
-  server address (`https://your-server.example.com`, or `http://192.168.1.20:3000` on a LAN).
-  Nothing about the server is hardcoded, so F-Droid's "Tethered Network Services" anti-feature does
-  not apply. F-Droid's "Non-Free Dependencies" and "Tracking" anti-features do not apply either:
-  the APK contains no Play/Google/Firebase code and no analytics SDK, and the self-hosted server it
-  talks to is built with analytics off.
+- **Install and use — no server setup first.** On first launch the app opens the free Datalyst
+  Cloud app (`https://www.datalyst.one/dashboard`) exactly like the Play build: sign in and use
+  it. Nothing asks for a server address.
+- **Your own server is one option in Settings.** The Server card
+  (`src/components/settings/ServerConfigCard.tsx`) appears only when the native `ServerConfig`
+  plugin exists (the fdroid shell). It shows "Datalyst Cloud" with **Use my own server**, which
+  opens the bundled setup page (`www/index.html`, English and pt-BR) to enter an address such as
+  `https://your-server.example.com` or `http://192.168.1.20:3000` on a LAN. With a custom server
+  saved, the card shows that address with **Change server** and **Use Datalyst Cloud**.
+- **A setup screen never blocks a new install.** The setup page is shown only when the user asks
+  for their own server, or as the error fallback (`errorPath: "index.html"`) when a saved custom
+  server or Cloud cannot be reached. The page has both the address form and a secondary **Use
+  Datalyst Cloud (free)** button, so a typo or an offline server is never a trap.
+- **F-Droid anti-features.** *Tethered Network Services* does not apply: a simple Settings option
+  points the app at any self-hostable Datalyst server. *Tracking* does not apply: the fdroid
+  shell appends `DatalystFDroid` to its User-Agent, and the web analytics gate
+  (`src/lib/posthog.ts`, `postHogAllowed` / `analyticsAllowed`) sends neither PostHog nor the
+  Cloudflare beacon in that shell, even when it loads Datalyst Cloud; the self-hosted build sends
+  nothing either, and the APK contains no analytics SDK. *Non-Free Dependencies* does not apply:
+  no Play/Google/Firebase code.
 - **Distinct application id `one.datalyst.app`.** It can be installed next to the Play app and
   stems from `datalyst.one`. The Play flavor keeps `com.datalyst.app`.
-- **Changing the server later.** The web app's Settings screen shows a Server card ("Change
-  server") only when the native `ServerConfig` plugin exists. It clears the saved origin and
-  restarts at the setup screen. The card is in `src/components/settings/ServerConfigCard.tsx`.
-- **Unreachable server is not a trap.** The fdroid Capacitor config sets `errorPath: "index.html"`,
-  so a saved server that does not answer falls back to the same setup page with the address
-  prefilled.
 - **http on a LAN.** The fdroid manifest overlay sets `android:usesCleartextTraffic="true"`
   (`android/app/src/fdroid/AndroidManifest.xml`) because `docker compose up -d` serves plain
   `http://host:3000` on a local network. The setup copy recommends https for public servers. The
@@ -34,19 +43,24 @@ server, and a setup screen that asks for the user's own Datalyst server.
 | --- | --- |
 | Flavor switch and application id | `android/app/build.gradle` (`productFlavors { play; fdroid }`) |
 | `dynamic_server` boolean (false in `main`, true in `fdroid`) | `android/app/src/main/res/values/bools.xml`, `android/app/src/fdroid/res/values/bools.xml` |
-| Start URL selection, `ServerConfig` registration, error fallback | `android/app/src/main/java/com/datalyst/app/MainActivity.java` |
-| Save/get/clear the server origin (origin only: scheme, host, optional port) | `android/app/src/main/java/com/datalyst/app/ServerConfigPlugin.java` |
-| First-run setup page (English and pt-BR) | `www/index.html` → `android/app/src/main/assets/public/index.html` |
+| Start URL selection (Cloud by default, saved custom server, or setup page), `ServerConfig` registration, `DatalystFDroid` User-Agent, error fallback | `android/app/src/main/java/com/datalyst/app/MainActivity.java` |
+| `get` / `set` / `clear` / `openSetup`; saves one origin and a setup flag (origin only: scheme, host, optional port) | `android/app/src/main/java/com/datalyst/app/ServerConfigPlugin.java` |
+| Bundled setup page (English and pt-BR) | `www/index.html` → `android/app/src/main/assets/public/index.html` |
 | Settings card in the web app | `src/components/settings/ServerConfigCard.tsx` |
+| Analytics off in the F-Droid shell | `MainActivity` (`FDROID_USER_AGENT`) + `src/lib/posthog.ts` (`fdroidShell` gate) |
 | Plugin allowlist for Android | `capacitor.config.ts` → `android.includePlugins` |
 
-`MainActivity.load()` reads the saved origin and builds the Capacitor `CapConfig` itself in the
-fdroid flavor: saved origin as `server.url`, its host as the only `allowNavigation` entry, else no
-`server.url` so the bundled setup page loads. The play flavor still uses
-`android/app/src/main/assets/capacitor.config.json` unchanged.
+`MainActivity.load()` builds the Capacitor `CapConfig` itself in the fdroid flavor:
 
-`ServerConfigPlugin` only stores a URL in app-private SharedPreferences. It accepts only
-`http(s)://host[:port]` (no userinfo, path, query or fragment) and rejects anything else.
+| State | `server.url` | `allowNavigation` |
+| --- | --- | --- |
+| No saved custom server (default) | `https://www.datalyst.one/dashboard` | `www.datalyst.one`, `datalyst.one` |
+| Custom server saved | saved origin (e.g. `http://192.168.1.20:3000`) | its host only |
+| Setup page open (`openSetup()`) | none → bundled `www/index.html` | — |
+
+`ServerConfigPlugin` stores only a URL and a setup flag in app-private SharedPreferences. It
+accepts only `http(s)://host[:port]` (no userinfo, path, query or fragment) and rejects anything
+else.
 
 ### No Google Play services
 
@@ -138,17 +152,22 @@ F-Droid listing text lives in `fdroid/metadata/one.datalyst.app/` and overrides 
 - APK: `one.datalyst.app`, versionCode 38, versionName 1.2.0, 1.4 MB, one `classes.dex`; zero
   strings matching `com/google/android/play`, `com/google/android/gms` or `com/google/firebase` in
   the dex.
-- Emulator run (Android 15, x86_64, `google_apis`, debug-signed release APK, against a local
-  self-hosted `next dev` plus Postgres 17):
-  - first launch shows the bundled setup screen in English ("Connect your server");
-  - entering `http://10.0.2.2:3460` and pressing Connect saves the origin, restarts, loads the
-    self-hosted dashboard at that address (server log: `GET /dashboard 200`, local user created in
-    Postgres) — the Capacitor bridge is live on the configured origin (widget sync calls the
-    native `DatalystWidget` plugin);
-  - Settings shows the **Server** card ("connected … at http://10.0.2.2:3460"); **Change server**
-    clears it and returns to the setup screen;
-  - entering an unreachable `http://10.0.2.2:3999` falls back to the setup screen with the
-    address prefilled.
+- Emulator run (Android 15, x86_64, debug build, against a local self-hosted `next dev` plus
+  Postgres 17):
+  - first launch goes straight to the free Datalyst Cloud login screen (`www.datalyst.one`), with
+    no setup screen;
+  - with a custom server saved (`http://10.0.2.2:3460`, written to the app's private prefs in the
+    debug build), launch loads the self-hosted dashboard at that address (`GET /dashboard 200`,
+    local user created in Postgres; Capacitor bridge live) and Settings shows the **Server** card
+    with the URL, **Change server** and **Use Datalyst Cloud**;
+  - **Change server** (`ServerConfigPlugin.openSetup()`) opens the bundled setup page ("Use your
+    own server") prefilled with the saved address and a secondary **Use Datalyst Cloud (free)**;
+  - **Use Datalyst Cloud** clears the saved address and restarts on the Cloud login screen;
+  - an unreachable custom address (`http://10.0.2.2:3999`) falls back to the setup page with the
+    address prefilled;
+  - the Cloud-default state of the Server card ("Datalyst Cloud" + **Use my own server**) renders
+    from the same component and plugin `get()`; it was not exercised on the emulator because it
+    sits behind a Cloud sign-in.
 - The earlier `google-services.json` hook is gone; the Play flavor is unchanged in behavior
   (loads `www.datalyst.one`, package `com.datalyst.app`; its `bundlePlayRelease` output path is
   now `bundle/playRelease/app-play-release.aab`).

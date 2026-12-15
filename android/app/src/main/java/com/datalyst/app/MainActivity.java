@@ -16,6 +16,12 @@ import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
 public class MainActivity extends BridgeActivity {
+    /** The free hosted app the open-source Android build starts on (docs/FDROID.md). */
+    private static final String CLOUD_DASHBOARD_URL = "https://www.datalyst.one/dashboard";
+    private static final String[] CLOUD_ALLOW_NAVIGATION = new String[] { "www.datalyst.one", "datalyst.one" };
+    /** Read by the web app (src/lib/posthog.ts): the free-software build never sends analytics. */
+    private static final String FDROID_USER_AGENT = "DatalystFDroid";
+
     private boolean dynamicServer;
 
     @Override
@@ -44,9 +50,10 @@ public class MainActivity extends BridgeActivity {
     }
 
     /**
-     * F-Droid flavor (`dynamic_server` true): load the saved self-hosted server origin, or the
-     * bundled setup page (www/index.html) when no server is saved yet. The Play flavor keeps
-     * the config in assets/capacitor.config.json (www.datalyst.one), unchanged.
+     * F-Droid flavor (`dynamic_server` true): open Datalyst Cloud (free) by default, or the
+     * saved self-hosted origin when one was chosen in Settings. The setup screen is only shown
+     * when the user asked for it (`ServerConfigPlugin.openSetup()`) or as the error fallback.
+     * The Play flavor keeps the config in assets/capacitor.config.json unchanged.
      */
     @Override
     protected void load() {
@@ -56,17 +63,26 @@ public class MainActivity extends BridgeActivity {
                     .setAndroidScheme("https")
                     // Match the config-file path: native Capacitor logs only on debug builds.
                     .setLoggingEnabled(debuggable)
-                    // A saved server that cannot be reached falls back to the bundled setup page.
+                    .setAppendedUserAgentString(FDROID_USER_AGENT)
+                    // A server that cannot be reached falls back to the setup screen, which
+                    // offers both another address and the free Datalyst Cloud.
                     .setErrorPath("index.html")
                     .setPluginsConfiguration(readPluginConfig());
-            String saved = ServerConfigPlugin.getSavedServer(this);
-            if (saved != null) {
+
+            boolean setupMode = ServerConfigPlugin.isSetupMode(this);
+            String saved = setupMode ? null : ServerConfigPlugin.getSavedServer(this);
+            if (setupMode) {
+                // No server.url: Capacitor serves the bundled setup page (www/index.html).
+            } else if (saved != null) {
                 String host = Uri.parse(saved).getHost();
                 if (host != null && host.startsWith("[") && host.endsWith("]")) {
                     host = host.substring(1, host.length() - 1);
                 }
                 builder.setServerUrl(saved);
                 builder.setAllowNavigation(new String[] { host });
+            } else {
+                builder.setServerUrl(CLOUD_DASHBOARD_URL);
+                builder.setAllowNavigation(CLOUD_ALLOW_NAVIGATION);
             }
             this.config = builder.create();
         }

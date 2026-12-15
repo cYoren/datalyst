@@ -282,7 +282,11 @@ const area: AreaMessages = {
 
     'settings.server.title': 'Server',
     'settings.server.description': 'This app is connected to your self-hosted Datalyst server at {url}.',
+    'settings.server.cloudDescription':
+      'This app uses Datalyst Cloud, which is free. You can connect your own self-hosted server instead.',
     'settings.server.change': 'Change server',
+    'settings.server.useOwn': 'Use my own server',
+    'settings.server.useCloud': 'Use Datalyst Cloud',
     'settings.server.changing': 'Changing…',
     'settings.inventory.account.name': "Your account",
     'settings.inventory.account.what': "Email address, display name, language and time zone.",
@@ -641,7 +645,11 @@ const area: AreaMessages = {
 
     'settings.server.title': 'Servidor',
     'settings.server.description': 'Este aplicativo está conectado ao seu servidor Datalyst em {url}.',
+    'settings.server.cloudDescription':
+      'Este aplicativo usa o Datalyst Cloud, que é grátis. Você pode conectar o seu próprio servidor no lugar.',
     'settings.server.change': 'Trocar servidor',
+    'settings.server.useOwn': 'Usar meu próprio servidor',
+    'settings.server.useCloud': 'Usar o Datalyst Cloud',
     'settings.server.changing': 'Trocando…',
     'settings.inventory.account.name': "Sua conta",
     'settings.inventory.account.what': "Endereço de e-mail, nome de exibição, idioma e fuso horário.",
