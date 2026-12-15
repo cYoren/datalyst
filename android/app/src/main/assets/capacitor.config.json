@@ -11,6 +11,14 @@
 		"cleartext": false,
 		"androidScheme": "https"
 	},
+	"android": {
+		"includePlugins": [
+			"@capacitor/app",
+			"@capacitor/browser",
+			"@capacitor/local-notifications",
+			"@capgo/capacitor-health"
+		]
+	},
 	"plugins": {
 		"SystemBars": {
 			"insetsHandling": "disable"

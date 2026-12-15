@@ -279,6 +279,11 @@ const area: AreaMessages = {
     'settings.language.title': 'Language',
     'settings.language.description':
       'Datalyst follows your country automatically. Choose a language to override it on this device.',
+
+    'settings.server.title': 'Server',
+    'settings.server.description': 'This app is connected to your self-hosted Datalyst server at {url}.',
+    'settings.server.change': 'Change server',
+    'settings.server.changing': 'Changing…',
     'settings.inventory.account.name': "Your account",
     'settings.inventory.account.what': "Email address, display name, language and time zone.",
     'settings.inventory.account.why': "To sign you in and to label your export.",
@@ -633,6 +638,11 @@ const area: AreaMessages = {
     'settings.language.title': 'Idioma',
     'settings.language.description':
       'O Datalyst segue o seu país automaticamente. Escolha um idioma para substituir essa escolha neste dispositivo.',
+
+    'settings.server.title': 'Servidor',
+    'settings.server.description': 'Este aplicativo está conectado ao seu servidor Datalyst em {url}.',
+    'settings.server.change': 'Trocar servidor',
+    'settings.server.changing': 'Trocando…',
     'settings.inventory.account.name': "Sua conta",
     'settings.inventory.account.what': "Endereço de e-mail, nome de exibição, idioma e fuso horário.",
     'settings.inventory.account.why': "Para entrar na sua conta e identificar sua exportação.",

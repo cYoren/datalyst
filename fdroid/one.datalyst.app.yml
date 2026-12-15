@@ -1,0 +1,63 @@
+# F-Droid build recipe for the free-software `fdroid` Android flavor.
+# To submit: copy this file to fdroiddata as metadata/one.datalyst.app.yml and the
+# fdroid/metadata/one.datalyst.app/ tree to fdroiddata's metadata/one.datalyst.app/
+# (or open the merge request described in docs/FDROID.md).
+Categories:
+  - Health
+License: AGPL-3.0-only
+AuthorName: MedHub
+WebSite: https://www.datalyst.one
+SourceCode: https://github.com/cYoren/datalyst
+IssueTracker: https://github.com/cYoren/datalyst/issues
+Changelog: https://github.com/cYoren/datalyst/commits/main
+
+AutoName: Datalyst
+Summary: Self-hosted symptom, habit and medication tracker
+Description: |-
+  Datalyst is a free, open-source symptom, habit and medication tracker. This Android
+  app is a client for your own self-hosted Datalyst server: you run the server with
+  Docker on a computer or VPS, and the app connects to it.
+
+  Log symptoms, sleep, mood, habits, medication doses and lab results on one timeline.
+  After a couple of weeks Datalyst shows which habits move with how you feel, with
+  sample sizes and caveats, and lets you test one change at a time with an N-of-1
+  experiment. Optional AI explanations use any LLM you configure with your own key.
+
+  On first launch the app asks for your server's address. You can change it later in
+  Settings. The server setup guide and source code are at
+  https://github.com/cYoren/datalyst. Datalyst is not a medical device.
+
+  There are no Google Play services, no analytics SDK and no consumer paid tier.
+  The server and this app are AGPL-3.0; the study record verifier is MIT.
+
+RepoType: git
+Repo: https://github.com/cYoren/datalyst.git
+
+Builds:
+  - versionName: 1.2.0
+    versionCode: 38
+    commit: v1.2.0
+    subdir: android
+    # The F-Droid buildserver has no Node/npm (default-jdk-headless on trixie is JDK 21, which
+    # AGP 9.4.1 needs); install the pinned Node 22 LTS from nodejs.org into /usr/local.
+    sudo:
+      - curl -Lo node.tar.gz https://nodejs.org/dist/v22.24.0/node-v22.24.0-linux-x64.tar.gz
+      - echo "041b90ba23e6cdf953295aa9eb437e4eba1e161eb492d52b63c1860ae428a463  node.tar.gz" | sha256sum -c -
+      - tar xzf node.tar.gz --strip-components=1 -C /usr/local/
+    # F-Droid runs prebuild inside subdir; install the Capacitor plugin sources at the repo root.
+    prebuild: cd .. && npm ci --ignore-scripts --no-audit --no-fund
+    gradle:
+      - fdroid
+    output: app/build/outputs/apk/fdroid/release/app-fdroid-release-unsigned.apk
+    # Installed by prebuild from package-lock.json; only the Gradle inputs are used and the
+    # built APK itself is still scanned. The in-app-review plugin is excluded from Android by
+    # capacitor.config.ts (android.includePlugins), so no Play Core enters the build.
+    scanignore:
+      - node_modules
+    timeout: 7200
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+UpdateCheckData: 'android/app/build.gradle|versionCode\s+(\d+)||v?([\d.]+)'
+CurrentVersion: 1.2.0
+CurrentVersionCode: 38

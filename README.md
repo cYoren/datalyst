@@ -144,6 +144,8 @@ Issues and pull requests are welcome; see [`CONTRIBUTING.md`](CONTRIBUTING.md). 
 mirrored into the maintainer's tree and republished in the next snapshot. There is no automated
 CI: run `npm test`, `npx tsc --noEmit` and `npm run lint` locally before pushing.
 
-Android and iOS: the open-source build is intended to reach F-Droid and other free-software stores
-later. The Android shell in this repository still loads the hosted site and is not F-Droid-ready
-yet; the checklist is in [`docs/OSS-RELEASE.md`](docs/OSS-RELEASE.md#android-and-f-droid-later).
+Android: the free-software build is the `fdroid` product flavor
+(`cd android && ./gradlew assembleFdroidRelease`). It has no Google Play services, never points at a
+hardcoded server, and opens a setup screen that asks for your self-hosted server address (http on a
+LAN or https); the address can be changed later in Settings. F-Droid metadata and build instructions
+are in [`docs/FDROID.md`](docs/FDROID.md). The Play flavor keeps loading the hosted site.

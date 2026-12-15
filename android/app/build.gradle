@@ -49,6 +49,20 @@ android {
             }
         }
     }
+    flavorDimensions += "distribution"
+    productFlavors {
+        // Play Store app (and the live site shell): loads www.datalyst.one.
+        play {
+            dimension "distribution"
+        }
+        // F-Droid / free-software build: a self-hosted client with no Play services, a
+        // distinct application id so it can coexist with the Play app, and a setup screen
+        // that asks for the user's own server (docs/FDROID.md).
+        fdroid {
+            dimension "distribution"
+            applicationId "one.datalyst.app"
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
@@ -79,12 +93,3 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
-
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
-}

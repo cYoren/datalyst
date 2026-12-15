@@ -11,7 +11,6 @@ buildscript {
         // AGP 9 also loads KGP. Pin it at the root to match Capacitor Health's
         // Kotlin metadata rather than letting AGP's older default win.
         classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.20'
-        classpath 'com.google.gms:google-services:4.5.0'
 
         // NOTE: Do not place your application dependencies here; they belong
         // in the individual module build.gradle files

@@ -3,56 +3,157 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Datalyst</title>
+    <meta name="color-scheme" content="dark light" />
+    <title>Datalyst — Connect your server</title>
     <style>
-      :root { color-scheme: dark; }
-      body { margin: 0; min-height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box; display: grid; place-items: center; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #020617; color: #e2e8f0; }
-      main { max-width: 28rem; padding: 2rem; text-align: center; }
-      a, button { color: #38bdf8; }
-      button { border: 1px solid #38bdf8; border-radius: 0.5rem; background: transparent; padding: 0.7rem 1rem; font: inherit; cursor: pointer; }
+      :root { color-scheme: dark; --bg: #020617; --card: #0f172a; --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --danger: #fca5a5; --line: #1e293b; }
+      * { box-sizing: border-box; }
+      body { margin: 0; min-height: 100dvh; padding: calc(1.25rem + env(safe-area-inset-top)) calc(1.25rem + env(safe-area-inset-right)) calc(1.25rem + env(safe-area-inset-bottom)) calc(1.25rem + env(safe-area-inset-left)); display: flex; align-items: center; justify-content: center; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: radial-gradient(circle at top, #0b1e33 0%, var(--bg) 55%); color: var(--text); line-height: 1.5; }
+      main { width: 100%; max-width: 30rem; }
+      .brand { font-size: 0.8rem; letter-spacing: 0.22em; text-transform: uppercase; color: var(--accent); font-weight: 700; margin: 0 0 0.75rem; }
+      h1 { font-size: 1.65rem; line-height: 1.2; margin: 0 0 0.75rem; }
+      p { margin: 0 0 1rem; color: var(--muted); }
+      .card { background: var(--card); border: 1px solid var(--line); border-radius: 1rem; padding: 1.25rem; box-shadow: 0 24px 48px rgb(0 0 0 / 0.35); }
+      label { display: block; font-size: 0.9rem; font-weight: 600; color: var(--text); margin-bottom: 0.45rem; }
+      input { width: 100%; min-height: 3rem; padding: 0.75rem 0.9rem; font: inherit; font-size: 1rem; color: var(--text); background: #020617; border: 1px solid #334155; border-radius: 0.7rem; outline: none; }
+      input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(56 189 248 / 0.3); }
+      button { width: 100%; min-height: 3rem; margin-top: 0.9rem; border: 0; border-radius: 0.7rem; background: var(--accent); color: #04202f; font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; }
+      button:disabled { opacity: 0.6; cursor: progress; }
+      button:focus-visible, a:focus-visible { outline: 3px solid rgb(56 189 248 / 0.5); outline-offset: 2px; }
+      #status { min-height: 1.5rem; margin: 0.85rem 0 0; font-size: 0.9rem; color: var(--muted); }
+      #status.error { color: var(--danger); }
+      .hint { font-size: 0.88rem; margin: 0.9rem 0 0; }
+      details { margin-top: 1.1rem; border-top: 1px solid var(--line); padding-top: 0.95rem; }
+      summary { cursor: pointer; font-weight: 600; color: var(--text); }
+      code { display: block; margin: 0.6rem 0; padding: 0.7rem 0.8rem; background: #020617; border: 1px solid var(--line); border-radius: 0.6rem; font-size: 0.82rem; overflow-wrap: anywhere; color: #cbd5e1; }
+      a { color: var(--accent); }
+      [hidden] { display: none !important; }
     </style>
   </head>
   <body>
     <main>
-      <h1>Datalyst</h1>
-      <p id="status">Opening Datalyst...</p>
-      <p><a id="open" href="https://www.datalyst.one/dashboard">Open Datalyst</a></p>
-      <button id="retry" type="button">Retry</button>
+      <p class="brand">Datalyst</p>
+      <h1 data-i18n="heading">Connect your server</h1>
+      <p data-i18n="intro">Datalyst runs on your own server. Enter the address where you host it. This app is the phone client for that server.</p>
+      <div class="card">
+        <form id="form" novalidate>
+          <label for="server" data-i18n="label">Server address</label>
+          <input id="server" name="server" type="url" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" placeholder="https://datalyst.example.com" />
+          <button id="connect" type="submit" data-i18n="button">Connect</button>
+          <p id="status" role="status" aria-live="polite"></p>
+        </form>
+        <p id="no-plugin" class="hint" data-i18n="noPlugin" hidden>Open this screen inside the Datalyst Android app to connect a server.</p>
+        <p class="hint" data-i18n="localHint">On the same Wi-Fi as your server, use its local address, for example http://192.168.1.20:3000. For a public server, use https.</p>
+        <details>
+          <summary data-i18n="setupTitle">Need a server?</summary>
+          <p class="hint" data-i18n="setupBody">Run Datalyst with Docker on any computer or VPS, then come back with its address.</p>
+          <code>git clone https://github.com/cYoren/datalyst.git &amp;&amp; cd datalyst &amp;&amp; docker compose up -d</code>
+          <p class="hint"><a href="https://github.com/cYoren/datalyst#run-it-yourself-2-minutes" target="_blank" rel="noopener noreferrer" data-i18n="docsLink">Read the setup guide</a></p>
+        </details>
+      </div>
     </main>
     <script>
-      const target = "https://www.datalyst.one/dashboard";
-      const status = document.getElementById("status");
-      // The shell is only shown while the remote site loads (or when offline).
-      // The app itself detects Brazil from the country header; here the best
-      // signal is the device language.
-      const pt = (navigator.language || "").toLowerCase().startsWith("pt");
-      const copy = pt
-        ? {
-            opening: "Abrindo o Datalyst…",
-            open: "Abrir o Datalyst",
-            retry: "Tentar de novo",
-            offline: "O Datalyst não está acessível agora. Verifique sua conexão e tente de novo.",
+      (function () {
+        var copy = {
+          en: {
+            heading: 'Connect your server',
+            intro: 'Datalyst runs on your own server. Enter the address where you host it. This app is the phone client for that server.',
+            label: 'Server address',
+            button: 'Connect',
+            connecting: 'Connecting…',
+            invalid: 'Enter the full http:// or https:// address of your server, without a path. Example: http://192.168.1.20:3000',
+            failed: 'Could not save that address. Check it and try again.',
+            localHint: 'On the same Wi-Fi as your server, use its local address, for example http://192.168.1.20:3000. For a public server, use https.',
+            setupTitle: 'Need a server?',
+            setupBody: 'Run Datalyst with Docker on any computer or VPS, then come back with its address.',
+            docsLink: 'Read the setup guide',
+            noPlugin: 'Open this screen inside the Datalyst Android app to connect a server.',
+            title: 'Datalyst — Connect your server'
+          },
+          'pt-BR': {
+            heading: 'Conecte seu servidor',
+            intro: 'O Datalyst roda no seu próprio servidor. Digite o endereço onde ele está hospedado. Este aplicativo é o cliente de celular desse servidor.',
+            label: 'Endereço do servidor',
+            button: 'Conectar',
+            connecting: 'Conectando…',
+            invalid: 'Digite o endereço completo do seu servidor, com http:// ou https:// e sem caminho. Exemplo: http://192.168.1.20:3000',
+            failed: 'Não foi possível salvar esse endereço. Confira e tente de novo.',
+            localHint: 'No mesmo Wi-Fi do servidor, use o endereço local, por exemplo http://192.168.1.20:3000. Para um servidor público, use https.',
+            setupTitle: 'Ainda não tem um servidor?',
+            setupBody: 'Rode o Datalyst com Docker em qualquer computador ou VPS e volte com o endereço dele.',
+            docsLink: 'Ler o guia de instalação',
+            noPlugin: 'Abra esta tela dentro do aplicativo Datalyst para Android para conectar um servidor.',
+            title: 'Datalyst — Conecte seu servidor'
           }
-        : {
-            opening: "Opening Datalyst...",
-            open: "Open Datalyst",
-            retry: "Retry",
-            offline: "Datalyst is not reachable right now. Check your connection and retry.",
-          };
-      document.documentElement.lang = pt ? "pt-BR" : "en";
-      document.getElementById("open").textContent = copy.open;
-      document.getElementById("retry").textContent = copy.retry;
-      async function openDatalyst() {
-        status.textContent = copy.opening;
-        try {
-          await fetch(target, { mode: "no-cors", cache: "no-store" }); // opaque reply is enough to prove the site is reachable
-          window.location.replace(target);
-        } catch (_) {
-          status.textContent = copy.offline;
+        };
+        var lang = (navigator.language || '').toLowerCase().indexOf('pt') === 0 ? 'pt-BR' : 'en';
+        var t = copy[lang];
+        document.documentElement.lang = lang;
+        document.title = t.title;
+        var nodes = document.querySelectorAll('[data-i18n]');
+        for (var i = 0; i < nodes.length; i += 1) {
+          var key = nodes[i].getAttribute('data-i18n');
+          if (t[key]) nodes[i].textContent = t[key];
         }
-      }
-      document.getElementById("retry").addEventListener("click", openDatalyst);
-      openDatalyst();
+
+        var form = document.getElementById('form');
+        var input = document.getElementById('server');
+        var button = document.getElementById('connect');
+        var status = document.getElementById('status');
+        var noPlugin = document.getElementById('no-plugin');
+
+        function show(message, isError) {
+          status.textContent = message || '';
+          status.className = isError ? 'error' : '';
+        }
+
+        function normalize(raw) {
+          var text = String(raw || '').trim();
+          if (!text) return null;
+          var url;
+          try { url = new URL(text); } catch (_) { return null; }
+          if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+          if (!url.hostname || url.username || url.password) return null;
+          if ((url.pathname && url.pathname !== '/') || url.search || url.hash) return null;
+          return url.protocol + '//' + url.host;
+        }
+
+        var cap = window.Capacitor;
+        var plugin = null;
+        try {
+          if (cap && (!cap.isNativePlatform || cap.isNativePlatform()) && (!cap.isPluginAvailable || cap.isPluginAvailable('ServerConfig'))) {
+            plugin = cap.registerPlugin ? cap.registerPlugin('ServerConfig') : (cap.Plugins ? cap.Plugins.ServerConfig : null);
+          }
+        } catch (_) { plugin = null; }
+
+        if (!plugin) {
+          form.hidden = true;
+          noPlugin.hidden = false;
+          return;
+        }
+
+        plugin.get().then(function (result) {
+          if (result && result.url) input.value = result.url;
+        }).catch(function () {});
+
+        form.addEventListener('submit', function (event) {
+          event.preventDefault();
+          var url = normalize(input.value);
+          if (!url) { show(t.invalid, true); input.focus(); return; }
+          button.disabled = true;
+          show(t.connecting, false);
+
+          // The native side saves the origin and restarts the activity at that address. If the
+          // server cannot be reached, Capacitor's error page is this same setup screen again
+          // with the address prefilled, so a typo is never a trap.
+          plugin.set({ url: url }).then(function () {
+            show(t.connecting, false);
+          }).catch(function (error) {
+            button.disabled = false;
+            show((error && error.message) || t.failed, true);
+          });
+        });
+      })();
     </script>
   </body>
 </html>

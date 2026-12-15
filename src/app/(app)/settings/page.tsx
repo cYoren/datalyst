@@ -18,6 +18,7 @@ import { CloudCard } from '@/components/settings/CloudCard';
 import { ConnectAiCard } from '@/components/settings/ConnectAiCard';
 import { DataInventoryCard } from '@/components/settings/DataInventoryCard';
 import { LanguageCard } from '@/components/settings/LanguageCard';
+import { ServerConfigCard } from '@/components/settings/ServerConfigCard';
 import { AiConsentToggle } from '@/components/settings/AiConsentToggle';
 import { AnalyticsToggle } from '@/components/settings/AnalyticsToggle';
 import { track } from '@/lib/posthog';
@@ -305,6 +306,8 @@ export default function SettingsPage() {
             </Card>
 
             <LanguageCard />
+
+            <ServerConfigCard />
 
             <div className="mt-6">
                 <ReminderControl />

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Play build keeps the hosted server URL configured in MainActivity. -->
+    <bool name="dynamic_server">false</bool>
+</resources>

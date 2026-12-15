@@ -2,8 +2,8 @@
 set -euo pipefail
 task="${1:-}"
 case "$task" in
-  android-debug|android-unsigned|ios-simulator) ;;
-  *) echo 'Usage: bash scripts/native-build.sh android-debug|android-unsigned|ios-simulator' >&2; exit 2 ;;
+  android-debug|android-unsigned|android-fdroid|ios-simulator) ;;
+  *) echo 'Usage: bash scripts/native-build.sh android-debug|android-unsigned|android-fdroid|ios-simulator' >&2; exit 2 ;;
 esac
 task_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$task_root"
@@ -20,12 +20,16 @@ case "$task" in
     export PATH="$JAVA_HOME/bin:$PATH"
     npx cap sync android
     if [[ "$task" == android-debug ]]; then
-      (cd android && ./gradlew --no-daemon assembleDebug -PdatalystUnsignedRelease=true)
-      cp android/app/build/outputs/apk/debug/app-debug.apk .native-artifacts/datalyst-debug.apk
+      (cd android && ./gradlew --no-daemon assemblePlayDebug -PdatalystUnsignedRelease=true)
+      cp android/app/build/outputs/apk/play/debug/app-play-debug.apk .native-artifacts/datalyst-debug.apk
+    elif [[ "$task" == android-fdroid ]]; then
+      # Free-software APK: no Play services, asks for the user's self-hosted server (docs/FDROID.md).
+      (cd android && ./gradlew --no-daemon assembleFdroidRelease -PdatalystUnsignedRelease=true)
+      cp android/app/build/outputs/apk/fdroid/release/app-fdroid-release-unsigned.apk .native-artifacts/datalyst-fdroid-unsigned.apk
     else
       # Explicitly ignores key.properties even if the checkout contains one.
-      (cd android && ./gradlew --no-daemon bundleRelease -PdatalystUnsignedRelease=true)
-      cp android/app/build/outputs/bundle/release/app-release.aab .native-artifacts/datalyst-unsigned.aab
+      (cd android && ./gradlew --no-daemon bundlePlayRelease -PdatalystUnsignedRelease=true)
+      cp android/app/build/outputs/bundle/playRelease/app-play-release.aab .native-artifacts/datalyst-unsigned.aab
     fi
     ;;
   ios-simulator)
@@ -38,4 +42,4 @@ case "$task" in
       --derived-data-path "$task_root/.native-artifacts/ios-derived-data" --output json
     ;;
 esac
-echo 'Validation artifact only. The shell loads the live HTTPS site; production rollout is still held. No store action performed.'
+echo 'Validation artifact only. The Play shell loads the live HTTPS site; the fdroid APK asks for a self-hosted server. Production rollout is still held. No store action performed.'

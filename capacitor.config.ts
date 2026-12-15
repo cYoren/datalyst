@@ -15,6 +15,17 @@ const config: CapacitorConfig = {
     cleartext: false,
     androidScheme: 'https'
   },
+  android: {
+    // Play store review and Apple sign-in are iOS-only. The in-app-review plugin depends on
+    // Play Core (proprietary), which F-Droid forbids, so Android syncs without either plugin.
+    // The Android store shell keeps its own server URL in MainActivity; see docs/FDROID.md.
+    includePlugins: [
+      '@capacitor/app',
+      '@capacitor/browser',
+      '@capacitor/local-notifications',
+      '@capgo/capacitor-health',
+    ],
+  },
   plugins: {
     // MainActivity owns native insets, including older Android/WebView versions.
     SystemBars: {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- A self-hosted server on the local network often runs over http (docker compose
+         maps plain port 3000). The setup screen still recommends https for public servers. -->
+    <application android:usesCleartextTraffic="true" />
+</manifest>

@@ -34,10 +34,11 @@ npm run lint
 
 ## Android and F-Droid
 
-The open-source build is intended to reach F-Droid and other free-software stores as well as being
-self-hosted. Keep the code buildable from this repository alone, with free-software dependencies
-and no tracking enabled by default. The current Android shell still loads the hosted site and is
-not F-Droid-ready yet; the checklist is in [`docs/OSS-RELEASE.md`](docs/OSS-RELEASE.md#android-and-f-droid-later).
+The open-source Android build is the `fdroid` product flavor (`one.datalyst.app`): a self-hosted
+client with no Google Play services and no hardcoded server. It opens a setup screen for the
+user's own server and can be changed later in Settings. Keep the code buildable from this
+repository alone, with free-software dependencies and no tracking enabled by default. Build and
+F-Droid submission details are in [`docs/FDROID.md`](docs/FDROID.md).
 
 ## Licensing of contributions
 

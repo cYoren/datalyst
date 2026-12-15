@@ -1,0 +1,24 @@
+Datalyst is a free, open-source symptom, habit and medication tracker. This Android app is a client for your own self-hosted Datalyst server: you run the server with Docker on a computer or VPS, and the app connects to it. Nothing is sent to the app's authors.
+
+Log a migraine, a night of sleep, a coffee, a mood, a walk, medication doses and lab results on one timeline. After a couple of weeks Datalyst shows which habits move with how you feel, with sample sizes and caveats; a pattern is not proof of cause. Then test one change at a time with an N-of-1 experiment.
+
+What you can track
+• Symptoms, sleep, energy and mood in a daily check-in
+• Any custom tracker: numbers, 0 to 10 scales, yes/no and categories, with ready-made templates and packs
+• Medications and supplements, with a schedule, dose history and a supply count
+• Lab results, with the source of each one: recorded by you, imported, or modeled
+• One timeline that puts check-ins, doses and lab results in order
+• Correlations that report their sample size and data-quality warnings
+• Personal experiments with randomized schedules, washout periods and power analysis
+• Optional AI explanations with any LLM you choose and your own API key; the app works fully without AI
+
+Your data
+The server stores everything in your own PostgreSQL database. Export everything as JSON or CSV at any time. The self-hosted build sends nothing to the project's servers and loads no analytics unless you configure your own.
+
+Open source
+The server and this app are AGPL-3.0. The study record verifier is MIT. There is no consumer paid tier and no tracker limit.
+
+Setting up
+On first launch the app asks for your server's address, such as https://your-server.example.com, or http://192.168.1.20:3000 on your local network. You can change the server later in Settings. The server setup guide and source code are at https://github.com/cYoren/datalyst.
+
+Datalyst is not a medical device and does not diagnose, treat, or give medical advice.

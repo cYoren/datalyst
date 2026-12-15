@@ -97,7 +97,9 @@ What the script does, in order:
    over it (deleting files not in the snapshot, ignoring build artifacts and local env files but
    keeping tracked `.env.example`/`.env.*.example`), creates one commit
    `Snapshot: <date> from private <sha>` on top of the public `main`, and pushes. It does not
-   force-push; if the tree is already identical it does nothing.
+   force-push; if the tree is already identical it does nothing. It also creates the release tag
+   `v<version>` from `native-version.json` on that commit when the tag does not exist yet (the
+   F-Droid recipe tracks those tags; `docs/FDROID.md`).
 
 Snapshot rules:
 
@@ -127,24 +129,16 @@ For now the project is maintained as **public PRs + mirrored snapshots**:
   consumer app and have the private repo merge from it with research hosting as an overlay. That
   is a larger workflow change and is not decided yet.
 
-## Android and F-Droid (later)
+## Android and F-Droid
 
-The OSS version is intended to be published on F-Droid and similar free-software stores. The
-public snapshot already carries the AGPL licence, `android/`, `ios/`, `www/`, `Dockerfile` and
-`docker-compose.yml`, but the current native shell is the store build and is **not** F-Droid-ready:
+The public snapshot carries the free-software Android build: the `fdroid` product flavor
+(package `one.datalyst.app`) has no Google Play services, no hardcoded server and opens a setup
+screen that asks for the user's own Datalyst server; the server can be changed later in Settings.
+The `play` flavor (package `com.datalyst.app`) is unchanged and still loads the hosted site.
+The F-Droid recipe (`fdroid/one.datalyst.app.yml`), listing metadata
+(`fdroid/metadata/one.datalyst.app/`), build commands and the submission steps are in
+[`FDROID.md`](FDROID.md).
 
-- `capacitor.config.ts` loads `https://www.datalyst.one/dashboard` and allows navigation only on
-  `datalyst.one` / `www.datalyst.one`. An F-Droid build should load a bundled or self-hosted server
-  by default and let the user set their server URL (cleartext only for local/LAN self-hosting).
-- The Android build applies `com.google.gms.google-services` when a `google-services.json` exists
-  (push notifications) and ships store signing/Fastlane/release assets. The F-Droid flavor must
-  build without proprietary Play services or Google config files; audit plugins
-  (`@capgo/capacitor-health` uses AndroidX Health Connect, confirm no Play Services dependency at
-  build time) and remove or make optional anything the F-Droid build does not need.
-- Analytics: PostHog and Cloudflare analytics are disabled in self-hosted mode; keep them off by
-  default in the OSS build and document any optional opt-in. Sentry is server-side only.
-- Add reproducible-build documentation (Node/Docker image, Gradle wrapper, signing) and the
-  Fastlane metadata for F-Droid's `fastlane/metadata/android` layout.
-- The F-Droid listing needs the app to be useful without a proprietary service: the self-hosted
-  web app bundled or a configurable server URL is the main work; decide the approach before
-  submitting.
+Remaining external step: the fdroiddata merge request itself (copy the recipe and metadata into a
+fork of https://gitlab.com/fdroid/fdroiddata and open the MR). Publishing a new snapshot with a
+bumped version pushes the matching `v<version>` tag the recipe tracks automatically.

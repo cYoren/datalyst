@@ -1,0 +1,24 @@
+O Datalyst é um rastreador de sintomas, hábitos e medicamentos gratuito e de código aberto. Este aplicativo Android é um cliente para o seu próprio servidor Datalyst auto-hospedado: você roda o servidor com Docker em um computador ou VPS, e o aplicativo se conecta a ele. Nada é enviado aos autores do aplicativo.
+
+Registre uma enxaqueca, uma noite de sono, um café, o humor, uma caminhada, doses de medicamentos e resultados de exames na mesma linha do tempo. Depois de algumas semanas, o Datalyst mostra quais hábitos acompanham como você se sente, com tamanho de amostra e ressalvas; um padrão não prova a causa. Depois, teste uma mudança de cada vez com um experimento N-de-1.
+
+O que dá para registrar
+• Sintomas, sono, energia e humor no check-in diário
+• Qualquer rastreador: números, escalas de 0 a 10, sim/não e categorias, com modelos e pacotes prontos
+• Medicamentos e suplementos, com agenda, histórico de doses e contagem de estoque
+• Resultados de exames, com a origem de cada um: registrado por você, importado ou modelado
+• Uma linha do tempo que ordena check-ins, doses e resultados de exames
+• Correlações que informam o tamanho da amostra e avisos de qualidade dos dados
+• Experimentos pessoais com horários aleatórios, períodos de lavagem e análise de poder
+• Explicações opcionais com IA usando o modelo que você escolher e a sua própria chave de API; o aplicativo funciona por completo sem IA
+
+Seus dados
+O servidor guarda tudo no seu próprio banco PostgreSQL. Exporte tudo em JSON ou CSV quando quiser. A versão auto-hospedada não envia nada aos servidores do projeto e não carrega análise de uso, a menos que você configure a sua.
+
+Código aberto
+O servidor e este aplicativo são AGPL-3.0. O verificador de registros de estudos é MIT. Não há plano pago para o consumidor nem limite de rastreadores.
+
+Configuração
+Na primeira vez, o aplicativo pede o endereço do seu servidor, por exemplo https://seu-servidor.exemplo.com, ou http://192.168.1.20:3000 na sua rede local. Você pode trocar o servidor depois em Configurações. O guia de instalação do servidor e o código-fonte estão em https://github.com/cYoren/datalyst.
+
+O Datalyst não é um dispositivo médico e não diagnostica, trata nem dá orientação médica.

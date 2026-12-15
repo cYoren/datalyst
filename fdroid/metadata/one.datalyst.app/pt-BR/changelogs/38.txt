@@ -1,0 +1,1 @@
+Primeira versão para F-Droid: conecta ao seu próprio servidor Datalyst, sem serviços do Google Play.

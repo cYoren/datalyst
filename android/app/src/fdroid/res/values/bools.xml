@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- F-Droid build: the start URL comes from the setup screen, never from a hardcoded host. -->
+    <bool name="dynamic_server">true</bool>
+</resources>
