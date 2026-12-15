@@ -1,7 +1,9 @@
 'use client';
 
+import { useT } from '@/i18n/client';
+
 import React, { useState, useRef, useEffect } from 'react';
-import { HelpCircle } from 'lucide-react';
+import { CircleQuestionMark } from 'lucide-react';
 
 interface TooltipProps {
     content: string;
@@ -10,6 +12,7 @@ interface TooltipProps {
 }
 
 export function Tooltip({ content, children, className = '' }: TooltipProps) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const ref = useRef<HTMLDivElement>(null);
 
@@ -32,9 +35,9 @@ export function Tooltip({ content, children, className = '' }: TooltipProps) {
                 onMouseEnter={() => setOpen(true)}
                 onMouseLeave={() => setOpen(false)}
                 className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-button)] text-[var(--text-tertiary)] hover:text-[var(--text-secondary)] hover:bg-[var(--color-bg-subtle)] transition-colors focus:outline-none"
-                aria-label="More info"
+                aria-label={t('misc.tooltip.moreInfo')}
             >
-                {children || <HelpCircle className="h-4 w-4" />}
+                {children || <CircleQuestionMark className="h-4 w-4" />}
             </button>
             {open && (
                 <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-50 w-64 max-w-[85vw] px-3 py-2 text-xs text-[var(--color-on-accent)] bg-[var(--color-text-primary)] rounded-[var(--radius-input)] shadow-[var(--shadow-elevated)] pointer-events-none animate-fade-in font-body">

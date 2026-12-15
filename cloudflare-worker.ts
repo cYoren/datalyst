@@ -1,6 +1,8 @@
-// Wraps the OpenNext worker: edge cache for public pages, native shell CORS, and the cron job vercel.json used to run.
+// Wraps the OpenNext worker: edge cache for public pages, native shell CORS, and the retention
+// cron `wrangler.jsonc` schedules.
 import handler from "./.open-next/worker.js";
 import { edgeCacheable, edgeCacheKey } from "./src/lib/edge-cache";
+import { dispatchScheduledJobs } from "./src/lib/study-schedule";
 
 type Ctx = { waitUntil(promise: Promise<unknown>): void };
 type Env = { CF_VERSION_METADATA: { id: string } };
@@ -54,12 +56,11 @@ async function fetchWithShellCors(request: Request, env: Env, ctx: Ctx): Promise
 
 export default {
   fetch: fetchWithShellCors,
-  async scheduled(_event: unknown, env: { RETENTION_TASK_SECRET?: string }, ctx: Ctx) {
-    const request = new Request("https://www.datalyst.one/api/admin/retention", {
-      headers: { authorization: `Bearer ${env.RETENTION_TASK_SECRET}` },
-    });
-    const response: Response = await handler.fetch(request, env, ctx);
-    console.log(`retention cron: ${response.status} ${(await response.text()).slice(0, 500)}`);
-    if (!response.ok) throw new Error(`retention cron failed with ${response.status}`);
+  async scheduled(event: { cron: string }, env: { RETENTION_TASK_SECRET?: string; STUDY_PUBLICATION_ORIGIN?: string }, ctx: Ctx) {
+    if (!env.RETENTION_TASK_SECRET) {
+      // A POST with no secret is a 401 every night. Fail loudly instead, so the cron shows red.
+      throw new Error("retention cron: RETENTION_TASK_SECRET is not set");
+    }
+    await dispatchScheduledJobs(event.cron, env.RETENTION_TASK_SECRET, request => handler.fetch(request, env, ctx), env.STUDY_PUBLICATION_ORIGIN);
   },
 };

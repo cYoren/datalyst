@@ -34,6 +34,10 @@ export async function generateAiInsights(userId: string) {
     select: { id: true, habitId: true },
   });
   const habitIds = new Map(variables.map(v => [v.id, v.habitId]));
+  // A pair needs two subvariables, so a dose variable (`med:` ids from Medications) never matches
+  // here and drops out of the packet. That is deliberate: the evidence builder names a tracker for
+  // each side and can plan an experiment between two trackers, and a medication is neither. The
+  // deterministic insights still show the medication pattern.
   const facts = buildEvidence(correlations.filter(c => habitIds.has(c.variable1.id) && habitIds.has(c.variable2.id)).map(c => ({ ...c,
     variable1: { ...c.variable1, habitId: habitIds.get(c.variable1.id) },
     variable2: { ...c.variable2, habitId: habitIds.get(c.variable2.id) },
@@ -56,7 +60,7 @@ export async function generateAiInsights(userId: string) {
   for (const v of [...dailyValues.values()].reverse()) (history[v.subvariableId] ??= []).push(v.numericValue);
   const hash = evidenceHash(facts, history, config.modelId);
   const cached = await prisma.insightsCache.findUnique({ where: { userId } });
-  if (cached?.aiEvidenceHash === hash && cached.aiExpiresAt && cached.aiExpiresAt > new Date() && (cached.aiData as { version?: number } | null)?.version === 3) {
+  if (cached?.aiEvidenceHash === hash && cached.aiExpiresAt && cached.aiExpiresAt > new Date() && (cached.aiData as { version?: number } | null)?.version === 4) {
     const stillConsented = await prisma.user.findFirst({ where: { id: userId, aiConsent: true, aiConsentAt: profile.aiConsentAt } });
     if (!stillConsented) throw new InsightAvailabilityError('consent_required', 403);
     return { state: 'ready', cached: true, result: cached.aiData };

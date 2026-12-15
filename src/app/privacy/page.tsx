@@ -1,106 +1,131 @@
 import Link from 'next/link';
+import type { Metadata } from 'next';
 import { withCanonical } from '@/lib/brand';
+import { getI18n } from '@/i18n/server';
 
-export const metadata = withCanonical('/privacy', {
-    title: 'Privacy Policy | Datalyst',
-    description: 'How Datalyst handles the symptoms, habits, and account data you choose to log.',
-});
+export async function generateMetadata(): Promise<Metadata> {
+    const { t } = await getI18n();
+    return withCanonical('/privacy', {
+        title: t('legal.privacy.meta.title'),
+        description: t('legal.privacy.meta.description'),
+    });
+}
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+    const { t } = await getI18n();
+
     return (
-        <div className="min-h-screen bg-[var(--color-bg-page)]">
+        <div className="min-h-dvh safe-area-page bg-[var(--color-bg-page)]">
             <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
                 <header className="space-y-2">
-                    <h1 className="text-3xl font-bold text-[var(--text-primary)]">Privacy Policy</h1>
-                    <p className="text-sm text-[var(--text-tertiary)]">Last updated: 2026-11-09</p>
+                    <h1 className="text-3xl font-bold text-[var(--text-primary)]">{t('legal.privacy.title')}</h1>
+                    <p className="text-sm text-[var(--text-tertiary)]">{t('legal.privacy.lastUpdated')}</p>
                 </header>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Who we are</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.privacy.who.title')}</h2>
                     <p>
-                        Datalyst is a symptom and habit tracker and a project by Medhub, based in Brazil.
-                        This policy applies to our websites, apps, and services.
+                        {t('legal.privacy.who.body')}
                     </p>
                     <p>
-                        Contact: <Link className="text-[var(--color-accent)] hover:underline" href="mailto:contato@medicinahub.com.br">contato@medicinahub.com.br</Link>
+                        {t('legal.privacy.who.contactLabel')} <Link className="text-[var(--color-accent)] hover:underline" href="mailto:contato@medicinahub.com.br">contato@medicinahub.com.br</Link>
                     </p>
                 </section>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Data we collect</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.privacy.collect.title')}</h2>
                     <ul className="list-disc pl-5 space-y-2">
-                        <li>Account details: email, name, locale, timezone, theme.</li>
-                        <li>Symptoms, habits, and entries: logs, notes, and the values you record.</li>
-                        <li>Usage logs: session timestamps and events.</li>
-                        <li>Consent records for health-related data.</li>
+                        <li>{t('legal.privacy.collect.account')}</li>
+                        <li>{t('legal.privacy.collect.health')}</li>
+                        <li>{t('legal.privacy.collect.usage')}</li>
+                        <li>{t('legal.privacy.collect.consent')}</li>
                     </ul>
                 </section>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Information stored on your device</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.privacy.health.title')}</h2>
                     <p>
-                        The app keeps cached service responses, pending offline check-ins, health-import settings,
-                        reminder settings and review-prompt history in your browser or device. Some of it can relate to
-                        your account and to the symptoms and habits you log. See our{' '}
-                        <Link className="text-[var(--color-accent)] hover:underline" href="/cookies">Cookie Notice</Link>{' '}
-                        for what each item holds, which account it belongs to and how the current app version clears it.
+                        {t('legal.privacy.health.body')}
                     </p>
-                    <p>
-                        Older unsynced check-ins may not record an account. They are never replayed under a different
-                        account and may remain in browser storage until site data is cleared.
-                    </p>
-                </section>
-
-                <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">How we use data</h2>
                     <ul className="list-disc pl-5 space-y-2">
-                        <li>Provide and personalize the service.</li>
-                        <li>Generate insights and analytics for your habits.</li>
-                        <li>Maintain security, prevent abuse, and ensure reliability.</li>
+                        <li>
+                            <strong>{t('legal.privacy.health.accessLabel')}</strong> {t('legal.privacy.health.accessBody')}
+                        </li>
+                        <li>
+                            <strong>{t('legal.privacy.health.useLabel')}</strong> {t('legal.privacy.health.useBody')}
+                        </li>
+                        <li>
+                            <strong>{t('legal.privacy.health.processLabel')}</strong> {t('legal.privacy.health.processBody')}
+                        </li>
+                        <li>
+                            <strong>{t('legal.privacy.health.controlLabel')}</strong> {t('legal.privacy.health.controlBody')}
+                        </li>
                     </ul>
                 </section>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Legal bases</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.privacy.device.title')}</h2>
                     <p>
-                        We process data based on contract performance (providing the service), legitimate interests
-                        (security and product improvements), and explicit consent where required, such as for health-related data.
+                        {t('legal.privacy.device.bodyBefore')}
+                        <Link className="text-[var(--color-accent)] hover:underline" href="/cookies">{t('legal.common.cookieNotice')}</Link>
+                        {t('legal.privacy.device.bodyAfter')}
+                    </p>
+                    <p>
+                        {t('legal.privacy.device.legacy')}
                     </p>
                 </section>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Sharing and transfers</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.privacy.use.title')}</h2>
+                    <ul className="list-disc pl-5 space-y-2">
+                        <li>{t('legal.privacy.use.item1')}</li>
+                        <li>{t('legal.privacy.use.item2')}</li>
+                        <li>{t('legal.privacy.use.item3')}</li>
+                    </ul>
+                </section>
+
+                <section className="space-y-3 text-[var(--text-secondary)]">
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.privacy.bases.title')}</h2>
                     <p>
-                        We use service providers such as hosting, database, and authentication vendors. International
-                        transfers may occur; we rely on contractual safeguards where required.
+                        {t('legal.privacy.bases.body')}
                     </p>
                 </section>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Browser extension</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.privacy.sharing.title')}</h2>
                     <p>
-                        The Datalyst quick log extension for Chrome, Firefox and Safari keeps only your connection key,
-                        in the browser&apos;s extension storage. When you press Read, the sentence you typed is sent to
-                        Datalyst, and our AI provider turns it into values for your trackers. When you press Log, only
-                        those values are saved to your account. The extension does not read the pages you visit, has no
-                        access to other sites and contains no ads or tracking. Disconnect removes the key; you can also
-                        revoke it in Settings.
+                        {t('legal.privacy.sharing.body')}
                     </p>
                 </section>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Retention</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.privacy.analytics.title')}</h2>
                     <p>
-                        We keep personal data only as long as needed for the purposes described in this policy.
-                        You can request deletion at any time in account settings.
+                        <strong>{t('legal.privacy.analytics.lead')}</strong> {t('legal.privacy.analytics.body')}
+                    </p>
+                    <p>
+                        {t('legal.privacy.analytics.selfHosted')}
                     </p>
                 </section>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Your rights</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.privacy.extension.title')}</h2>
                     <p>
-                        You can access, correct, export, or delete your data from the Settings page. If you need help,
-                        contact us at the email above. These rights apply under LGPD and, where applicable, GDPR.
+                        {t('legal.privacy.extension.body')}
+                    </p>
+                </section>
+
+                <section className="space-y-3 text-[var(--text-secondary)]">
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.privacy.retention.title')}</h2>
+                    <p>
+                        {t('legal.privacy.retention.body')}
+                    </p>
+                </section>
+
+                <section className="space-y-3 text-[var(--text-secondary)]">
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.privacy.rights.title')}</h2>
+                    <p>
+                        {t('legal.privacy.rights.body')}
                     </p>
                 </section>
             </div>

@@ -6,23 +6,25 @@ import { useTodaysLog, TodayVariable } from '@/lib/useTodaysLog';
 import { Card } from '@/components/ui/Card';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
-import { ArrowRight, Check, Loader2, FlaskConical, ChevronDown, ChevronUp, MoreHorizontal, Sunrise, Sun, Moon, Clock } from 'lucide-react';
+import { ArrowRight, Check, LoaderCircle, FlaskConical, ChevronDown, ChevronUp, Ellipsis, Sunrise, Sun, Moon, Clock } from 'lucide-react';
 import { triggerSelectionHaptic, triggerSuccessHaptic } from '@/lib/haptics';
 import { formatLocalDateKey } from '@/lib/dateUtils';
 import { syncReminder } from '@/lib/reminders';
+import { useT } from '@/i18n/client';
 
 // Intervention Banner Component for active experiments
 const InterventionBanner = ({ assignment }: { assignment: TodayVariable['activeAssignment'] }) => {
+    const t = useT();
     if (!assignment) return null;
 
     const isWashout = assignment.isWashout;
     const isIntervention = assignment.condition === 'A'; // Typically A = intervention
 
     const label = isWashout
-        ? 'Washout day, no intervention'
+        ? t('dashboard.today.intervention.washout')
         : isIntervention
-            ? `${assignment.conditionLabel || 'Intervention'} today`
-            : `${assignment.conditionLabel || 'Control'} today, skip the intervention`;
+            ? t('dashboard.today.intervention.today', { label: assignment.conditionLabel || t('dashboard.today.intervention.defaultIntervention') })
+            : t('dashboard.today.intervention.skip', { label: assignment.conditionLabel || t('dashboard.today.intervention.defaultControl') });
 
     const bgColor = isWashout
         ? 'bg-[var(--color-amber)]/10 border-[var(--color-amber)]/30'
@@ -59,6 +61,7 @@ const ComplianceToggle = ({
     onChange: (value: boolean) => void;
     disabled?: boolean;
 }) => {
+    const t = useT();
     return (
         <div className="mt-3 pt-3 border-t border-[var(--color-border)]">
             <label className="flex items-center gap-2 cursor-pointer">
@@ -70,16 +73,16 @@ const ComplianceToggle = ({
                         onChange(!checked);
                     }}
                     className={cn(
-                        "w-11 h-11 rounded border-2 flex items-center justify-center transition-all",
+                        "w-11 h-11 rounded border-2 flex items-center justify-center pressable",
                         checked
                             ? "bg-[var(--color-teal)] border-[var(--color-teal)] text-[var(--color-on-accent)]"
-                            : "bg-[var(--color-bg-subtle)] border-[var(--color-border)] hover:border-[var(--color-teal)]"
+                            : "bg-[var(--color-bg-subtle)] border-[var(--color-control-border)] hover:border-[var(--color-teal)]"
                     )}
                 >
                     {checked && <Check className="h-3 w-3" />}
                 </button>
                 <span className="text-xs text-[var(--text-secondary)]">
-                    I followed today&apos;s assignment
+                    {t('dashboard.today.compliance')}
                 </span>
             </label>
         </div>
@@ -110,6 +113,7 @@ const VariableItem = React.memo(function VariableItem({
     isLogging,
     isOptimisticLogged = false
 }: VariableItemProps) {
+    const t = useT();
     const todayDate = formatLocalDateKey(new Date());
     // No default value: a pre-filled 5 or 0 gets saved by people who did not
     // mean it, and that is noise in someone's research data.
@@ -160,9 +164,9 @@ const VariableItem = React.memo(function VariableItem({
                 setShowAdvanced(false);
             }
         } else {
-            setError('Could not save. Tap again to retry.');
+            setError(t('dashboard.todayVar.saveFailed'));
         }
-    }, [onLog, variable.habitId, variable.id, rawValueFor, hasActiveExperiment, followedProtocol, entryDate, note, isBackdating, todayDate]);
+    }, [onLog, variable.habitId, variable.id, rawValueFor, hasActiveExperiment, followedProtocol, entryDate, note, isBackdating, todayDate, t]);
 
     const parsedNumeric = numericText.trim() === '' ? NaN : Number(numericText.replace(',', '.'));
     const numericValid = Number.isFinite(parsedNumeric);
@@ -171,7 +175,7 @@ const VariableItem = React.memo(function VariableItem({
         "min-h-[44px] min-w-0 rounded-[var(--radius-button)] text-sm font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] disabled:opacity-60",
         selected
             ? "bg-[var(--color-success)] text-[var(--color-on-accent)]"
-            : "bg-[var(--color-control-bg-hover)] text-[var(--text-primary)] hover:bg-[#2e3037]"
+            : "bg-[var(--color-control-bg-hover)] text-[var(--text-primary)] hover:bg-[var(--color-control-bg-hover-strong)]"
     );
 
     return (
@@ -202,21 +206,22 @@ const VariableItem = React.memo(function VariableItem({
                     )}
                 </div>
                 {isLogging ? (
-                    <Loader2 className="h-5 w-5 shrink-0 animate-spin text-[var(--color-accent)]" aria-label="Saving" />
+                    <LoaderCircle className="h-5 w-5 shrink-0 animate-spin text-[var(--color-accent)]" aria-label={t('dashboard.todayVar.saving')} />
                 ) : isLogged ? (
-                    <Check className="h-5 w-5 shrink-0 text-[var(--color-success)]" aria-label="Checked in" />
+                    <Check className="h-5 w-5 shrink-0 text-[var(--color-success)]" aria-label={t('dashboard.todayVar.checkedIn')} />
                 ) : null}
                 <button
                     type="button"
                     onClick={() => setShowAdvanced(!showAdvanced)}
                     aria-expanded={showAdvanced}
-                    aria-label="Advanced actions: date and note"
+                    aria-label={t('dashboard.todayVar.advancedAria')}
                     className={cn(
-                        "-mr-1 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-card)] text-[var(--text-tertiary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]",
+                        "-mr-1 inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-[var(--radius-card)] px-2 text-[var(--text-tertiary)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]",
                         (showAdvanced || isBackdating || note) && "text-[var(--color-accent)]"
                     )}
                 >
-                    <MoreHorizontal className="h-5 w-5" />
+                        <Ellipsis className="h-5 w-5" aria-hidden="true" />
+                        <span className="text-xs font-medium">{t('dashboard.todayVar.more')}</span>
                 </button>
             </div>
 
@@ -224,7 +229,7 @@ const VariableItem = React.memo(function VariableItem({
                 <div className="mb-3 space-y-3 rounded-[var(--radius-card)] bg-[var(--color-bg-card)] p-3">
                     <div className="grid gap-3 sm:grid-cols-2">
                         <label className="text-xs text-[var(--text-secondary)]">
-                            <span className="mb-1 block font-medium">Date</span>
+                            <span className="mb-1 block font-medium">{t('dashboard.form.date')}</span>
                             <input
                                 type="date"
                                 value={entryDate}
@@ -234,18 +239,18 @@ const VariableItem = React.memo(function VariableItem({
                             />
                         </label>
                         <label className="text-xs text-[var(--text-secondary)]">
-                            <span className="mb-1 block font-medium">Note (optional)</span>
+                            <span className="mb-1 block font-medium">{t('dashboard.todayVar.noteOptional')}</span>
                             <input
                                 type="text"
                                 value={note}
                                 onChange={(e) => setNote(e.target.value)}
-                                placeholder="Add context"
+                                placeholder={t('dashboard.todayVar.addContext')}
                                 className="h-11 w-full rounded-[var(--radius-card)] border border-[var(--color-control-border)] bg-[var(--color-bg-subtle)] px-2.5 text-base text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                             />
                         </label>
                     </div>
                     <p className="text-[11px] text-[var(--text-tertiary)]">
-                        {isBackdating ? `The next value you pick saves to ${entryDate}.` : 'The next value you pick saves with this note.'}
+                        {isBackdating ? t('dashboard.todayVar.nextSavesDate', { date: entryDate }) : t('dashboard.todayVar.nextSavesNote')}
                         {localValue !== null && (
                             <button
                                 type="button"
@@ -253,7 +258,7 @@ const VariableItem = React.memo(function VariableItem({
                                 disabled={isLogging}
                                 className="ml-2 font-semibold text-[var(--color-accent)] underline-offset-2 hover:underline"
                             >
-                                Save current value
+                                {t('dashboard.todayVar.saveCurrent')}
                             </button>
                         )}
                     </p>
@@ -269,10 +274,10 @@ const VariableItem = React.memo(function VariableItem({
                             onClick={() => void save(value)}
                             disabled={isLogging}
                             aria-pressed={isLogged && localValue === value}
-                            aria-label={`Set ${variable.name} to ${value ? 'yes' : 'no'}`}
+                            aria-label={value ? t('dashboard.todayVar.setYes', { name: variable.name }) : t('dashboard.todayVar.setNo', { name: variable.name })}
                             className={chip(isLogged && localValue === value)}
                         >
-                            {value ? 'Yes' : 'No'}
+                            {value ? t('common.states.yes') : t('common.states.no')}
                         </button>
                     ))}
                 </div>
@@ -280,7 +285,7 @@ const VariableItem = React.memo(function VariableItem({
 
             {variable.type === 'SCALE_0_10' && (
                 <div>
-                    <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-11" role="group" aria-label={`${variable.name}, 0 to 10`}>
+                    <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-11" role="group" aria-label={t('dashboard.todayVar.scaleAria', { name: variable.name })}>
                         {Array.from({ length: 11 }, (_, value) => (
                             <button
                                 key={value}
@@ -288,7 +293,7 @@ const VariableItem = React.memo(function VariableItem({
                                 onClick={() => void save(value)}
                                 disabled={isLogging}
                                 aria-pressed={isLogged && localValue === value}
-                                aria-label={`Set ${variable.name} to ${value}`}
+                                aria-label={t('dashboard.todayVar.setTo', { name: variable.name, value })}
                                 className={cn(chip(isLogged && localValue === value), "tabular-nums")}
                             >
                                 {value}
@@ -317,16 +322,16 @@ const VariableItem = React.memo(function VariableItem({
                         inputMode="decimal"
                         value={numericText}
                         onChange={(e) => setNumericText(e.target.value)}
-                        aria-label={`${variable.name} value`}
+                        aria-label={t('dashboard.todayVar.inputAria', { name: variable.name })}
                         className="min-h-[44px] w-0 min-w-0 flex-1 rounded-[var(--radius-card)] border border-[var(--color-control-border)] bg-[var(--color-bg-card)] px-3 py-2 text-center text-base font-medium focus:border-[var(--color-accent)] focus:outline-none"
-                        placeholder={variable.unit ?? 'Value'}
+                        placeholder={variable.unit ?? t('dashboard.todayVar.valuePlaceholder')}
                     />
                     <button
                         type="submit"
                         disabled={isLogging || !numericValid || (isLogged && parsedNumeric === savedValue && !isBackdating && !note.trim())}
                         className="min-h-[44px] shrink-0 rounded-[var(--radius-card)] bg-[var(--color-accent)] px-4 py-2 text-sm font-medium text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-accent-hover)] disabled:opacity-40"
                     >
-                        {isLogged ? 'Update' : 'Save'}
+                        {isLogged ? t('dashboard.todayVar.update') : t('common.actions.save')}
                     </button>
                 </form>
             )}
@@ -340,7 +345,7 @@ const VariableItem = React.memo(function VariableItem({
                             onClick={() => void save(index)}
                             disabled={isLogging}
                             aria-pressed={isLogged && localValue === index}
-                            aria-label={`Set ${variable.name} to ${option}`}
+                            aria-label={t('dashboard.todayVar.setToOption', { name: variable.name, option })}
                             className={cn(chip(isLogged && localValue === index), "px-4")}
                         >
                             {option}
@@ -370,6 +375,7 @@ const VariableItem = React.memo(function VariableItem({
 
 // Main Widget Component
 export const TodaysLogWidget = () => {
+    const t = useT();
     const { summary, isLoading, logVariable, lastError, pendingSync } = useTodaysLog();
     const todayDate = formatLocalDateKey(new Date());
     const [loggingIds, setLoggingIds] = useState<Set<string>>(new Set());
@@ -450,11 +456,11 @@ export const TodaysLogWidget = () => {
 
     const getBlockLabel = (block: string) => {
         switch (block) {
-            case 'MORNING': return 'Morning';
-            case 'AFTERNOON': return 'Afternoon';
-            case 'EVENING': return 'Evening';
-            case 'ANYTIME': return 'Anytime';
-            default: return 'Anytime';
+            case 'MORNING': return t('dashboard.today.block.morning');
+            case 'AFTERNOON': return t('dashboard.today.block.afternoon');
+            case 'EVENING': return t('dashboard.today.block.evening');
+            case 'ANYTIME': return t('dashboard.today.block.anytime');
+            default: return t('dashboard.today.block.anytime');
         }
     };
 
@@ -476,7 +482,7 @@ export const TodaysLogWidget = () => {
     return (
         <Card
             className={cn(
-                "z-20 p-0 overflow-hidden bg-[var(--color-bg-card)] shadow-[var(--shadow-card)] transition-all duration-300 paper-lift",
+                "z-20 p-0 overflow-hidden bg-[var(--color-bg-card)] shadow-[var(--shadow-card)] transition-[background-color,border-color] duration-200 paper-lift",
                 "rounded-[var(--radius-card)]",
                 hasActiveExperiment && "ring-1 ring-[var(--color-accent)]/20 shadow-[var(--shadow-elevated)]"
             )}
@@ -500,13 +506,13 @@ export const TodaysLogWidget = () => {
                     </div>
                     <div>
                         <h2 className="font-bold font-display text-lg text-[var(--text-primary)] tracking-tight">
-                            Daily Check-in
+                            {t('dashboard.today.title')}
                         </h2>
                         <p className="text-sm text-[var(--text-secondary)]">
-                            {isLoading ? 'Loading...' : allDone ? 'All done for today' : `${summary.logged}/${summary.total} checked in`}
+                            {isLoading ? t('common.actions.loading') : allDone ? t('dashboard.today.allDone') : t('dashboard.today.checkedIn', { logged: summary.logged, total: summary.total })}
                             {hasActiveExperiment && (
                                 <span className="ml-2 text-xs text-[var(--color-accent)] font-medium">
-                                    • Experiment Active
+                                    {t('dashboard.today.experimentActive')}
                                 </span>
                             )}
                         </p>
@@ -514,7 +520,7 @@ export const TodaysLogWidget = () => {
                 </div>
 
                 <div className="flex items-center gap-3">
-                    {!isLoading && allDone && <Check className="h-5 w-5 text-[var(--color-success)]" aria-label="All done" />}
+                    {!isLoading && allDone && <Check className="h-5 w-5 text-[var(--color-success)]" aria-label={t('dashboard.today.allDoneAria')} />}
 
                     {isCollapsed ? (
                         <ChevronDown className="h-5 w-5 text-[var(--text-tertiary)]" />
@@ -529,7 +535,7 @@ export const TodaysLogWidget = () => {
                 <div className="px-4 pb-4">
                     {pendingSync > 0 && (
                         <p className="mb-3 rounded-[var(--radius-card)] bg-[var(--color-bg-subtle)] px-3 py-2 text-xs text-[var(--text-secondary)]" role="status" aria-live="polite">
-                            You are offline. {pendingSync} check-in{pendingSync === 1 ? '' : 's'} saved on this phone and will sync when you reconnect.
+                            {t('dashboard.today.offline', { count: pendingSync })}
                         </p>
                     )}
                     {lastError && (
@@ -539,7 +545,7 @@ export const TodaysLogWidget = () => {
                     )}
                     {isLoading ? (
                         <div className="flex items-center justify-center py-8">
-                            <Loader2 className="h-6 w-6 animate-spin text-[var(--color-accent)]" />
+                            <LoaderCircle className="h-6 w-6 animate-spin text-[var(--color-accent)]" />
                         </div>
                     ) : (
                         <div data-testid="daily-checkin-list" className="flex flex-col gap-4 pr-1 max-h-none overflow-visible sm:max-h-[60vh] sm:overflow-y-auto">
@@ -575,7 +581,7 @@ export const TodaysLogWidget = () => {
                     href="/data"
                     className="flex min-h-[44px] items-center justify-between border-t border-[var(--color-border)] px-4 text-sm font-medium text-[var(--color-accent)] hover:bg-[var(--color-bg-subtle)]"
                 >
-                    See how today compares
+                    {t('dashboard.today.seeCompare')}
                     <ArrowRight className="h-4 w-4" />
                 </Link>
             )}

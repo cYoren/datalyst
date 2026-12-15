@@ -16,11 +16,9 @@ import { EntryService } from '@/services/entry.service';
 import {
     MAX_RANGE_DAYS,
     MAX_WRITE_DAYS_BACK,
-    MAX_WRITES_PER_REQUEST,
     appError,
     checkDurableRateLimit,
     daysBetween,
-    isCalendarDate,
     logApiKeyEvent,
     rateLimited,
     requireApp,
@@ -30,6 +28,8 @@ import {
 import { connectedAppById } from '@/lib/connected-apps';
 import { dayKeyUtc, isLogicalDay, isLogicalRange, localDayIn, logicalDayWindow, logicalRangeWindow, shiftDay } from '@/lib/logical-day';
 import { accountTimeZone } from '@/lib/account-time-zone';
+import { appValueDeleteSchema, appValuesQuerySchema, appValuesWriteSchema } from '@/lib/api-schemas';
+import { parseJsonBody, parseQuery } from '@/lib/api-validation';
 
 /** The registry's variable keys, and the tracker names they live in. */
 function declaredVariables(appId: string | undefined) {
@@ -52,13 +52,11 @@ export async function GET(request: Request) {
     const rate = await checkDurableRateLimit(agent.apiKeyId, agent.rateLimitPerMinute);
     if (!rate.allowed) return rateLimited(rate);
 
-    const { searchParams } = new URL(request.url);
-    const from = searchParams.get('from');
-    const to = searchParams.get('to');
-
-    if (!isCalendarDate(from) || !isCalendarDate(to)) {
+    const parsedQuery = parseQuery(request, appValuesQuerySchema);
+    if (!parsedQuery.success) {
         return appError(400, 'invalid_range', 'Send from and to as YYYY-MM-DD.');
     }
+    const { from, to } = parsedQuery.data;
     if (daysBetween(from, to) < 1) {
         return appError(400, 'invalid_range', 'The end of the range comes before the start.');
     }
@@ -120,35 +118,6 @@ export async function GET(request: Request) {
     );
 }
 
-interface WriteItem {
-    date: string;
-    variableKey: string;
-    value: number;
-}
-
-function parseWriteBody(body: unknown): WriteItem[] | { error: string } {
-    const list = Array.isArray(body)
-        ? body
-        : typeof body === 'object' && body !== null && Array.isArray((body as { values?: unknown }).values)
-            ? (body as { values: unknown[] }).values
-            : null;
-
-    if (!list) return { error: 'Send an array of { date, variableKey, value }.' };
-    if (list.length === 0) return { error: 'Send at least one value.' };
-    if (list.length > MAX_WRITES_PER_REQUEST) return { error: `Send at most ${MAX_WRITES_PER_REQUEST} values at a time.` };
-
-    const items: WriteItem[] = [];
-    for (const raw of list) {
-        const item = raw as Partial<WriteItem> | null;
-        if (!item || typeof item.variableKey !== 'string' || typeof item.value !== 'number') {
-            return { error: 'Each value needs variableKey (text) and value (number).' };
-        }
-        if (!isCalendarDate(item.date)) return { error: 'Each value needs date as YYYY-MM-DD.' };
-        items.push({ date: item.date, variableKey: item.variableKey, value: item.value });
-    }
-    return items;
-}
-
 export async function PUT(request: Request) {
     const auth = await requireApp(request, 'app:write');
     if ('response' in auth) return auth.response;
@@ -157,9 +126,9 @@ export async function PUT(request: Request) {
     const rate = await checkDurableRateLimit(agent.apiKeyId, agent.rateLimitPerMinute);
     if (!rate.allowed) return rateLimited(rate);
 
-    const body = await request.json().catch(() => null);
-    const parsed = parseWriteBody(body);
-    if (!Array.isArray(parsed)) return appError(400, 'invalid_body', parsed.error);
+    const parsed = await parseJsonBody(request, appValuesWriteSchema);
+    if (!parsed.success) return appError(400, 'invalid_body', parsed.error.issues[0]?.message ?? 'Invalid value list.');
+    const items = parsed.data;
 
     const declared = declaredVariables(agent.appId);
     if (declared.length === 0) {
@@ -171,7 +140,7 @@ export async function PUT(request: Request) {
     const timeZone = await accountTimeZone(agent.userId);
     const today = localDayIn(timeZone);
     const earliest = shiftDay(today, -MAX_WRITE_DAYS_BACK);
-    for (const item of parsed) {
+    for (const item of items) {
         if (item.date < earliest || item.date > today) {
             return appError(400, 'date_out_of_range', `Write dates between ${earliest} and ${today}.`);
         }
@@ -189,7 +158,7 @@ export async function PUT(request: Request) {
     const written: { date: string; variableKey: string; variableId: string }[] = [];
     const refused: { date: string; variableKey: string; reason: string }[] = [];
 
-    for (const item of parsed) {
+    for (const item of items) {
         const declaration = declared.find((variable) => variable.key === item.variableKey)!;
         const tracker = trackers.find((candidate) => candidate.name === declaration.trackerName);
         const variable = tracker?.subvariables.find((candidate) => candidate.name === declaration.name);
@@ -255,10 +224,11 @@ export async function DELETE(request: Request) {
     const rate = await checkDurableRateLimit(agent.apiKeyId, agent.rateLimitPerMinute);
     if (!rate.allowed) return rateLimited(rate);
 
-    const body = await request.json().catch(() => null) as Partial<WriteItem> | null;
-    if (!body || !isCalendarDate(body.date) || typeof body.variableKey !== 'string') {
+    const parsed = await parseJsonBody(request, appValueDeleteSchema);
+    if (!parsed.success) {
         return appError(400, 'invalid_body', 'Send { date, variableKey }.');
     }
+    const body = parsed.data;
 
     const declaration = declaredVariables(agent.appId).find((variable) => variable.key === body.variableKey);
     if (!declaration) {

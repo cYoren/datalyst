@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import { cn } from '@/lib/utils';
 import { chart } from '@/lib/chartTheme';
+import { useI18n, useT } from '@/i18n/client';
 
 interface ChartDataPoint {
     date: string;
@@ -48,6 +49,8 @@ export default function ExperimentChart({
     conditionLabels,
     isBlind,
 }: ExperimentChartProps) {
+    const t = useT();
+    const { formatDate: formatLocalizedDate } = useI18n();
     const [normalized, setNormalized] = useState(false);
 
     // Calculate min/max for normalization
@@ -78,7 +81,7 @@ export default function ExperimentChart({
     // Format date for display
     const formatDate = (dateStr: string) => {
         const date = new Date(dateStr);
-        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        return formatLocalizedDate(date, { month: 'short', day: 'numeric' });
     };
 
     // Get correlation color
@@ -97,7 +100,7 @@ export default function ExperimentChart({
             <div className="flex items-center justify-between flex-wrap gap-4">
                 <div className="flex items-center gap-4">
                     <div className={cn("text-3xl font-bold", getCorrelationColor())}>
-                        r = {correlation !== null ? correlation.toFixed(2) : 'N/A'}
+                        r = {correlation !== null ? correlation.toFixed(2) : t('lab.shared.na')}
                     </div>
                     <div className="text-sm">
                         <div className="font-medium text-[var(--text-primary)]">{strength}</div>
@@ -109,13 +112,13 @@ export default function ExperimentChart({
                 <button
                     onClick={() => setNormalized(!normalized)}
                     className={cn(
-                        "px-4 py-2 rounded-[var(--radius-card)] text-sm font-medium transition-all border",
+                        "px-4 py-2 rounded-[var(--radius-card)] text-sm font-medium pressable border",
                         normalized
                             ? "bg-[var(--color-violet)]/15 border-[var(--color-violet)]/40 text-[var(--color-violet)]"
                             : "bg-[var(--color-bg-subtle)] border-[var(--color-border)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)]"
                     )}
                 >
-                    {normalized ? 'Normalized view' : 'Raw values'}
+                    {normalized ? t('lab.chart.normalized') : t('lab.chart.raw')}
                 </button>
             </div>
 
@@ -173,17 +176,17 @@ export default function ExperimentChart({
                         <Tooltip
                             contentStyle={chart.tooltip}
                             formatter={(value, name, props) => {
-                                if (typeof value !== 'number') return ['No data', name];
+                                if (typeof value !== 'number') return [t('lab.chart.noData'), name];
                                 const label = name === 'independent' ? independentName : dependentName;
                                 const isWashout = props.payload?.isWashout;
                                 const condition = props.payload?.condition;
 
                                 let finalName = label;
-                                if (isWashout) finalName += ' (Washout)';
+                                if (isWashout) finalName += t('lab.chart.washoutSuffix');
                                 else if (condition) {
                                     if (isBlind) {
                                         const idx = conditionLabels?.indexOf(condition);
-                                        finalName += ` [Cond ${idx != null && idx >= 0 ? idx + 1 : condition}]`;
+                                        finalName += t('lab.chart.conditionTag', { count: idx != null && idx >= 0 ? idx + 1 : condition });
                                     } else {
                                         finalName += ` [${condition}]`;
                                     }
@@ -221,7 +224,7 @@ export default function ExperimentChart({
             {/* Missing Data Warning */}
             {data.some(d => d.independent === null || d.dependent === null) && (
                 <div className="p-3 rounded-[var(--radius-card)] bg-[var(--color-amber)]/10 border border-[var(--color-amber)]/40 text-sm text-[var(--color-amber)]">
-                    Some days have missing data. Gaps in the chart indicate days without logged values.
+                    {t('lab.chart.missingData')}
                 </div>
             )}
         </div>

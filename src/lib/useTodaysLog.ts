@@ -3,11 +3,16 @@
 import useSWR, { mutate as mutateGlobal } from 'swr';
 import { useCallback, useEffect, useState } from 'react';
 import { enqueue, flush, isNetworkFailure, pendingCount, type QueuedCheckIn } from './offlineQueue';
+import { clientLocale } from '@/i18n/client-locale';
+import { makeTranslate } from '@/i18n/translate';
+
+const t = makeTranslate(clientLocale());
 import { useUser } from '@/lib/hooks';
 import { formatLocalDateKey } from '@/lib/dateUtils';
 import { recordCheckIn } from './reviewPrompt';
 import { syncWidget } from './widget';
 import { nextCheckIn } from './widget-next';
+import { entryKindForType, trackEntryLogged } from '@/lib/posthog';
 
 // Types for Today's Log - designed for easy React Native migration
 export interface ActiveAssignment {
@@ -86,8 +91,8 @@ const fetcher = async (url: string) => {
         // check passes — so navigating on 401 can ping-pong the app on a timer.
         // Surface the expiry instead and let the user re-authenticate.
         throw new RequestError(res.status, res.status === 401
-            ? 'Your session expired. Sign in again to keep logging.'
-            : `Failed to fetch: ${res.status}`);
+            ? t('dashboard.errors.sessionExpired')
+            : t('dashboard.errors.fetchFailed', { status: res.status }));
     }
     return res.json();
 };
@@ -177,13 +182,14 @@ export function useTodaysLog() {
             try {
                 const payload = await res.json();
                 if (typeof payload?.error === 'string') return payload.error;
-                if (Array.isArray(payload?.error) && payload.error.length > 0) return 'Invalid check-in value';
+                if (Array.isArray(payload?.error) && payload.error.length > 0) return t('dashboard.errors.invalidValue');
             } catch {
                 // ignore parse errors
             }
-            return 'Failed to save check-in';
+            return t('dashboard.errors.saveFailed');
         };
 
+        const kind = entryKindForType((data?.variables ?? []).find((v) => v.id === subvariableId)?.type);
         let queued = false;
         const payload: QueuedCheckIn = {
             habitId,
@@ -203,7 +209,7 @@ export function useTodaysLog() {
                 if (!enqueue(payload, ownerId)) {
                     // No account known yet, so nothing could be queued. Reporting a
                     // save here would lose the check-in silently.
-                    throw new Error('You are offline and this check-in could not be queued. Try again once the app has finished loading.');
+                    throw new Error(t('dashboard.errors.offlineQueue'));
                 }
                 setPending(pendingCount(ownerId));
                 queued = true;
@@ -265,9 +271,12 @@ export function useTodaysLog() {
             }
         } catch (error) {
             console.error('Error logging variable:', error);
-            setLastError(error instanceof Error ? error.message : 'Failed to save check-in');
+            setLastError(error instanceof Error ? error.message : t('dashboard.errors.saveFailed'));
             return false;
         }
+
+        // Anonymous: the value's shape only, never the tracker, the value or the note.
+        trackEntryLogged(kind);
 
         if (queued) return true;
 

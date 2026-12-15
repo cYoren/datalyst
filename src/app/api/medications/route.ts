@@ -1,78 +1,70 @@
 import { NextResponse } from 'next/server';
-import { z } from 'zod';
-import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
+import { medicationInput, medicationUpdate } from '@/lib/medications';
+import { prisma } from '@/lib/prisma';
 
-const medicationSchema = z.object({
-    name: z.string().trim().min(1).max(120),
-    genericName: z.string().trim().max(120).optional().nullable(),
-    rxCui: z.string().trim().max(40).optional().nullable(),
-    halfLifeHours: z.number().positive().max(100000).optional().nullable(),
-    halfLifeSource: z.string().trim().url().max(500).optional().nullable(),
-    doseUnit: z.string().trim().min(1).max(30).default('mg'),
-    supplyQuantity: z.number().nonnegative().max(1000000).optional().nullable(),
-    supplyUnit: z.string().trim().max(30).optional().nullable(),
-    symptomTrackerId: z.string().trim().optional().nullable(),
-    labTrackerId: z.string().trim().optional().nullable(),
+const response = (body: unknown, status = 200) => NextResponse.json(body, {
+    status, headers: { 'Cache-Control': 'no-store' },
 });
-
-async function validateTrackerLinks(userId: string, symptomTrackerId?: string | null, labTrackerId?: string | null) {
-    const ids = [symptomTrackerId, labTrackerId].filter((id): id is string => Boolean(id));
-    if (!ids.length) return;
-    const count = await prisma.habit.count({ where: { id: { in: ids }, userId, archived: false } });
-    if (count !== new Set(ids).size) throw new Error('Tracker link is invalid');
-}
 
 export async function GET() {
     try {
         const user = await getAuthenticatedUser();
-        if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-        const medications = await prisma.medication.findMany({
-            where: { userId: user.id },
-            include: {
-                doses: { orderBy: { takenAt: 'desc' }, take: 100 },
-                symptomTracker: {
-                    select: {
-                        id: true,
-                        name: true,
-                        entries: { orderBy: { logicalDate: 'desc' }, take: 10, include: { subvariableEntries: true } },
-                    },
-                },
-                labTracker: {
-                    select: {
-                        id: true,
-                        name: true,
-                        entries: { orderBy: { logicalDate: 'desc' }, take: 10, include: { subvariableEntries: true } },
-                    },
-                },
-            },
-            orderBy: { createdAt: 'asc' },
-        });
-
-        return NextResponse.json(medications);
-    } catch (error) {
-        console.error('Medication list failed:', error);
-        return NextResponse.json({ error: 'Authentication service unavailable' }, { status: 503 });
+        if (!user) return response({ error: 'unauthorized' }, 401);
+        const [profile, records] = await Promise.all([
+            prisma.user.findUnique({ where: { id: user.id }, select: { healthDataConsent: true } }),
+            prisma.medication.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' } }),
+        ]);
+        return response({ ownerId: user.id, consent: profile?.healthDataConsent === true, records });
+    } catch {
+        return response({ error: 'unavailable' }, 500);
     }
 }
 
 export async function POST(request: Request) {
     try {
         const user = await getAuthenticatedUser();
-        if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-
-        const parsed = medicationSchema.safeParse(await request.json().catch(() => null));
-        if (!parsed.success) return NextResponse.json({ error: parsed.error.issues }, { status: 400 });
-        await validateTrackerLinks(user.id, parsed.data.symptomTrackerId, parsed.data.labTrackerId);
-
-        const medication = await prisma.medication.create({
-            data: { ...parsed.data, userId: user.id },
+        if (!user) return response({ error: 'unauthorized' }, 401);
+        const body = medicationInput.safeParse(await request.json().catch(() => null));
+        if (!body.success) return response({ error: 'invalid' }, 400);
+        return await prisma.$transaction(async tx => {
+            const profiles = await tx.$queryRaw<Array<{ healthDataConsent: boolean }>>`SELECT "healthDataConsent" FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+            if (!profiles[0]?.healthDataConsent) return response({ error: 'consent_required' }, 403);
+            const record = await tx.medication.create({ data: { ...body.data, userId: user.id } });
+            return response(record, 201);
         });
+    } catch {
+        return response({ error: 'unavailable' }, 500);
+    }
+}
 
-        return NextResponse.json(medication, { status: 201 });
-    } catch (error) {
-        console.error('Medication creation failed:', error);
-        return NextResponse.json({ error: 'Authentication service unavailable' }, { status: 503 });
+export async function PATCH(request: Request) {
+    try {
+        const user = await getAuthenticatedUser();
+        if (!user) return response({ error: 'unauthorized' }, 401);
+        const body = medicationUpdate.safeParse(await request.json().catch(() => null));
+        if (!body.success) return response({ error: 'invalid' }, 400);
+        const { id, action } = body.data;
+        return await prisma.$transaction(async tx => {
+            // Removing or archiving remains possible after consent is withdrawn.
+            if (action === 'edit' || action === 'restore' || action === 'refill') {
+                const profiles = await tx.$queryRaw<Array<{ healthDataConsent: boolean }>>`SELECT "healthDataConsent" FROM "User" WHERE id = ${user.id} FOR UPDATE`;
+                if (!profiles[0]?.healthDataConsent) return response({ error: 'consent_required' }, 403);
+            }
+            const where = { id, userId: user.id };
+            if (action === 'refill') {
+                const current = await tx.medication.findFirst({ where, select: { supplyQuantity: true } });
+                if (!current) return response({ error: 'not_found' }, 404);
+                if (current.supplyQuantity == null) return response({ error: 'supply_not_configured' }, 409);
+                const result = await tx.medication.updateMany({ where, data: { supplyQuantity: current.supplyQuantity + body.data.quantity, lastRefilledAt: new Date() } });
+                return result.count ? response({ ok: true }) : response({ error: 'not_found' }, 404);
+            }
+            const result = action === 'delete'
+                ? await tx.medication.deleteMany({ where })
+                : await tx.medication.updateMany({ where, data: action === 'edit' ? body.data.record : { archived: action === 'archive' } });
+            return result.count ? response({ ok: true }) : response({ error: 'not_found' }, 404);
+        });
+    } catch {
+        return response({ error: 'unavailable' }, 500);
     }
 }

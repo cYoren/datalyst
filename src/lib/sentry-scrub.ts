@@ -41,6 +41,9 @@ interface ScrubbableEvent {
 /** Headers that identify the request without describing the person. */
 const SAFE_HEADERS = new Set(['content-type', 'accept', 'accept-language', 'user-agent', 'host']);
 
+/** Capacitor's `"Plugin.method()"` in its errors: code, not user text, and the only clue to the call. */
+const CODE_CALL = /^"[A-Z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*\(\)"$/;
+
 /**
  * Removes quoted text from a message.
  *
@@ -48,7 +51,7 @@ const SAFE_HEADERS = new Set(['content-type', 'accept', 'accept-language', 'user
  * dangerous for its quotes (`That value "felt awful after the coffee" was edited by hand`).
  */
 export function redactQuoted(message: string, minimumRun = 16): string {
-    return message.replace(new RegExp(`["'\`][^"'\`]{${minimumRun},}["'\`]`, 'g'), REDACTED);
+    return message.replace(new RegExp(`["'\`][^"'\`]{${minimumRun},}["'\`]`, 'g'), (m) => (CODE_CALL.test(m) ? m : REDACTED));
 }
 
 /** Removes the query string from a URL, keeping the path that identifies the route. */

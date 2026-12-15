@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@/lib/utils';
+import { useT } from '@/i18n/client';
 
 interface SkeletonProps {
     className?: string;
@@ -90,9 +91,10 @@ export function SkeletonHeroInsight() {
 
 // Full dashboard skeleton layout
 export function DashboardSkeleton() {
+    const t = useT();
     return (
-        <div className="space-y-10 pb-20 animate-fade-in min-w-0" role="status" aria-label="Loading dashboard">
-            <span className="sr-only">Loading dashboard…</span>
+        <div className="space-y-10 pb-20 animate-fade-in min-w-0" role="status" aria-label={t('misc.skeleton.loadingDashboard')}>
+            <span className="sr-only">{t('misc.skeleton.loadingDashboardLong')}</span>
             {/* Header */}
             <header className="space-y-4">
                 <Skeleton className="h-4 w-40" />

@@ -14,11 +14,13 @@ import {
     clearTime,
     latestDoseTime,
     levelAt,
+    localizePreset,
     minutesOfDay,
     presetForTracker,
     windowFor,
     type Dose,
 } from '@/lib/levels';
+import { useI18n } from '@/i18n/client';
 
 /** The day opens at 04:00 so one late night stays one day. */
 const DAY_OPEN_MINUTES = 4 * 60;
@@ -94,6 +96,7 @@ function readStoredSettings(): StoredSettings {
 }
 
 export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
+    const { t, locale } = useI18n();
     const [now, setNow] = useState<number>(() => Date.now());
     const [override, setOverride] = useState<StoredSettings | null>(null);
     const [planned, setPlanned] = useState<Array<{ id: string; minutes: number; amount: number }>>([]);
@@ -143,6 +146,7 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
     }, [selectedTracker, settings.presetKey]);
 
     const halfLifeHours = preset.hours;
+    const presetCopy = localizePreset(preset, locale);
     const unit = selectedTracker?.unit || 'mg';
 
     const bedtimeMinutes = settings.bedtimeMinutes ?? 23 * 60;
@@ -250,7 +254,13 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
                 setLogState('error');
                 return;
             }
-            setLogNote('Logged ' + planAmount + ' ' + unit + ' at ' + clockLabel(minutesOfDay(at)) + '.');
+            setLogNote(
+                t('levels.log.saved', {
+                    amount: planAmount,
+                    unit,
+                    time: clockLabel(minutesOfDay(at)),
+                })
+            );
             setLogState('saved');
             await mutate((key) => typeof key === 'string' && (key.startsWith('/api/data') || key.startsWith('/api/dashboard')));
         } catch {
@@ -274,21 +284,19 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
     if (!selectedTracker) {
         return (
             <Card className="p-6 sm:p-8 shadow-[var(--shadow-card)]">
-                <h2 className="text-lg font-semibold font-display text-[var(--text-primary)]">Levels</h2>
+                <h2 className="text-lg font-semibold font-display text-[var(--text-primary)]">{t('levels.title')}</h2>
                 <p className="mt-2 max-w-prose text-sm text-[var(--text-secondary)]">
-                    Levels reads a number tracker that holds a dose, such as caffeine in mg, and shows how much
-                    of each one is left when you go to bed. Every entry counts as one dose at the time you
-                    logged it.
+                    {t('levels.empty.body')}
                 </p>
                 <div className="mt-5 flex flex-wrap items-center gap-4">
                     <Link href="/habits/new">
-                        <Button>Create a tracker</Button>
+                        <Button>{t('levels.empty.createTracker')}</Button>
                     </Link>
                     <Link
                         href="/habits/templates"
                         className="text-sm font-medium text-[var(--text-secondary)] underline-offset-4 hover:underline"
                     >
-                        Start from a template
+                        {t('levels.empty.template')}
                     </Link>
                 </div>
             </Card>
@@ -299,20 +307,20 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
         <Card className="p-5 sm:p-8 shadow-[var(--shadow-card)]">
             <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                    <h2 className="text-lg font-semibold font-display text-[var(--text-primary)]">Levels</h2>
+                    <h2 className="text-lg font-semibold font-display text-[var(--text-primary)]">{t('levels.title')}</h2>
                     <p className="mt-1 text-sm text-[var(--text-secondary)]">
-                        What is still in you at bedtime.
+                        {t('levels.subtitle')}
                     </p>
                 </div>
 
                 <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap sm:items-center">
                     <label className="col-span-2 flex items-center gap-2 rounded-[var(--radius-button)] bg-[var(--color-bg-subtle)] px-3 py-2">
-                        <span className="label-mono">Tracker</span>
+                        <span className="label-mono">{t('levels.controls.tracker')}</span>
                         <select
                             value={trackerKey(selectedTracker)}
                             onChange={(event) => persist({ trackerKey: event.target.value, presetKey: undefined })}
                             className="min-w-0 flex-1 bg-transparent text-sm font-medium text-[var(--text-primary)] focus:outline-none sm:max-w-[15rem]"
-                            aria-label="Tracker to read doses from"
+                            aria-label={t('levels.controls.trackerAria')}
                         >
                             {trackers.map((tracker) => (
                                 <option key={trackerKey(tracker)} value={trackerKey(tracker)}>
@@ -323,28 +331,28 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
                     </label>
 
                     <label className="col-span-2 flex items-center gap-2 rounded-[var(--radius-button)] bg-[var(--color-bg-subtle)] px-3 py-2">
-                        <span className="label-mono">Half-life</span>
+                        <span className="label-mono">{t('levels.controls.halfLife')}</span>
                         <select
                             value={preset.key}
                             onChange={(event) => persist({ presetKey: event.target.value })}
                             className="bg-transparent text-sm font-medium text-[var(--text-primary)] focus:outline-none"
-                            aria-label="Substance half-life"
+                            aria-label={t('levels.controls.halfLifeAria')}
                         >
                             {HALF_LIFE_PRESETS.map((item) => (
                                 <option key={item.key} value={item.key}>
-                                    {item.label} {item.hours} h
+                                    {localizePreset(item, locale).label} {item.hours} h
                                 </option>
                             ))}
                         </select>
                     </label>
 
                     <label className="flex items-center gap-2 rounded-[var(--radius-button)] bg-[var(--color-bg-subtle)] px-3 py-2">
-                        <span className="label-mono">Bed</span>
+                        <span className="label-mono">{t('levels.controls.bed')}</span>
                         <select
                             value={bedtimeMinutes}
                             onChange={(event) => persist({ bedtimeMinutes: Number(event.target.value) })}
                             className="bg-transparent text-sm font-medium tabular-nums text-[var(--text-primary)] focus:outline-none"
-                            aria-label="Bedtime"
+                            aria-label={t('levels.controls.bedAria')}
                         >
                             {BEDTIME_OPTIONS.map((minutes) => (
                                 <option key={minutes} value={minutes}>
@@ -355,7 +363,7 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
                     </label>
 
                     <label className="flex items-center gap-2 rounded-[var(--radius-button)] bg-[var(--color-bg-subtle)] px-3 py-2">
-                        <span className="label-mono">Floor</span>
+                        <span className="label-mono">{t('levels.controls.floor')}</span>
                         <input
                             type="number"
                             min={0}
@@ -366,7 +374,7 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
                                 if (Number.isFinite(next) && next >= 0) persist({ floor: next });
                             }}
                             className="w-14 bg-transparent text-sm font-medium tabular-nums text-[var(--text-primary)] focus:outline-none"
-                            aria-label={`Level considered clear, in ${unit}`}
+                            aria-label={t('levels.controls.floorAria', { unit })}
                         />
                         <span className="text-xs text-[var(--text-tertiary)]">{unit}</span>
                     </label>
@@ -376,9 +384,9 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
             <div className="mt-6 border-t border-[var(--color-border)] pt-5">
                 <p className="mb-4 font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--text-tertiary)]">
                     {[
-                        `${doses.length} dose${doses.length === 1 ? '' : 's'}`,
+                        t('levels.summary.doses', { count: doses.length }),
                         `${Math.round(doses.reduce((total, dose) => total + dose.amount, 0))} ${unit}`,
-                        `half-life ${halfLifeHours} h`,
+                        t('levels.summary.halfLife', { hours: halfLifeHours }),
                     ].join('  \u00b7  ')}
                 </p>
 
@@ -400,7 +408,7 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
 
             <div className="mt-5 border-t border-[var(--color-border)] pt-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="label-mono">Amount</span>
+                    <span className="label-mono">{t('levels.amount.label')}</span>
                     <div className="flex flex-wrap gap-2">
                         {[80, 95, 150].map((amount) => (
                             <button
@@ -428,18 +436,20 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
                             disabled={logState === 'saving' || sample}
                             className="w-full sm:w-auto"
                         >
-                            {logState === 'saving' ? 'Logging…' : `Log ${planAmount} ${unit} at ${nowClock}`}
+                            {logState === 'saving'
+                                ? t('levels.log.saving')
+                                : t('levels.log.button', { amount: planAmount, unit, time: nowClock })}
                         </Button>
                         <p className="mt-2 min-h-[1.25rem] text-xs text-[var(--text-tertiary)]" role="status">
                             {logState === 'saved' && logNote}
-                            {logState === 'error' && 'Could not save that dose. Try again, or log it in Check-in.'}
-                            {logState === 'idle' && 'One tap adds a dose at the time you press it.'}
+                            {logState === 'error' && t('levels.log.error')}
+                            {logState === 'idle' && t('levels.log.idle')}
                         </p>
                     </div>
 
                     <div>
                         <div className="flex items-baseline justify-between gap-3">
-                            <span className="label-mono">Or plan it</span>
+                            <span className="label-mono">{t('levels.plan.label')}</span>
                             <span className="text-sm font-semibold tabular-nums text-[var(--text-primary)]">
                                 {clockLabel(planMinutes)}
                             </span>
@@ -451,11 +461,11 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
                             step={15}
                             value={planMinutes}
                             onChange={(event) => setPlanMinutes(Number(event.target.value))}
-                            aria-label="Time of the planned dose"
+                            aria-label={t('levels.plan.timeAria')}
                             className="mt-3 h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[var(--color-bg-subtle)] accent-[var(--color-accent)]"
                         />
                         <Button variant="secondary" onClick={addPlan} className="mt-3 w-full sm:w-auto">
-                            Add to plan
+                            {t('levels.plan.add')}
                         </Button>
                     </div>
                 </div>
@@ -467,11 +477,15 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
                                 key={dose.id}
                                 className="flex items-center gap-2 rounded-[var(--radius-button)] bg-[var(--color-accent-light)] px-3 py-1.5 text-xs font-medium tabular-nums text-[var(--text-primary)]"
                             >
-                                {dose.amount} {unit} at {clockLabel(dose.minutes)}
+                                {t('levels.plan.item', {
+                                    amount: dose.amount,
+                                    unit,
+                                    time: clockLabel(dose.minutes),
+                                })}
                                 <button
                                     type="button"
                                     onClick={() => setPlanned((current) => current.filter((item) => item.id !== dose.id))}
-                                    aria-label={`Remove planned dose at ${clockLabel(dose.minutes)}`}
+                                    aria-label={t('levels.plan.removeAria', { time: clockLabel(dose.minutes) })}
                                     className="text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
                                 >
                                     <X className="h-3.5 w-3.5" />
@@ -484,7 +498,7 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
                                 onClick={() => setPlanned([])}
                                 className="px-2 py-1.5 text-xs font-medium text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
                             >
-                                Clear plan
+                                {t('levels.plan.clear')}
                             </button>
                         </li>
                     </ul>
@@ -493,35 +507,37 @@ export function LevelsPanel({ trackers, entries }: LevelsPanelProps) {
                 <p className="mt-4 text-sm text-[var(--text-secondary)]">
                     {sample ? (
                         <>
-                            Showing a sample day of three doses.{' '}
+                            {t('levels.sample.showing')}{' '}
                             <button
                                 type="button"
                                 onClick={() => setSample(false)}
                                 className="font-medium text-[var(--text-primary)] underline-offset-4 hover:underline"
                             >
-                                Back to your data
+                                {t('levels.sample.back')}
                             </button>
                         </>
                     ) : loggedDoses.length === 0 ? (
                         <>
-                            No doses logged in this day yet. Log each one as its own entry and it lands here.{' '}
+                            {t('levels.sample.emptyBody')}{' '}
                             <button
                                 type="button"
                                 onClick={() => setSample(true)}
                                 className="font-medium text-[var(--text-primary)] underline-offset-4 hover:underline"
                             >
-                                Show a sample day
+                                {t('levels.sample.show')}
                             </button>
                         </>
                     ) : (
-                        `${loggedDoses.length} dose${loggedDoses.length === 1 ? '' : 's'} logged in this day.`
+                        t('levels.day.count', { count: loggedDoses.length })
                     )}
                 </p>
             </div>
 
             <p className="mt-4 text-xs leading-relaxed text-[var(--text-tertiary)]">
-                One compartment, instant absorption, first-order elimination. Half-life varies between people
-                ({preset.label.toLowerCase()} {preset.range}), so read the shape, not the number.
+                {t('levels.footnote', {
+                    preset: presetCopy.label.toLowerCase(),
+                    range: presetCopy.range,
+                })}
             </p>
         </Card>
     );

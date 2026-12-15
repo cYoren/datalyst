@@ -8,13 +8,31 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const migrationPaths = [
   '20261006000000_api_key_hashes', '20261006120000_health_import', '20261007120000_add_studies',
   '20261007150000_ai_insights', '20261007153000_experiment_attestations', '20261008000000_ai_usage_fk_on_update',
-  '20261203000000_medications',
   '20261114120000_connected_apps', '20261114130000_api_key_usage', '20261114140000_habit_template_origin',
   '20261114150000_connect_codes', '20261114160000_rate_limit_subject', '20261114170000_user_plan',
   '20261114180000_app_tracker_key', '20261114190000_subvariable_entry_source',
-  '20261114200000_revoke_browser_roles',
+  '20261114200000_revoke_browser_roles', '20261118090000_revoke_all_browser_roles_and_fk_indexes',
+  '20261130120000_study_v2_contract', '20261130180000_study_receipt_generations', '20261130200000_study_receipt_nonce_index', '20261130210000_study_receipt_retry_attempts',
+  '20261201000000_study_lifecycle_state', '20261201010000_study_audit_restricted_text', '20261201020000_habit_entry_study_evidence_index', '20261201030000_schema_baseline_reconcile', '20261201040000_restore_experiment_fk_indexes', '20261201050000_study_retention_purge_index', '20261201060000_study_freeze_enrolment_index',
+  '20261202010000_medication_records',
+  '20261202020000_medication_doses',
+  '20261202030000_cancelled_dose_requests',
+  '20261202040000_medication_dose_generation',
+  '20261202050000_medication_schedule_history',
+  '20261203010000_medication_supply',
+  '20261203020000_lab_results',
+  '20261203030000_timeline_share',
+  '20261206010000_medication_dose_supply_consumed',
+  '20261207120000_perf_missing_indexes',
 ].map(name => `prisma/migrations/${name}/migration.sql`);
-export const serverOnly = ['ApiKey', 'ApiKeyEvent', 'ApiKeyUsage', 'ConnectCode', 'Assignment', 'Protocol', 'HealthImportConnection', 'Study', 'StudyMember', 'StudyParticipant', 'StudyConsent', 'AiDailyUsage', 'InsightsCache', 'ExperimentAttestation'];
+export const serverOnly = [
+  'User', 'Habit', 'HabitEntry', 'Subvariable', 'SubvariableEntry', 'Experiment',
+  'HabitTemplate', 'AppSessionLog', 'UserEvent',
+  'ApiKey', 'ApiKeyEvent', 'ApiKeyUsage', 'ConnectCode', 'Assignment', 'Protocol',
+  'HealthImportConnection', 'Study', 'StudyMember', 'StudyParticipant', 'StudyConsent', 'StudyReceipt', 'StudyAuditEvent', 'StudyFreeze',
+  'AiDailyUsage', 'InsightsCache', 'ExperimentAttestation', 'Medication', 'MedicationDose', 'MedicationDoseRevision', 'CancelledDoseRequest', 'LabResult',
+  'TimelineShare',
+];
 const hash = value => createHash('sha256').update(value).digest('hex');
 const quote = value => `'${value.replaceAll("'", "''")}'`;
 
@@ -50,7 +68,7 @@ export function catalog(schema) {
   if (/@(?:@)?map\(/.test(schema)) throw new Error('Mapped schema names need an explicit rollout review');
   const modelNames = new Set([...schema.matchAll(/model\s+(\w+)\s*\{/g)].map(match => match[1]));
   const enums = [...schema.matchAll(/enum\s+(\w+)\s*\{([^}]+)\}/g)].map(([, name, body]) => ({ name, labels: body.split('\n').map(line => line.split('//')[0].trim()).filter(Boolean) }));
-  const types = { String: 'text', Int: 'int4', Float: 'float8', Boolean: 'bool', DateTime: 'timestamp', Json: 'jsonb', ...Object.fromEntries(enums.map(item => [item.name, item.name])) };
+  const types = { String: 'text', Int: 'int4', BigInt: 'int8', Bytes: 'bytea', Float: 'float8', Boolean: 'bool', DateTime: 'timestamp', Json: 'jsonb', ...Object.fromEntries(enums.map(item => [item.name, item.name])) };
   const models = [...schema.matchAll(/model\s+(\w+)\s*\{([\s\S]*?)^\}/gm)].map(([, table, body]) => ({ table, columns: body.split('\n').flatMap(line => {
     const field = line.match(/^\s*(\w+)\s+(\w+)(\[\])?(\?)?(?:\s|$)/);
     if (!field) return [];
@@ -95,8 +113,8 @@ function securityCheck() {
 // attnum=0 denotes an expression and disappears in the pg_attribute join below.
 // Check the complete index shape first, including key vs INCLUDE attributes, so
 // an extra expression cannot masquerade as uniqueness of the requested columns.
-function plainUniqueIndex(columns) {
-  return `i.indisunique AND i.indisvalid AND i.indisready AND i.indislive AND i.indimmediate AND
+function plainUniqueIndex(columns, unique = 'true') {
+  return `i.indisunique = ${unique} AND i.indisvalid AND i.indisready AND i.indislive AND i.indimmediate AND
       i.indexprs IS NULL AND i.indnkeyatts = cardinality(${columns}) AND i.indnatts = cardinality(${columns}) AND
       ARRAY(SELECT a.attname::text FROM unnest(i.indkey) WITH ORDINALITY k(num, ordinal) JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.num ORDER BY k.ordinal) = ${columns}`;
 }
@@ -110,19 +128,65 @@ function indexCheck() {
     ['StudyParticipant', 'StudyParticipant_studyId_userId_key', ['studyId', 'userId']], ['StudyParticipant', 'StudyParticipant_studyId_pseudonym_key', ['studyId', 'pseudonym']],
     ['StudyConsent', 'StudyConsent_participantId_key', ['participantId']], ['AiDailyUsage', 'AiDailyUsage_userId_day_key', ['userId', 'day']],
     ['ExperimentAttestation', 'ExperimentAttestation_experimentId_kind_key', ['experimentId', 'kind']],
+    ['StudyParticipant', 'StudyParticipant_studyId_enrolmentIndex_key', ['studyId', 'enrolmentIndex']],
+    ['StudyReceipt', 'StudyReceipt_studyId_kind_sequence_generation_key', ['studyId', 'kind', 'sequence', 'generation']],
+    ['StudyReceipt', 'StudyReceipt_chainId_signer_evmNonce_live_key', ['chainId', 'signer', 'evmNonce'], `(state <> 'INVALIDATED_BY_REORG'::"StudyReceiptState")`],
+    ['StudyAuditEvent', 'StudyAuditEvent_studyId_seq_key', ['studyId', 'seq']],
+    ['StudyFreeze', 'StudyFreeze_studyId_pseudonym_key', ['studyId', 'pseudonym']],
+    // Plain indexes the study hot paths depend on (worker pick-up, reissue lookup, audit timeline).
+    ['StudyReceipt', 'StudyReceipt_state_chainId_id_idx', ['state', 'chainId', 'id'], false, false],
+    ['StudyReceipt', 'StudyReceipt_chainId_signer_evmNonce_idx', ['chainId', 'signer', 'evmNonce'], false, false],
+    ['StudyReceipt', 'StudyReceipt_studyId_refUid_idx', ['studyId', 'refUid'], false, false],
+    ['StudyReceipt', 'StudyReceipt_studyId_state_idx', ['studyId', 'state'], false, false],
+    ['StudyReceipt', 'StudyReceipt_reissueOfId_idx', ['reissueOfId'], false, false],
+    ['StudyAuditEvent', 'StudyAuditEvent_studyId_createdAt_idx', ['studyId', 'createdAt'], false, false],
+    ['StudyAuditEvent', 'StudyAuditEvent_actorRef_idx', ['actorRef'], false, false],
+    ['Study', 'Study_sponsorApprovedBy_idx', ['sponsorApprovedBy'], false, false],
+    ['Study', 'Study_reportApprovedBy_idx', ['reportApprovedBy'], false, false],
+    ['HabitEntry', 'HabitEntry_habitId_userId_logicalDate_idx', ['habitId', 'userId', 'logicalDate'], false, false],
+    ['Medication', 'Medication_userId_archived_idx', ['userId', 'archived'], false, false],
+    ['Medication', 'Medication_id_userId_key', ['id', 'userId']],
+    ['MedicationDose', 'MedicationDose_userId_requestId_key', ['userId', 'requestId']],
+    ['MedicationDose', 'MedicationDose_userId_occurredAt_idx', ['userId', 'occurredAt'], false, false],
+    ['MedicationDose', 'MedicationDose_medicationId_userId_idx', ['medicationId', 'userId'], false, false],
+    ['MedicationDoseRevision', 'MedicationDoseRevision_doseId_revision_key', ['doseId', 'revision']],
   ];
-  return `DO $$\nDECLARE expected RECORD; valid BOOLEAN;\nBEGIN\n  FOR expected IN SELECT * FROM (VALUES\n${indexes.map(([table, name, columns, partial]) => `    (${quote(table)}, ${quote(name)}, ARRAY[${columns.map(quote).join(',')}]::text[], ${!!partial})`).join(',\n')}\n  ) AS indexes(table_name, index_name, columns, partial) LOOP\n    SELECT ${plainUniqueIndex('expected.columns')} AND\n      CASE WHEN expected.partial THEN regexp_replace(pg_get_expr(i.indpred, i.indrelid), '[^a-zA-Z]', '', 'g') = 'sourceISNOTNULL' ELSE i.indpred IS NULL END\n      INTO valid FROM pg_index i WHERE i.indexrelid = to_regclass(format('public.%I', expected.index_name)) AND i.indrelid = to_regclass(format('public.%I', expected.table_name));\n    IF valid IS DISTINCT FROM true THEN RAISE EXCEPTION 'Required unique index missing or incompatible: %', expected.index_name; END IF;\n  END LOOP;\nEND $$;\n`;
+  // Replaced by the receipt-generation keys; a survivor would reject the first reissued receipt.
+  const superseded = ['StudyReceipt_studyId_kind_sequence_key', 'StudyReceipt_chainId_signer_evmNonce_key', 'StudyReceipt_state_idx'];
+  return `DO $$\nDECLARE expected RECORD; valid BOOLEAN; old_index TEXT;\nBEGIN\n  FOR expected IN SELECT * FROM (VALUES\n${indexes.map(([table, name, columns, partial, unique = true]) => `    (${quote(table)}, ${quote(name)}, ARRAY[${columns.map(quote).join(',')}]::text[], ${partial === true ? quote('legacy') : partial ? quote(partial) : 'NULL'}, ${unique})`).join(',\n')}\n  ) AS indexes(table_name, index_name, columns, predicate, is_unique) LOOP\n    SELECT ${plainUniqueIndex('expected.columns', 'expected.is_unique')} AND\n      CASE WHEN expected.predicate = 'legacy' THEN regexp_replace(pg_get_expr(i.indpred, i.indrelid), '[^a-zA-Z]', '', 'g') = 'sourceISNOTNULL'\n        WHEN expected.predicate IS NOT NULL THEN pg_get_expr(i.indpred, i.indrelid) = expected.predicate ELSE i.indpred IS NULL END\n      INTO valid FROM pg_index i WHERE i.indexrelid = to_regclass(format('public.%I', expected.index_name)) AND i.indrelid = to_regclass(format('public.%I', expected.table_name));\n    IF valid IS DISTINCT FROM true THEN RAISE EXCEPTION 'Required index missing or incompatible: %', expected.index_name; END IF;\n  END LOOP;\n  FOREACH old_index IN ARRAY ARRAY[${superseded.map(quote).join(',')}] LOOP\n    IF to_regclass(format('public.%I', old_index)) IS NOT NULL THEN RAISE EXCEPTION 'Superseded index still present: %', old_index; END IF;\n  END LOOP;\nEND $$;\n`;
+}
+
+function newTablePrimaryKeyCheck() {
+  // CREATE TABLE IF NOT EXISTS skips a partially created table, so prove each new table's id key.
+  const tables = ['StudyReceipt', 'StudyAuditEvent', 'StudyFreeze', 'Medication', 'MedicationDose', 'MedicationDoseRevision', 'TimelineShare'];
+  return `DO $$\nDECLARE table_name TEXT;\nBEGIN\n  FOREACH table_name IN ARRAY ARRAY[${tables.map(quote).join(',')}] LOOP\n    IF NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.contype = 'p' AND c.convalidated AND c.conrelid = to_regclass(format('public.%I', table_name)) AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = 'id')]) THEN RAISE EXCEPTION 'Required primary key missing or incompatible: %', table_name; END IF;\n  END LOOP;\n  IF NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.contype = 'p' AND c.convalidated AND c.conrelid = 'public."CancelledDoseRequest"'::regclass AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = 'userId'), (SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = 'requestId')]) THEN RAISE EXCEPTION 'Required primary key missing or incompatible: CancelledDoseRequest'; END IF;\nEND $$;\n`;
 }
 
 function foreignKeyCheck() {
   const references = [
     ['HealthImportConnection', 'userId', 'User'], ['AiDailyUsage', 'userId', 'User'],
     ['ExperimentAttestation', 'experimentId', 'Experiment'],
+    ['Medication', 'userId', 'User'],
+    ['MedicationDoseRevision', 'doseId', 'MedicationDose'], ['CancelledDoseRequest', 'userId', 'User'],
     ['StudyMember', 'studyId', 'Study'], ['StudyMember', 'userId', 'User'],
     ['StudyParticipant', 'studyId', 'Study'], ['StudyParticipant', 'userId', 'User'],
     ['StudyConsent', 'participantId', 'StudyParticipant'],
+    ['StudyReceipt', 'studyId', 'Study'], ['StudyAuditEvent', 'studyId', 'Study'], ['StudyFreeze', 'studyId', 'Study'],
+    // NO ACTION ('a'): checked at statement end, so a study cascade can delete a receipt and its reissue together.
+    ['StudyReceipt', 'reissueOfId', 'StudyReceipt', 'a'],
   ];
-  return `DO $$\nDECLARE expected RECORD;\nBEGIN\n  FOR expected IN SELECT * FROM (VALUES\n${references.map(([table, column, target]) => `    (${quote(table)}, ${quote(column)}, ${quote(target)})`).join(',\n')}\n  ) AS links(table_name, column_name, target_table) LOOP\n    IF NOT EXISTS (SELECT 1 FROM pg_constraint c\n      WHERE c.contype = 'f' AND c.convalidated AND c.confdeltype = 'c'\n      AND c.conrelid = to_regclass(format('public.%I', expected.table_name)) AND c.confrelid = to_regclass(format('public.%I', expected.target_table))\n      AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = expected.column_name)]\n      AND c.confkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.confrelid AND attname = 'id')])\n    THEN RAISE EXCEPTION 'Required validated cascading foreign key missing: %.%', expected.table_name, expected.column_name; END IF;\n  END LOOP;\nEND $$;\n`;
+  return `DO $$\nDECLARE expected RECORD;\nBEGIN\n  FOR expected IN SELECT * FROM (VALUES\n${references.map(([table, column, target, action = 'c']) => `    (${quote(table)}, ${quote(column)}, ${quote(target)}, ${quote(action)})`).join(',\n')}\n  ) AS links(table_name, column_name, target_table, delete_action) LOOP\n    IF NOT EXISTS (SELECT 1 FROM pg_constraint c\n      WHERE c.contype = 'f' AND c.convalidated AND c.confdeltype = expected.delete_action::"char"\n      AND c.conrelid = to_regclass(format('public.%I', expected.table_name)) AND c.confrelid = to_regclass(format('public.%I', expected.target_table))\n      AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = expected.column_name)]\n      AND c.confkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.confrelid AND attname = 'id')])\n    THEN RAISE EXCEPTION 'Required validated foreign key missing or incompatible: %.%', expected.table_name, expected.column_name; END IF;\n  END LOOP;\nEND $$;\n`;
+}
+
+function medicationDoseOwnerCheck() {
+  return `DO $$ BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint c
+      WHERE c.contype = 'f' AND c.convalidated AND c.confdeltype = 'c' AND c.confupdtype = 'c'
+      AND c.conrelid = 'public."MedicationDose"'::regclass AND c.confrelid = 'public."Medication"'::regclass
+      AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = 'medicationId'), (SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = 'userId')]
+      AND c.confkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.confrelid AND attname = 'id'), (SELECT attnum FROM pg_attribute WHERE attrelid = c.confrelid AND attname = 'userId')])
+    THEN RAISE EXCEPTION 'Required validated foreign key missing or incompatible: MedicationDose owner'; END IF;
+  END $$;\n`;
 }
 
 function legacyConstraintCheck(schema) {
@@ -166,7 +230,7 @@ export function prepare() {
   const identity = `SELECT current_database() AS database, current_user AS rollout_role, inet_server_addr() AS server_address, current_setting('server_version') AS postgres_version;\n`;
   const catalogPreflight = catalogCheck(current, legacy) + legacyConstraintCheck(fixture);
   const preflight = catalogPreflight + duplicates;
-  const verify = catalogCheck(current, legacy, true) + indexCheck() + foreignKeyCheck() + policyCheck() + securityCheck();
+  const verify = catalogCheck(current, legacy, true) + indexCheck() + newTablePrimaryKeyCheck() + foreignKeyCheck() + medicationDoseOwnerCheck() + policyCheck() + securityCheck();
   const apply = `-- REVIEWED ADDITIVE INPUTS; not a Prisma baseline or migration-history rewrite.\n-- No connection is made by the renderer. Confirm the target/backup before applying.\nBEGIN;\nSET LOCAL search_path = public;\nSET LOCAL lock_timeout = '5s';\nSET LOCAL statement_timeout = '120s';\nDO $$ BEGIN IF NOT pg_try_advisory_xact_lock(1145132097, 11) THEN RAISE EXCEPTION 'Another Datalyst rollout is active'; END IF; END $$;\n${identity}${preflight}${inputs.map(input => `\n-- Input: ${input.file}\n${input.sql}`).join('\n')}\n${verify}COMMIT;\n`;
   const files = { 'catalog-preflight.sql': `BEGIN READ ONLY;\nSET LOCAL search_path = public;\nSET LOCAL statement_timeout = '60s';\n${identity}${catalogPreflight}COMMIT;\n`, 'preflight.sql': `BEGIN READ ONLY;\nSET LOCAL search_path = public;\nSET LOCAL statement_timeout = '60s';\n${identity}${preflight}COMMIT;\n`, 'apply.sql': apply, 'verify.sql': `BEGIN READ ONLY;\nSET LOCAL search_path = public;\n${identity}${verify}COMMIT;\n` };
   const manifest = { release: 'Datalyst 1.1', legacyFixtureCommit: '86f2192', productionTargetVerified: false, schemaSha256: hash(schema), legacyFixtureSha256: hash(fixture), inputs: inputs.map(input => ({ file: input.file, sha256: hash(input.sql) })), artifacts: Object.fromEntries(Object.entries(files).map(([name, sql]) => [name, hash(sql)])) };

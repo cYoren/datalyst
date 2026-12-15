@@ -8,6 +8,9 @@ async function runMobileFlow(width: number, page: Page) {
     const entryDateIso = `${today}T12:00:00.000Z`;
     let hasLogged = false;
 
+    await page.route('**/api/first-week', route => route.fulfill({ json: { card: null } }));
+    await page.route('**/api/insights/ai/consent', route => route.fulfill({ json: { configured: false, consent: false, provider: null } }));
+
     await page.setViewportSize({ width, height: 844 });
 
     await page.route("**/api/user", async (route) => {
@@ -208,12 +211,22 @@ async function runMobileFlow(width: number, page: Page) {
         rawValue: "Okay",
     });
 
-    const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(now);
-    await page.getByRole("button", { name: new RegExp(`${weekday}.*Open date`) }).click();
+    await page.getByLabel("Activity calendar").evaluate((node) => {
+        node.scrollLeft = node.scrollWidth;
+        node.dispatchEvent(new Event("scroll"));
+    });
+    await page.getByRole("button", { name: new RegExp(`^${today},`) }).click();
+    await page.getByRole("button", { name: /open entries for/i }).click();
 
     await expect(page).toHaveURL(new RegExp(`/data\\?`));
     await expect(page.getByText(`Opened entry for ${today}.`)).toBeVisible();
     await expect(page.getByRole("heading", { name: "Edit Entry" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Edit Entry" })).toBeHidden();
+    await page.getByRole("button", { name: "Clear", exact: true }).click();
+    await page.getByRole("button", { name: "Hide detailed history" }).click();
+    await expect(page.getByRole("button", { name: "Show detailed history" })).toBeVisible();
+    await expect(page.getByRole("table")).toHaveCount(0);
 }
 
 for (const width of MOBILE_WIDTHS) {

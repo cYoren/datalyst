@@ -1,14 +1,16 @@
 // @vitest-environment node
 import { afterAll, expect, test } from 'vitest';
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { prisma } from '@/lib/prisma';
 import { addStudyMember, changeStudy, createStudy, inviteInfo, joinStudy, studyEvidence, withdraw } from './service';
 import { exampleProtocol } from './protocol';
 import { completeExperiment } from '@/services/attestation.service';
 import { deleteAccountRecords } from '@/services/account.service';
+import { appendAuditEvent } from './audit';
 
-const localUrl = process.env.DATALYST_LOCAL_PG_URL;
-const isolated = !!localUrl && process.env.DATABASE_URL === localUrl && /^postgresql:\/\/datalyst_smoke@localhost:55439\/datalyst_smoke\?host=%2Ftmp%2Fdatalyst-pg-smoke-[^&]+$/i.test(localUrl);
+const localUrl = process.env.DATALYST_LOCAL_PG_URL ?? process.env.DATALYST_ROLLOUT_PG_URL;
+const isolated = !!localUrl && process.env.DATABASE_URL === localUrl && /^postgresql:\/\/datalyst_(?:smoke|rollout)@localhost:554(?:39|41)\/(?:datalyst_smoke|datalyst_rollout)\?host=%2Ftmp%2Fdatalyst-(?:pg-smoke|rollout-smoke)-[^&]+$/i.test(localUrl);
 const run = isolated ? test : test.skip;
 afterAll(async () => { if (isolated) await prisma.$disconnect(); });
 
@@ -73,7 +75,49 @@ run('real study service enforces consent, membership, bounded disclosure, RLS an
   });
   await prisma.$executeRawUnsafe('REVOKE SELECT ON "StudyParticipant" FROM anon');
 
-  const locker = new PrismaClient({ datasourceUrl: localUrl });
+  // Seed a bounded filler volume so the planner's normal cost model has real statistics to use.
+  await prisma.$executeRawUnsafe(`INSERT INTO "Study" ("id","name","joinCode","protocol","protocolHash","updatedAt") VALUES ('fill-study','Filler','fill-join-code','{}'::jsonb,'fill-hash',now()) ON CONFLICT DO NOTHING`);
+  await prisma.$executeRawUnsafe(`INSERT INTO "User" ("id","email","updatedAt") SELECT 'fill-user-'||g,'fill-'||g||'@synthetic.invalid',now() FROM generate_series(1,400) g ON CONFLICT DO NOTHING`);
+  await prisma.$executeRawUnsafe(`INSERT INTO "Habit" ("id","userId","name","updatedAt") SELECT 'fill-h1-'||g,'fill-user-'||g,'fill outcome',now() FROM generate_series(1,400) g ON CONFLICT DO NOTHING`);
+  await prisma.$executeRawUnsafe(`INSERT INTO "Habit" ("id","userId","name","updatedAt") SELECT 'fill-h2-'||g,'fill-user-'||g,'fill intervention',now() FROM generate_series(1,400) g ON CONFLICT DO NOTHING`);
+  await prisma.$executeRawUnsafe(`INSERT INTO "Subvariable" ("id","habitId","name","type","updatedAt") SELECT 'fill-v-'||g,'fill-h1-'||g,'fill','NUMERIC',now() FROM generate_series(1,400) g ON CONFLICT DO NOTHING`);
+  await prisma.$executeRawUnsafe(`INSERT INTO "Experiment" ("id","userId","name","independentId","dependentId","startDate","endDate","updatedAt") SELECT 'fill-e-'||g,'fill-user-'||g,'fill experiment','fill-h1-'||g,'fill-h2-'||g,'2026-01-01','2026-01-14',now() FROM generate_series(1,400) g ON CONFLICT DO NOTHING`);
+  await prisma.$executeRawUnsafe(`INSERT INTO "StudyMember" ("id","studyId","userId","role") SELECT 'fill-member-'||g,'${study.id}','fill-user-'||g,'ANALYST' FROM generate_series(1,400) g ON CONFLICT DO NOTHING`);
+  await prisma.$executeRawUnsafe(`INSERT INTO "StudyParticipant" ("id","studyId","userId","pseudonym","enrolmentIndex","experimentId","outcomeHabitId","outcomeVariableId","interventionHabitId","assignments") SELECT 'fill-p-'||g,'${study.id}','fill-user-'||g,'FP-'||g,g+1,'fill-e-'||g,'fill-h1-'||g,'fill-v-'||g,'fill-h2-'||g,'[]'::jsonb FROM generate_series(1,400) g ON CONFLICT DO NOTHING`);
+  await prisma.$executeRawUnsafe(`INSERT INTO "HabitEntry" ("id","habitId","userId","logicalDate","updatedAt") SELECT 'fill-entry-'||g,'fill-h1-1','fill-user-1',now()-(g||' days')::interval,now() FROM generate_series(1,4000) g ON CONFLICT DO NOTHING`);
+  await prisma.$executeRawUnsafe('ANALYZE "StudyMember", "StudyParticipant", "HabitEntry"');
+  type PlanNode = { 'Node Type': string; 'Index Name'?: string; Plans?: PlanNode[] };
+  const indexNames = (node: PlanNode): string[] => [node['Index Name'], ...(node.Plans ?? []).flatMap(indexNames)].filter((name): name is string => !!name);
+  const planFor = async (sql: string) => {
+    const rows = await prisma.$queryRawUnsafe<Record<string, unknown>[]>(`EXPLAIN (FORMAT JSON) ${sql}`);
+    const value = Object.values(rows[0])[0];
+    const parsed = (typeof value === 'string' ? JSON.parse(value) : value) as { Plan: PlanNode } | { Plan: PlanNode }[];
+    return (Array.isArray(parsed) ? parsed[0] : parsed).Plan;
+  };
+  // The planner runs with its normal cost settings. Each hot query must touch an index that can
+  // serve its predicate; the planner may pick any of them by selectivity, never a sequential scan.
+  for (const [query, allowed] of [
+    [`SELECT "id" FROM "StudyParticipant" WHERE "studyId" = '${study.id}' AND "userId" = '${participant.id}'`, ['StudyParticipant_studyId_userId_key', 'StudyParticipant_userId_idx', 'StudyParticipant_studyId_enrolmentIndex_key']],
+    [`SELECT "id" FROM "HabitEntry" WHERE "habitId" = '${enrollment.outcomeHabitId}' AND "userId" = '${participant.id}' AND "logicalDate" >= '${day}T00:00:00Z'`, ['HabitEntry_habitId_userId_logicalDate_idx', 'HabitEntry_habitId_idx']],
+    [`SELECT "userId" FROM "StudyMember" WHERE "studyId" = '${study.id}' AND "userId" = '${owner.id}'`, ['StudyMember_studyId_userId_key', 'StudyMember_userId_idx']],
+  ] as const) {
+    const plan = await planFor(query);
+    const names = indexNames(plan);
+    if (!names.some(name => (allowed as readonly string[]).includes(name))) throw new Error(`Expected one of ${allowed.join(', ')}; plan used ${names.join(', ') || 'none'}`);
+    if (JSON.stringify(plan).includes('"Node Type":"Seq Scan"')) throw new Error(`Hot query scanned sequentially: ${query}`);
+  }
+  // The composite and unique keys the predicates depend on must exist with their exact shape.
+  const indexed = await prisma.$queryRawUnsafe<{ indexname: string; indexdef: string }[]>(`SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname IN ('StudyParticipant_studyId_userId_key', 'StudyMember_studyId_userId_key', 'HabitEntry_habitId_userId_logicalDate_idx')`);
+  expect(indexed).toHaveLength(3);
+  expect(indexed.find(row => row.indexname === 'HabitEntry_habitId_userId_logicalDate_idx')?.indexdef).toContain('("habitId", "userId", "logicalDate")');
+
+  await Promise.all(Array.from({ length: 6 }, (_, index) => prisma.$transaction(tx => appendAuditEvent(tx, { studyId: study.id, type: 'TEST_CONCURRENT', actorRole: 'OWNER', actorRef: `audit-${index}`, payload: { index } }))));
+  const auditRows = await prisma.studyAuditEvent.findMany({ where: { studyId: study.id }, orderBy: { seq: 'asc' }, select: { seq: true, prevHash: true, hash: true } });
+  expect(auditRows.map(row => row.seq)).toEqual(Array.from({ length: 6 }, (_, index) => index + 1));
+  expect(auditRows[0].prevHash).toBe('00'.repeat(32));
+  for (let index = 1; index < auditRows.length; index++) expect(auditRows[index].prevHash).toBe(auditRows[index - 1].hash);
+
+  const locker = new PrismaClient({ adapter: new PrismaPg({ connectionString: localUrl }) });
   let unlock!: () => void;
   let acquired!: () => void;
   const held = new Promise<void>(resolve => { acquired = resolve; });

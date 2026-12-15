@@ -112,6 +112,7 @@ export function useDashboard() {
         user: data?.user || null,
         isLoading,
         isError: error,
+        hasData: data !== undefined,
         refresh: mutate
     };
 }

@@ -28,6 +28,7 @@ const KNOWN_PRIVACY: Record<string, string> = {
     'api.anthropic.com': 'https://www.anthropic.com/legal/privacy',
     'openrouter.ai': 'https://openrouter.ai/privacy',
     'api.groq.com': 'https://groq.com/privacy-policy/',
+    'api.venice.ai': 'https://venice.ai/privacy',
 };
 
 function price(raw: string | undefined, fallback: number) {

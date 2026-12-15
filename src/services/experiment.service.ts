@@ -1,7 +1,5 @@
 import { prisma } from '@/lib/prisma';
 import { ServiceError } from '@/lib/error-utils';
-import { FREE_LIMITS, can } from '@/lib/entitlement';
-import { entitlementFor } from './entitlement.service';
 import {
     performN1Stats,
     performBlockAnalysis,
@@ -91,22 +89,8 @@ export async function listExperiments(userId: string, status?: ExperimentStatus 
 export async function createExperiment(userId: string, data: ExperimentFormInput) {
     if (!['PLANNING', 'ACTIVE'].includes(data.status)) throw new ServiceError('New experiments must start in planning or active status', 400);
 
-    // The first real gate behind `src/lib/entitlement.ts` (`ROADMAP.md` M1/M2). Free runs one
-    // experiment at a time; the refusal names the limit instead of failing vaguely.
-    const entitled = await entitlementFor(userId);
-    if (!can(entitled, 'experiments-in-parallel')) {
-        const running = await prisma.experiment.findMany({
-            where: { userId, status: { in: ['PLANNING', 'ACTIVE'] } },
-            select: { name: true },
-            orderBy: { createdAt: 'desc' },
-        });
-        if (running.length >= FREE_LIMITS.concurrentExperiments) {
-            throw new ServiceError(
-                `Your plan runs one experiment at a time. "${running[0].name}" is still running — finish or archive it first, or run several at once on Plus.`,
-                403,
-            );
-        }
-    }
+    // No plan gate: the consumer app is free everywhere (`PRODUCT.md` → Money), so an account
+    // can run as many experiments in parallel as it likes.
     const totalDays = Math.round((new Date(data.endDate).getTime() - new Date(data.startDate).getTime()) / 86_400_000) + 1;
     if (!Number.isFinite(totalDays) || totalDays < 8 || totalDays > 366) throw new ServiceError('Experiment duration must be 8 to 366 days', 400);
 

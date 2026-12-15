@@ -1,0 +1,27 @@
+{
+  "name": "@datalyst/study-verifier",
+  "version": "1.0.0",
+  "description": "Independent verifier for Datalyst decentralized study evidence. MIT licensed, no Datalyst code.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "datalyst-study-verify": "./cli.mjs"
+  },
+  "exports": "./index.mjs",
+  "files": [
+    "cli.mjs",
+    "index.mjs",
+    "lib/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "viem": "^2.55.10"
+  }
+}

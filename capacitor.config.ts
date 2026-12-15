@@ -8,6 +8,10 @@ const config: CapacitorConfig = {
   webDir: 'www',
   server: {
     url: 'https://www.datalyst.one/dashboard',
+    // Capacitor keeps a page in the app only if its URL starts with server.url or its host is
+    // listed here. Without this, the /login redirect (and every page outside /dashboard) opened
+    // in Safari: App Review rejection 2.1(a) + 4 on 1.2.0 (39), 2026-11-18.
+    allowNavigation: ['www.datalyst.one', 'datalyst.one'],
     cleartext: false,
     androidScheme: 'https'
   },

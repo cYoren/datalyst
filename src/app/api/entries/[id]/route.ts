@@ -3,7 +3,9 @@ import { prisma } from '@/lib/prisma';
 import { EntryService } from '@/services/entry.service';
 import { updateEntrySchema } from '@/lib/validations';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
-import { z } from 'zod';
+import { getErrorStatus } from '@/lib/error-utils';
+import { idParamsSchema } from '@/lib/api-schemas';
+import { invalidInputResponse, parseJsonBody, parseRouteParams } from '@/lib/api-validation';
 
 /**
  * GET /api/entries/[id]
@@ -20,7 +22,9 @@ export async function GET(
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { id } = await params;
+        const parsedParams = await parseRouteParams(params, idParamsSchema);
+        if (!parsedParams.success) return invalidInputResponse(parsedParams.error);
+        const { id } = parsedParams.data;
 
         const entry = await prisma.habitEntry.findUnique({
             where: { id },
@@ -86,15 +90,19 @@ export async function PATCH(
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { id } = await params;
-        const json = await request.json();
-        const body = updateEntrySchema.parse(json);
+        const parsedParams = await parseRouteParams(params, idParamsSchema);
+        if (!parsedParams.success) return invalidInputResponse(parsedParams.error);
+        const { id } = parsedParams.data;
+        const parsedBody = await parseJsonBody(request, updateEntrySchema);
+        if (!parsedBody.success) return invalidInputResponse(parsedBody.error);
+        const body = parsedBody.data;
 
         const updatedEntry = await EntryService.updateEntry(user.id, id, body);
         return NextResponse.json(updatedEntry);
     } catch (error) {
-        if (error instanceof z.ZodError) {
-            return NextResponse.json({ error: error.issues }, { status: 400 });
+        const status = getErrorStatus(error);
+        if (status) {
+            return NextResponse.json({ error: error instanceof Error ? error.message : 'Invalid entry' }, { status });
         }
         if (error instanceof Error && error.message.includes('not found')) {
             return NextResponse.json({ error: error.message }, { status: 404 });
@@ -119,7 +127,9 @@ export async function DELETE(
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { id } = await params;
+        const parsedParams = await parseRouteParams(params, idParamsSchema);
+        if (!parsedParams.success) return invalidInputResponse(parsedParams.error);
+        const { id } = parsedParams.data;
 
         // Verify ownership
         const entry = await prisma.habitEntry.findUnique({

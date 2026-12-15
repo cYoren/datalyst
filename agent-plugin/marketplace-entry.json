@@ -1,0 +1,19 @@
+{
+  "category": "productivity",
+  "description": "Track symptoms, sleep and mood, find patterns, and run personal n-of-1 experiments \u2014 log by talking, from Grok Build.",
+  "domains": [
+    "datalyst.one",
+    "www.datalyst.one"
+  ],
+  "homepage": "https://www.datalyst.one",
+  "keywords": [
+    "datalyst"
+  ],
+  "name": "datalyst",
+  "source": {
+    "path": "agent-plugin",
+    "sha": "<full 40-char lowercase commit SHA \u2014 TODO, the commit that adds agent-plugin/ to the public snapshot>",
+    "source": "url",
+    "url": "https://github.com/cYoren/datalyst.git"
+  }
+}

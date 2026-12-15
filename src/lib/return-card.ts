@@ -8,6 +8,9 @@
  * Pure functions over plain data, so the fixtures in the test are the whole contract.
  */
 
+import type { Locale } from '@/i18n/config';
+import type { Translate } from '@/i18n/translate';
+
 export type GoalDirection = 'HIGHER_BETTER' | 'LOWER_BETTER' | 'NEUTRAL';
 
 export interface DayValue {
@@ -71,9 +74,9 @@ function formatValue(value: number, unit?: string | null): string {
     return unit ? `${shown} ${unit}` : shown;
 }
 
-function formatDay(date: string): string {
+function formatDay(date: string, locale: Locale | string = 'en-GB'): string {
     const parsed = new Date(`${date}T00:00:00Z`);
-    return parsed.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' });
+    return parsed.toLocaleDateString(locale, { weekday: 'short', timeZone: 'UTC' });
 }
 
 /**
@@ -82,7 +85,7 @@ function formatDay(date: string): string {
  * It appears on days 1, 3 and 7 counted from the first logged day, and never twice for the same
  * day because the card is a function of the date.
  */
-export function returnCardFor(input: ReturnCardInput): ReturnCard | null {
+export function returnCardFor(input: ReturnCardInput, t?: Translate): ReturnCard | null {
     const { firstLoggedOn, today, main, mainDays, loggedToday } = input;
     if (!firstLoggedOn || !main) return null;
 
@@ -93,8 +96,8 @@ export function returnCardFor(input: ReturnCardInput): ReturnCard | null {
         if (!loggedToday || input.answerCount === 0) return null;
         return {
             kind: 'day-1',
-            headline: 'Logged.',
-            detail: 'Tomorrow at the same time? A reminder makes the second day the easy one.',
+            headline: t ? t('cards.day1.title') : 'Logged.',
+            detail: t ? t('cards.day1.detail') : 'Tomorrow at the same time? A reminder makes the second day the easy one.',
             offerReminder: true,
         };
     }
@@ -104,7 +107,7 @@ export function returnCardFor(input: ReturnCardInput): ReturnCard | null {
         const logged = days.filter((day) => day.value !== null).length;
         // Nothing to put side by side if only today was logged.
         if (logged < 2) return null;
-        return { kind: 'day-3', headline: `Three days of ${main.name}`, days };
+        return { kind: 'day-3', headline: t ? t('cards.day3.title', { name: main.name }) : `Three days of ${main.name}`, days };
     }
 
     if (dayNumber === 7) {
@@ -124,12 +127,12 @@ export function returnCardFor(input: ReturnCardInput): ReturnCard | null {
 
         return {
             kind: 'day-7',
-            headline: `Your week of ${main.name}`,
+            headline: t ? t('cards.day7.title', { name: main.name }) : `Your week of ${main.name}`,
             best: best ? { date: best.date, value: best.value } : null,
             worst: worst ? { date: worst.date, value: worst.value } : null,
             average: round(average),
             loggedDays: logged.length,
-            comparison: input.other && input.otherDays ? compareWeeks(main, logged, input.other, input.otherDays) : null,
+            comparison: input.other && input.otherDays ? compareWeeks(main, logged, input.other, input.otherDays, t) : null,
         };
     }
 
@@ -145,6 +148,7 @@ export function compareWeeks(
     mainLogged: { date: string; value: number }[],
     other: Tracker,
     otherDays: DayValue[],
+    t?: Translate,
 ): string | null {
     const byDate = new Map(otherDays.map((day) => [day.date, day.value] as const));
     const paired = mainLogged
@@ -174,8 +178,25 @@ export function compareWeeks(
     if (lower === higher) return null;
 
     const lowMax = Math.max(...low.map((day) => day.other));
-    const lowLabel = `${other.name} up to ${formatValue(lowMax, other.unit)}`;
-    const highLabel = `${other.name} over ${formatValue(lowMax, other.unit)}`;
+    const lowLabel = t
+        ? t('cards.lowLabel', { name: other.name, value: formatValue(lowMax, other.unit) })
+        : `${other.name} up to ${formatValue(lowMax, other.unit)}`;
+    const highLabel = t
+        ? t('cards.highLabel', { name: other.name, value: formatValue(lowMax, other.unit) })
+        : `${other.name} over ${formatValue(lowMax, other.unit)}`;
+
+    if (t) {
+        return t('cards.comparison', {
+            lowCount: low.length,
+            lowLabel,
+            main: main.name.toLowerCase(),
+            low: formatValue(lower, main.unit),
+            highCount: high.length,
+            highLabel,
+            high: formatValue(higher, main.unit),
+            total: paired.length,
+        });
+    }
 
     return `On the ${low.length} days with ${lowLabel}, ${main.name.toLowerCase()} averaged ${formatValue(lower, main.unit)}; `
         + `on the ${high.length} days with ${highLabel}, it averaged ${formatValue(higher, main.unit)} `
@@ -183,22 +204,38 @@ export function compareWeeks(
 }
 
 /** The card as the two lines a screen renders, so copy lives in one place. */
-export function returnCardLines(card: ReturnCard, main: Tracker | null): { title: string; body: string[] } {
+export function returnCardLines(card: ReturnCard, main: Tracker | null, t?: Translate, locale: Locale | string = 'en-GB'): { title: string; body: string[] } {
     switch (card.kind) {
         case 'day-1':
-            return { title: card.headline, body: [card.detail] };
+            return {
+                title: t ? t('cards.day1.title') : card.headline,
+                body: [t ? t('cards.day1.detail') : card.detail],
+            };
         case 'day-3':
             return {
-                title: card.headline,
-                body: card.days.map((day) => `${formatDay(day.date)}: ${day.value === null ? 'not logged' : formatValue(day.value, main?.unit)}`),
+                title: t && main ? t('cards.day3.title', { name: main.name }) : card.headline,
+                body: card.days.map((day) => `${formatDay(day.date, locale)}: ${day.value === null ? (t ? t('cards.notLogged') : 'not logged') : formatValue(day.value, main?.unit)}`),
             };
         case 'day-7': {
             const body: string[] = [];
-            if (card.best) body.push(`Best day: ${formatDay(card.best.date)} (${formatValue(card.best.value, main?.unit)}).`);
-            if (card.worst) body.push(`Hardest day: ${formatDay(card.worst.date)} (${formatValue(card.worst.value, main?.unit)}).`);
-            body.push(`Average ${formatValue(card.average ?? 0, main?.unit)} across ${card.loggedDays} logged days.`);
+            if (card.best) {
+                body.push(t
+                    ? t('cards.bestDay', { day: formatDay(card.best.date, locale), value: formatValue(card.best.value, main?.unit) })
+                    : `Best day: ${formatDay(card.best.date)} (${formatValue(card.best.value, main?.unit)}).`);
+            }
+            if (card.worst) {
+                body.push(t
+                    ? t('cards.hardestDay', { day: formatDay(card.worst.date, locale), value: formatValue(card.worst.value, main?.unit) })
+                    : `Hardest day: ${formatDay(card.worst.date)} (${formatValue(card.worst.value, main?.unit)}).`);
+            }
+            body.push(t
+                ? t('cards.average', { value: formatValue(card.average ?? 0, main?.unit), count: card.loggedDays })
+                : `Average ${formatValue(card.average ?? 0, main?.unit)} across ${card.loggedDays} logged days.`);
             if (card.comparison) body.push(card.comparison);
-            return { title: card.headline, body };
+            return {
+                title: t && main ? t('cards.day7.title', { name: main.name }) : card.headline,
+                body,
+            };
         }
     }
 }

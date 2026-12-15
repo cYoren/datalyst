@@ -8,9 +8,11 @@ import { Slider } from '@/components/ui/Slider';
 import { SubvariableType } from '@/lib/subvariable-types';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { CalendarDays, Trash2, Loader2 } from 'lucide-react';
+import { CalendarDays, Trash2, LoaderCircle } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
+import { useOptionalToast } from '@/components/ui/Toast';
 import type { SubvariableMetadata } from '@/types';
+import { useT } from '@/i18n/client';
 
 export interface EntryEditFormProps {
     entry: {
@@ -45,6 +47,8 @@ export interface EntryEditFormProps {
 }
 
 export const EntryEditForm = ({ entry, onSuccess, onCancel, onDelete }: EntryEditFormProps) => {
+    const t = useT();
+    const toast = useOptionalToast();
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [isDeleting, setIsDeleting] = useState(false);
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -72,7 +76,6 @@ export const EntryEditForm = ({ entry, onSuccess, onCancel, onDelete }: EntryEdi
             initial[subEntry.subvariableId] = subEntry.numericValue;
         });
 
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         setValues(initial);
     }
 
@@ -103,7 +106,7 @@ export const EntryEditForm = ({ entry, onSuccess, onCancel, onDelete }: EntryEdi
             onSuccess();
         } catch (error) {
             console.error(error);
-            alert('Error updating entry');
+            toast?.error(t('dashboard.editForm.updateError'));
             setIsSubmitting(false);
         }
     };
@@ -128,7 +131,7 @@ export const EntryEditForm = ({ entry, onSuccess, onCancel, onDelete }: EntryEdi
             }
         } catch (error) {
             console.error(error);
-            alert('Error deleting entry');
+            toast?.error(t('dashboard.editForm.deleteError'));
             setIsDeleting(false);
         }
     };
@@ -147,7 +150,7 @@ export const EntryEditForm = ({ entry, onSuccess, onCancel, onDelete }: EntryEdi
                         {entry.habit.name}
                     </h3>
                     <p className="text-sm text-[var(--text-secondary)]">
-                        Editing entry
+                        {t('dashboard.editForm.title')}
                     </p>
                 </div>
             </div>
@@ -156,7 +159,7 @@ export const EntryEditForm = ({ entry, onSuccess, onCancel, onDelete }: EntryEdi
             <div className="space-y-2">
                 <label className="label-mono flex items-center gap-2">
                     <CalendarDays className="h-4 w-4" suppressHydrationWarning />
-                    Date
+                    {t('dashboard.form.date')}
                 </label>
                 <input
                     type="date"
@@ -208,25 +211,25 @@ export const EntryEditForm = ({ entry, onSuccess, onCancel, onDelete }: EntryEdi
                                     type="button"
                                     onClick={() => updateValue(sub.id, 1)}
                                     className={cn(
-                                        'flex-1 py-3 rounded-[var(--radius-card)] transition-all font-medium border-2',
+                                        'flex-1 py-3 rounded-[var(--radius-card)] pressable font-medium border-2',
                                         values[sub.id] === 1
                                             ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)] border-transparent'
                                             : 'bg-[var(--color-control-bg)] border-[var(--color-control-border)] text-[var(--text-secondary)] hover:bg-[var(--color-control-bg-hover)] hover:border-[var(--color-accent)]'
                                     )}
                                 >
-                                    Yes
+                                    {t('common.states.yes')}
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => updateValue(sub.id, 0)}
                                     className={cn(
-                                        'flex-1 py-3 rounded-[var(--radius-card)] transition-all font-medium border-2',
+                                        'flex-1 py-3 rounded-[var(--radius-card)] pressable font-medium border-2',
                                         values[sub.id] === 0
-                                            ? 'bg-[var(--text-tertiary)] text-white border-transparent'
+                                            ? 'bg-[var(--color-text-primary)] text-[var(--color-bg-app)] border-transparent'
                                             : 'bg-[var(--color-control-bg)] border-[var(--color-control-border)] text-[var(--text-secondary)] hover:bg-[var(--color-control-bg-hover)] hover:border-[var(--text-tertiary)]'
                                     )}
                                 >
-                                    No
+                                    {t('common.states.no')}
                                 </button>
                             </div>
                         )}
@@ -237,7 +240,7 @@ export const EntryEditForm = ({ entry, onSuccess, onCancel, onDelete }: EntryEdi
             {/* Notes */}
             <div>
                 <Input
-                    placeholder="Notes (optional)"
+                    placeholder={t('dashboard.editForm.notesPlaceholder')}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     className="bg-[var(--color-control-bg)] border-transparent focus:bg-[var(--color-control-bg-focus)]"
@@ -254,7 +257,7 @@ export const EntryEditForm = ({ entry, onSuccess, onCancel, onDelete }: EntryEdi
                     className="text-[var(--color-coral)] hover:text-[var(--color-coral)] hover:bg-[var(--color-coral)]/10"
                 >
                     {isDeleting ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <LoaderCircle className="h-4 w-4 animate-spin" />
                     ) : (
                         <Trash2 className="h-4 w-4" />
                     )}
@@ -265,14 +268,14 @@ export const EntryEditForm = ({ entry, onSuccess, onCancel, onDelete }: EntryEdi
                     className="flex-1"
                     onClick={onCancel}
                 >
-                    Cancel
+                    {t('common.actions.cancel')}
                 </Button>
                 <Button
                     type="submit"
                     className="flex-[2]"
                     isLoading={isSubmitting}
                 >
-                    Save Changes
+                    {t('dashboard.editForm.saveChanges')}
                 </Button>
             </div>
 
@@ -280,21 +283,21 @@ export const EntryEditForm = ({ entry, onSuccess, onCancel, onDelete }: EntryEdi
             <Modal
                 isOpen={showDeleteConfirm}
                 onClose={() => setShowDeleteConfirm(false)}
-                title="Delete Entry?"
+                title={t('dashboard.editForm.deleteTitle')}
             >
                 <div className="space-y-4">
                     <p className="text-[var(--text-secondary)]">
-                        Are you sure you want to delete this entry? This action cannot be undone.
+                        {t('dashboard.editForm.deleteBody')}
                     </p>
                     <div className="flex gap-3 justify-end">
                         <Button variant="ghost" onClick={() => setShowDeleteConfirm(false)}>
-                            Cancel
+                            {t('common.actions.cancel')}
                         </Button>
                         <Button
                             onClick={handleDelete}
                             className="bg-[var(--color-coral)] hover:bg-[var(--color-coral)] text-[var(--color-on-accent)]"
                         >
-                            Delete
+                            {t('common.actions.delete')}
                         </Button>
                     </div>
                 </div>

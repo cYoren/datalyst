@@ -24,6 +24,9 @@ export async function buildUserExport(userId: string) {
         studyMemberships,
         studyParticipation,
         medications,
+        medicationDoses,
+        labResults,
+        timelineShares,
     ] = await Promise.all([
         prisma.user.findUnique({
             where: { id: userId },
@@ -86,9 +89,28 @@ export async function buildUserExport(userId: string) {
             where: { userId },
             include: { consent: true, study: { select: { id: true, name: true, status: true, protocol: true, protocolHash: true } } },
         }),
-        prisma.medication.findMany({
+        prisma.medication.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } }),
+        prisma.medicationDose.findMany({ where: { userId }, include: { revisions: { orderBy: { revision: 'asc' } } }, orderBy: { createdAt: 'asc' } }),
+        prisma.labResult.findMany({ where: { userId }, orderBy: { collectedAt: 'asc' } }),
+        // The links themselves, never `tokenHash`: the hash is the key the server matches a live
+        // link on, so it never travels in a file that leaves the server. The row says what was
+        // shared and when, which is what a person needs to audit, and a link cannot be rebuilt
+        // from it.
+        prisma.timelineShare.findMany({
             where: { userId },
-            include: { doses: true },
+            select: {
+                id: true,
+                periodStart: true,
+                periodEnd: true,
+                includeMedications: true,
+                includeLabs: true,
+                includeSymptoms: true,
+                createdAt: true,
+                expiresAt: true,
+                revokedAt: true,
+                lastViewedAt: true,
+                viewCount: true,
+            },
             orderBy: { createdAt: 'asc' },
         }),
     ]);
@@ -127,5 +149,8 @@ export async function buildUserExport(userId: string) {
         studyMemberships,
         studyParticipation,
         medications,
+        medicationDoses,
+        labResults,
+        timelineShares,
     };
 }

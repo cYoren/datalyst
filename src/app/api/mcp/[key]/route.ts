@@ -1,24 +1,25 @@
-import { handleMcpPost } from '@/lib/mcp';
+import { NextResponse } from 'next/server';
 
-// Same MCP server, with the API key in the path for clients that only accept a URL
-// (ChatGPT connectors, claude.ai custom connectors). The key is revocable in Settings.
+// The key used to be accepted as this path segment. A URL is written to request logs,
+// proxy logs, browser history and the configuration a third-party connector saves, so
+// a credential there must be treated as leaked. The header transport (/api/mcp with
+// `Authorization: Bearer <key>`) is the only one; this route stays to answer the old
+// form with a refusal instead of a session, so a recovered URL gets a diagnosis and
+// no data.
 export const dynamic = 'force-dynamic';
 
-export async function POST(request: Request, { params }: { params: Promise<{ key: string }> }) {
-    const { key } = await params;
-    const headers = new Headers(request.headers);
-    headers.delete('authorization'); // the key in the path wins
-    headers.set('x-api-key', key);
-    // Tells the handler the credential arrived in a URL, which lands in request
-    // logs, so the key is restricted to read scopes there.
-    headers.set('x-api-key-transport', 'path');
-    const response = await handleMcpPost(new Request(request.url, { method: 'POST', headers, body: await request.text() }));
-    response.headers.set('Cache-Control', 'no-store');
-    return response;
+const keyInUrl = () =>
+    NextResponse.json(
+        { error: 'key_in_url' },
+        { status: 401, headers: { 'Cache-Control': 'no-store' } },
+    );
+
+export function POST() {
+    return keyInUrl();
 }
 
 export function GET() {
-    return new Response(null, { status: 405, headers: { Allow: 'POST' } });
+    return keyInUrl();
 }
 
 export const DELETE = GET;

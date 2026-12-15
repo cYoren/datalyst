@@ -9,6 +9,8 @@
  * posterior are the evidence under it, never the headline.
  */
 
+import type { Translate } from '@/i18n/translate';
+
 export type VerdictKind = 'clear-change' | 'within-noise' | 'not-enough-data' | 'not-compared';
 
 export interface VerdictInput {
@@ -49,20 +51,24 @@ export const VERDICT_CLEAR_EFFECT = 0.5;
 
 export const VERDICT_ALPHA = 0.05;
 
-export function experimentVerdict(input: VerdictInput): Verdict {
+export function experimentVerdict(input: VerdictInput, t?: Translate): Verdict {
     if (input.mode === 'multi-arm') {
         return {
             kind: 'not-compared',
-            headline: 'Not compared as two arms',
-            sentence: `This run had more than two conditions, so ${input.outcome} is compared below as groups rather than as a change with a baseline.`,
+            headline: t ? t('cards.verdict.multiArm.headline') : 'Not compared as two arms',
+            sentence: t
+                ? t('cards.verdict.multiArm.sentence', { outcome: input.outcome })
+                : `This run had more than two conditions, so ${input.outcome} is compared below as groups rather than as a change with a baseline.`,
         };
     }
 
     if (input.mode === 'unavailable') {
         return {
             kind: 'not-compared',
-            headline: 'No comparison to read yet',
-            sentence: `This run has no two-arm comparison: each arm needs at least three logged days with some variation in ${input.outcome}.`,
+            headline: t ? t('cards.verdict.unavailable.headline') : 'No comparison to read yet',
+            sentence: t
+                ? t('cards.verdict.unavailable.sentence', { outcome: input.outcome })
+                : `This run has no two-arm comparison: each arm needs at least three logged days with some variation in ${input.outcome}.`,
         };
     }
 
@@ -71,12 +77,27 @@ export function experimentVerdict(input: VerdictInput): Verdict {
 
     if (shortA > 0 || shortB > 0) {
         const parts: string[] = [];
-        if (shortA > 0) parts.push(`${shortA} more ${shortA === 1 ? 'day' : 'days'} of the first condition`);
-        if (shortB > 0) parts.push(`${shortB} more ${shortB === 1 ? 'day' : 'days'} of the second`);
+        if (shortA > 0) {
+            parts.push(
+                t
+                    ? t('cards.verdict.notEnough.partA', { count: shortA })
+                    : `${shortA} more ${shortA === 1 ? 'day' : 'days'} of the first condition`,
+            );
+        }
+        if (shortB > 0) {
+            parts.push(
+                t
+                    ? t('cards.verdict.notEnough.partB', { count: shortB })
+                    : `${shortB} more ${shortB === 1 ? 'day' : 'days'} of the second`,
+            );
+        }
+        const joined = parts.join(t ? t('cards.verdict.notEnough.join') : ' and ');
         return {
             kind: 'not-enough-data',
-            headline: 'Not enough data yet',
-            sentence: `Keep logging: ${parts.join(' and ')} needed before ${input.outcome} can be compared.`,
+            headline: t ? t('cards.verdict.notEnough.headline') : 'Not enough data yet',
+            sentence: t
+                ? t('cards.verdict.notEnough.sentence', { parts: joined, outcome: input.outcome })
+                : `Keep logging: ${joined} needed before ${input.outcome} can be compared.`,
         };
     }
 
@@ -89,22 +110,28 @@ export function experimentVerdict(input: VerdictInput): Verdict {
     if (effect === 0 && input.pValue == null && input.effectSize != null) {
         return {
             kind: 'within-noise',
-            headline: 'No spread to compare',
-            sentence: `Every ${input.change} looked the same, so this run cannot say how much of the change in ${input.outcome} is real. Log a few varying days and look again.`,
+            headline: t ? t('cards.verdict.noSpread.headline') : 'No spread to compare',
+            sentence: t
+                ? t('cards.verdict.noSpread.sentence', { change: input.change, outcome: input.outcome })
+                : `Every ${input.change} looked the same, so this run cannot say how much of the change in ${input.outcome} is real. Log a few varying days and look again.`,
         };
     }
 
     if (clear) {
         return {
             kind: 'clear-change',
-            headline: 'A clear change',
-            sentence: `On the ${input.change}, ${input.outcome} differed by more than chance would explain. A randomized experiment on one person supports a conclusion about you on those days, not about anyone else.`,
+            headline: t ? t('cards.verdict.clear.headline') : 'A clear change',
+            sentence: t
+                ? t('cards.verdict.clear.sentence', { change: input.change, outcome: input.outcome })
+                : `On the ${input.change}, ${input.outcome} differed by more than chance would explain. A randomized experiment on one person supports a conclusion about you on those days, not about anyone else.`,
         };
     }
 
     return {
         kind: 'within-noise',
-        headline: 'Within noise',
-        sentence: `This experiment could not separate the ${input.change} from your normal day-to-day variation in ${input.outcome}. A null result about you is still a result.`,
+        headline: t ? t('cards.verdict.withinNoise.headline') : 'Within noise',
+        sentence: t
+            ? t('cards.verdict.withinNoise.sentence', { change: input.change, outcome: input.outcome })
+            : `This experiment could not separate the ${input.change} from your normal day-to-day variation in ${input.outcome}. A null result about you is still a result.`,
     };
 }

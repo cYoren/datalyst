@@ -11,6 +11,8 @@
  * single number as their own metabolism.
  */
 
+import type { Locale } from '@/i18n/config';
+
 export interface Dose {
     id: string;
     /** Epoch milliseconds. */
@@ -37,21 +39,32 @@ export interface SeriesPoint {
 export interface HalfLifePreset {
     key: string;
     label: string;
+    /** Brazilian Portuguese label, read through `localizePreset`. */
+    labelPt: string;
     hours: number;
     /** Typical range in adults, shown next to the control. */
     range: string;
+    /** Brazilian Portuguese range, read through `localizePreset`. */
+    rangePt: string;
     /** Matches a tracker name so the right substance is preselected. */
     match: RegExp;
 }
 
 export const HALF_LIFE_PRESETS: HalfLifePreset[] = [
-    { key: 'caffeine', label: 'Caffeine', hours: 5, range: '3 to 7 h', match: /caffeine|coffee|espresso|matcha|tea\b|cola/i },
-    { key: 'nicotine', label: 'Nicotine', hours: 2, range: '1 to 4 h', match: /nicotine|vape|smok|cigarette/i },
-    { key: 'melatonin', label: 'Melatonin', hours: 1.5, range: '0.7 to 2 h', match: /melatonin/i },
-    { key: 'ibuprofen', label: 'Ibuprofen', hours: 2, range: '1.8 to 2.5 h', match: /ibuprofen|nurofen|advil/i },
-    { key: 'paracetamol', label: 'Paracetamol', hours: 2.5, range: '2 to 3 h', match: /paracetamol|acetaminophen|tylenol/i },
-    { key: 'alcohol', label: 'Alcohol', hours: 1, range: 'linear, 0.15 g/L per h', match: /alcohol|beer|wine|drink/i },
+    { key: 'caffeine', label: 'Caffeine', labelPt: 'Cafeína', hours: 5, range: '3 to 7 h', rangePt: '3 a 7 h', match: /caffeine|coffee|espresso|matcha|tea\b|cola/i },
+    { key: 'nicotine', label: 'Nicotine', labelPt: 'Nicotina', hours: 2, range: '1 to 4 h', rangePt: '1 a 4 h', match: /nicotine|vape|smok|cigarette/i },
+    { key: 'melatonin', label: 'Melatonin', labelPt: 'Melatonina', hours: 1.5, range: '0.7 to 2 h', rangePt: '0,7 a 2 h', match: /melatonin/i },
+    { key: 'ibuprofen', label: 'Ibuprofen', labelPt: 'Ibuprofeno', hours: 2, range: '1.8 to 2.5 h', rangePt: '1,8 a 2,5 h', match: /ibuprofen|nurofen|advil/i },
+    { key: 'paracetamol', label: 'Paracetamol', labelPt: 'Paracetamol', hours: 2.5, range: '2 to 3 h', rangePt: '2 a 3 h', match: /paracetamol|acetaminophen|tylenol/i },
+    { key: 'alcohol', label: 'Alcohol', labelPt: 'Álcool', hours: 1, range: 'linear, 0.15 g/L per h', rangePt: 'linear, 0,15 g/L por h', match: /alcohol|beer|wine|drink/i },
 ];
+
+/** Preset name and range in `locale`; hours, key and match pattern never change. */
+export function localizePreset(preset: HalfLifePreset, locale: Locale): { label: string; range: string } {
+    return locale === 'pt-BR'
+        ? { label: preset.labelPt, range: preset.rangePt }
+        : { label: preset.label, range: preset.range };
+}
 
 /** Amount still present `deltaMs` after the dose. Zero before the dose. */
 export function decayFactor(deltaMs: number, halfLifeHours: number): number {

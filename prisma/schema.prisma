@@ -8,7 +8,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 // ========================================
@@ -37,6 +36,12 @@ enum EventType {
   ENTRY_DELETED
   SUBVARIABLE_CREATED
   SUBVARIABLE_UPDATED
+}
+
+enum LabResultSource {
+  RECORDED
+  IMPORTED
+  MODELED
 }
 
 // Schedule frequency for protocols
@@ -87,9 +92,9 @@ enum RandomizationType {
 // ========================================
 
 model User {
-  /// The account's plan (`ROADMAP.md` M1, `src/lib/entitlement.ts`). Anything but "plus" is free.
+  /// Legacy from the retired consumer Plus plan (2026-12-15, `PRODUCT.md` → Money). Unused.
   plan String @default("free")
-  /// When the plan last changed; the cut-off for "nobody loses what they already had" (M2).
+  /// Legacy from the retired consumer Plus plan; kept for existing rows. Unused.
   planChangedAt DateTime?
   aiConsent Boolean @default(false)
   aiConsentAt DateTime?
@@ -128,10 +133,140 @@ model User {
   studyMemberships StudyMember[]
   studyParticipations StudyParticipant[]
   healthImportConnections HealthImportConnection[]
-  medications    Medication[]
-  medicationDoses MedicationDose[]
+  medications Medication[]
+  cancelledDoseRequests CancelledDoseRequest[]
+  labResults      LabResult[]
+  timelineShares  TimelineShare[]
   
   @@index([email])
+}
+
+// A person's own record; no pharmacokinetic assumptions are inferred from these fields.
+model Medication {
+  id          String   @id @default(cuid())
+  userId      String
+  substance   String
+  formulation String?
+  strength    String?
+  dose        Float?
+  doseUnit    String?
+  route       String?
+  schedule    String?
+  supplyQuantity Float?
+  supplyUnit String?
+  lowSupplyThreshold Float?
+  lastRefilledAt DateTime?
+  scheduleHistory Json @default("[]")
+  scheduleGeneration Int @default(0)
+  doseGeneration Int @default(0)
+  archived    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  doses       MedicationDose[]
+
+  @@unique([id, userId])
+  @@index([userId, archived])
+}
+
+model LabResult {
+  id              String          @id @default(cuid())
+  userId          String
+  name            String
+  value           String
+  unit            String?
+  referenceRange  String?
+  collectedAt     DateTime
+  timeZone        String
+  source          LabResultSource @default(RECORDED)
+  provenance      String?
+  notes           String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, collectedAt])
+  @@index([userId, source])
+}
+
+// Each dose is a distinct event. Revisions preserve earlier user-reported values.
+model MedicationDose {
+  id           String   @id @default(cuid())
+  medicationId String
+  userId       String
+  requestId    String?
+  revision     Int      @default(1)
+  status       String
+  occurredAt   DateTime
+  timeZone     String
+  amount       Float?
+  unit         String?
+  supplyConsumed Float?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  medication   Medication @relation(fields: [medicationId, userId], references: [id, userId], onDelete: Cascade)
+  revisions    MedicationDoseRevision[]
+
+  @@index([userId, occurredAt])
+  @@unique([userId, requestId])
+  @@index([medicationId, userId])
+  @@index([userId, medicationId, occurredAt])
+}
+
+model MedicationDoseRevision {
+  id         String   @id @default(cuid())
+  doseId     String
+  revision   Int
+  status     String
+  occurredAt DateTime
+  timeZone   String
+  amount     Float?
+  unit       String?
+  createdAt  DateTime @default(now())
+  dose       MedicationDose @relation(fields: [doseId], references: [id], onDelete: Cascade)
+
+  @@unique([doseId, revision])
+}
+
+// Durable tombstones stop delayed requests even after a medication is deleted.
+model CancelledDoseRequest {
+  userId    String
+  requestId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, requestId])
+}
+
+// A read-only link to part of one person's timeline, for a clinician.
+//
+// The token in the URL is never stored: only its SHA-256 hash is, so a copy of the database
+// cannot be turned back into working links. The period and the three include flags are fixed at
+// creation time and are the only thing the public page is allowed to read.
+model TimelineShare {
+  id          String   @id @default(cuid())
+  userId      String
+  /// SHA-256 hex of the URL-safe token. The token itself exists only in the creation response.
+  tokenHash   String   @unique
+  /// The window the clinician sees. Chosen as 30, 90 or 180 days back from creation.
+  periodStart DateTime
+  periodEnd   DateTime
+  includeMedications Boolean @default(true)
+  includeLabs        Boolean @default(true)
+  /// Check-in symptoms are off unless the person asks for them.
+  includeSymptoms    Boolean @default(false)
+  createdAt   DateTime  @default(now())
+  /// At most 90 days after creation, whatever the person picked.
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  lastViewedAt DateTime?
+  viewCount   Int       @default(0)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  // The purge and the public read both walk this column.
+  @@index([expiresAt])
+  @@index([revokedAt])
 }
 
 // Cache for expensive insight calculations
@@ -158,49 +293,7 @@ model InsightsCache {
   expiresAt DateTime // When cache becomes stale (e.g., 1 hour)
   
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-}
-
-model Medication {
-  id              String   @id @default(cuid())
-  userId          String
-  name            String
-  genericName     String?
-  rxCui           String?
-  halfLifeHours   Float?
-  halfLifeSource  String?
-  doseUnit        String   @default("mg")
-  supplyQuantity  Float?
-  supplyUnit      String?
-  symptomTrackerId String?
-  labTrackerId     String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-
-  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  doses           MedicationDose[]
-  symptomTracker  Habit?           @relation("MedicationSymptomTracker", fields: [symptomTrackerId], references: [id], onDelete: SetNull)
-  labTracker      Habit?           @relation("MedicationLabTracker", fields: [labTrackerId], references: [id], onDelete: SetNull)
-
-  @@index([userId])
-  @@index([userId, name])
-  @@index([symptomTrackerId])
-  @@index([labTrackerId])
-}
-
-model MedicationDose {
-  id           String   @id @default(cuid())
-  userId       String
-  medicationId String
-  amount       Float
-  takenAt      DateTime @default(now())
-  note         String?
-  createdAt    DateTime @default(now())
-
-  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  medication   Medication @relation(fields: [medicationId], references: [id], onDelete: Cascade)
-
-  @@index([userId, takenAt])
-  @@index([medicationId, takenAt])
+  @@index([expiresAt])
 }
 
 model AiDailyUsage {
@@ -262,8 +355,6 @@ model Habit {
   template       HabitTemplate?    @relation(fields: [templateId], references: [id], onDelete: SetNull)
   subvariables   Subvariable[]
   entries        HabitEntry[]
-  medicationSymptomLinks Medication[] @relation("MedicationSymptomTracker")
-  medicationLabLinks Medication[] @relation("MedicationLabTracker")
   
   // Experiment relations (habit can be independent or dependent variable)
   independentExperiments Experiment[] @relation("IndependentVariable")
@@ -381,6 +472,7 @@ model HabitEntry {
   @@index([userId])
   @@index([logicalDate])
   @@index([userId, logicalDate])
+  @@index([habitId, userId, logicalDate])
 }
 
 model SubvariableEntry {
@@ -422,6 +514,7 @@ model AppSessionLog {
   
   @@index([userId])
   @@index([timestamp])
+  @@index([userId, timestamp])
 }
 
 model UserEvent {
@@ -442,6 +535,7 @@ model UserEvent {
   @@index([userId])
   @@index([eventType])
   @@index([userId, timestamp])
+  @@index([timestamp])
 }
 
 // Experiment model - overlay on habits to test correlations
@@ -508,6 +602,8 @@ model Experiment {
   @@index([status])
   @@index([userId, status])
   @@index([protocolId])
+  @@index([independentId])
+  @@index([dependentId])
   @@index([slug])
 }
 
@@ -632,6 +728,7 @@ model ApiKeyUsage {
 
   @@unique([apiKeyId, windowStart])
   @@unique([subject, windowStart])
+  @@index([windowStart])
 }
 
 /// A one-time authorization code for a connected app (`docs/CONNECTED-APPS.md`, "Connecting").
@@ -653,6 +750,7 @@ model ConnectCode {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([expiresAt])
 }
 
 /// What a key did, without what it saw: no values, no notes. Written for app keys and
@@ -670,17 +768,38 @@ model ApiKeyEvent {
   apiKey ApiKey @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
 
   @@index([apiKeyId, createdAt])
+  @@index([createdAt])
 }
 
 enum StudyStatus {
   DRAFT
   RECRUITING
   CLOSED
+  AWAITING_APPROVAL
+  PUBLISHING
+  LOCKED
+  COLLECTING
+  ANALYSIS
+  REPORTED
+  STOPPED
 }
 
 enum StudyRole {
   OWNER
   ANALYST
+  SPONSOR
+  COORDINATOR
+  REVIEWER
+}
+
+enum StudyReceiptState {
+  INTENT
+  SIGNED
+  BROADCAST
+  INCLUDED
+  FINAL
+  NEEDS_ATTENTION
+  INVALIDATED_BY_REORG
 }
 
 model Study {
@@ -690,10 +809,35 @@ model Study {
   status       StudyStatus @default(DRAFT)
   protocol     Json
   protocolHash String
+  protocolVersion Int @default(1)
+  lockRecord Json?
+  commitment String?
+  chainId Int?
+  signer String?
+  sponsorApprovedAt DateTime?
+  sponsorApprovedBy String?
+  pausedAt DateTime?
+  pauseReason String?
+  pendingStopReason String?
+  pendingStopAt DateTime?
+  reportApprovedAt DateTime?
+  reportApprovedBy String?
+  supersedingReportDue Boolean @default(false)
+  purgedAt DateTime?
+  predecessorStudyId String?
+  studyAuditKey Bytes?
+  allocationSeed Bytes?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   members      StudyMember[]
   participants StudyParticipant[]
+  receipts StudyReceipt[]
+  auditEvents StudyAuditEvent[]
+  freezes StudyFreeze[]
+  @@index([sponsorApprovedBy])
+  @@index([reportApprovedBy])
+  @@index([status, purgedAt])
+  @@index([status, purgedAt, id])
 }
 
 model StudyMember {
@@ -718,12 +862,15 @@ model StudyParticipant {
   interventionHabitId String @unique
   assignments         Json
   withdrawnAt         DateTime?
+  withdrawalReason    String?
+  enrolmentIndex      Int?
   createdAt           DateTime @default(now())
   study               Study @relation(fields: [studyId], references: [id], onDelete: Cascade)
   user                User @relation(fields: [userId], references: [id], onDelete: Cascade)
   consent             StudyConsent?
   @@unique([studyId, userId])
   @@unique([studyId, pseudonym])
+  @@unique([studyId, enrolmentIndex])
   @@index([userId])
 }
 
@@ -733,6 +880,87 @@ model StudyConsent {
   participantId String @unique
   protocolHash  String
   consentText   String
+  lockCommitment String?
+  consentVersion String?
+  locale String?
+  consentHash String?
+  eligibilityAnswers Json?
   acceptedAt    DateTime @default(now())
   participant   StudyParticipant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+}
+
+model StudyReceipt {
+  id String @id @default(cuid())
+  studyId String
+  kind String
+  sequence Int
+  state StudyReceiptState @default(INTENT)
+  attempts Int @default(0)
+  retryAttempts Int @default(0)
+  lastError String?
+  includedAt DateTime?
+  finalAt DateTime?
+  record Json
+  commitment String
+  refUid String
+  chainId Int
+  signer String
+  evmNonce BigInt?
+  rawTransaction String?
+  transactionHashes Json?
+  uid String?
+  blockNumber BigInt?
+  blockHash String?
+  reissueOfId String?
+  // Deep-reorg recovery: each invalidated subtree is reissued as rows with generation + 1. The highest generation is current.
+  generation Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  study Study @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  reissueOf StudyReceipt? @relation("StudyReceiptReissue", fields: [reissueOfId], references: [id], onDelete: NoAction)
+  reissues StudyReceipt[] @relation("StudyReceiptReissue")
+  @@unique([studyId, kind, sequence, generation])
+  // Nonce uniqueness among live rows is the partial index StudyReceipt_chainId_signer_evmNonce_live_key
+  // (state <> 'INVALIDATED_BY_REORG') in migration 20261130180000; Prisma cannot express it.
+  @@index([reissueOfId])
+  @@index([studyId, refUid])
+  @@index([chainId, signer, evmNonce])
+  @@index([state, chainId, id])
+  @@index([studyId, state])
+  @@index([uid, state])
+}
+
+model StudyAuditEvent {
+  id String @id @default(cuid())
+  studyId String
+  seq Int
+  type String
+  actorRole String
+  actorKind String
+  apiKeyId String?
+  actorDigest String
+  actorRef String?
+  restrictedText String?
+  payload Json
+  prevHash String
+  hash String
+  createdAt DateTime @default(now())
+  study Study @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  @@unique([studyId, seq])
+  @@index([studyId, createdAt])
+  @@index([actorRef])
+}
+
+model StudyFreeze {
+  id String @id @default(cuid())
+  studyId String
+  pseudonym String
+  /// Kept on the freeze so the reviewer export can name a participant after the account is deleted.
+  enrolmentIndex Int?
+  participantDigest String
+  rows Json?
+  rowNonce Bytes?
+  createdAt DateTime @default(now())
+  study Study @relation(fields: [studyId], references: [id], onDelete: Cascade)
+  @@unique([studyId, pseudonym])
 }

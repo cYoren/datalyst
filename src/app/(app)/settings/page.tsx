@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { AiInsightsPanel } from '@/components/insights/AiInsightsPanel';
 import { useUser } from '@/lib/hooks';
 import { Button, buttonVariants } from '@/components/ui/Button';
@@ -16,17 +17,25 @@ import { ConnectedAppsSection } from '@/components/settings/ConnectedAppsSection
 import { CloudCard } from '@/components/settings/CloudCard';
 import { ConnectAiCard } from '@/components/settings/ConnectAiCard';
 import { DataInventoryCard } from '@/components/settings/DataInventoryCard';
+import { LanguageCard } from '@/components/settings/LanguageCard';
 import { AiConsentToggle } from '@/components/settings/AiConsentToggle';
+import { AnalyticsToggle } from '@/components/settings/AnalyticsToggle';
+import { track } from '@/lib/posthog';
+import { useT } from '@/i18n/client';
+import { redactPendingDoses, signalPendingDoseRedaction } from '@/lib/pending-dose-storage';
 
 const TIMEZONES = ['UTC', 'America/Sao_Paulo', 'Europe/Lisbon', 'Europe/London', 'America/New_York'];
 const LOCALES = ['en-US', 'pt-BR', 'es-ES'];
 
 export default function SettingsPage() {
+    const t = useT();
+    const router = useRouter();
     const { user, isLoading, refresh } = useUser();
     const [profile, setProfile] = useState({
         name: '',
         timezone: 'UTC',
         locale: 'en-US',
+        theme: 'SYSTEM',
         healthDataConsent: false,
     });
     const [saving, setSaving] = useState(false);
@@ -43,11 +52,11 @@ export default function SettingsPage() {
     if (syncedUser !== user) {
         setSyncedUser(user);
         if (user?.profile) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
             setProfile({
                 name: user.profile.name || '',
                 timezone: user.profile.timezone || 'UTC',
                 locale: user.profile.locale || 'en-US',
+                theme: user.profile.theme || 'SYSTEM',
                 healthDataConsent: !!user.profile.healthDataConsent,
             });
         }
@@ -64,6 +73,7 @@ export default function SettingsPage() {
                     name: profile.name,
                     timezone: profile.timezone,
                     locale: profile.locale,
+                    theme: profile.theme,
                     healthDataConsent: profile.healthDataConsent,
                 }),
             });
@@ -71,11 +81,18 @@ export default function SettingsPage() {
             if (!res.ok) {
                 throw new Error('Failed to update profile');
             }
+            if (profile.theme === 'SYSTEM') delete document.documentElement.dataset.theme;
+            else document.documentElement.dataset.theme = profile.theme;
 
-            setMessage('Profile updated.');
+            if (!profile.healthDataConsent) {
+                try { if (user?.id) redactPendingDoses(sessionStorage, user.id); } catch { /* Browser storage may be unavailable. */ }
+                if (user?.id) signalPendingDoseRedaction(user.id);
+            }
+            setMessage(t('settings.profile.updated'));
             await refresh();
+            router.refresh();
         } catch {
-            setMessage('Unable to save changes. Please try again.');
+            setMessage(t('settings.profile.saveError'));
         } finally {
             setSaving(false);
         }
@@ -89,6 +106,7 @@ export default function SettingsPage() {
             if (!res.ok) {
                 throw new Error('Export failed');
             }
+            track('export_started', { format: 'json' });
 
             const blob = await res.blob();
             const url = URL.createObjectURL(blob);
@@ -104,7 +122,7 @@ export default function SettingsPage() {
             document.body.removeChild(link);
             URL.revokeObjectURL(url);
         } catch {
-            setMessage('Unable to export data. Please try again.');
+            setMessage(t('settings.export.error'));
         } finally {
             setExporting(false);
         }
@@ -121,10 +139,14 @@ export default function SettingsPage() {
                 body: await file.text(),
             });
             const payload = await res.json().catch(() => null);
-            if (!res.ok) throw new Error(payload?.error || 'Import failed');
-            setMessage(`Imported ${payload.trackers} trackers and ${payload.entries} check-ins.`);
+            if (!res.ok) throw new Error(payload?.error === 'consent_required' ? t('medications.consent') : t('settings.export.importError'));
+            setMessage(t('settings.export.imported', {
+                trackers: payload.trackers,
+                entries: payload.entries,
+                medications: payload.medications ?? 0,
+            }));
         } catch (error: unknown) {
-            setMessage(error instanceof Error ? error.message : 'Import failed. Please try again.');
+            setMessage(error instanceof Error ? error.message : t('settings.export.importError'));
         } finally {
             setImporting(false);
         }
@@ -132,7 +154,7 @@ export default function SettingsPage() {
 
     const handleDeleteAccount = async () => {
         if (deleteConfirm !== 'DELETE') {
-            setMessage('Type DELETE to confirm account deletion.');
+            setMessage(t('settings.delete.typeConfirm'));
             return;
         }
 
@@ -142,7 +164,7 @@ export default function SettingsPage() {
         // keyed by it, and it must never run for a different account.
         const accountId = typeof user?.id === 'string' ? user.id : null;
         if (!accountId) {
-            setMessage('Unable to verify your account. Refresh the page and try again.');
+            setMessage(t('settings.delete.verifyError'));
             return;
         }
         try {
@@ -154,7 +176,7 @@ export default function SettingsPage() {
 
             if (!res.ok) {
                 const payload = await res.json().catch(() => null);
-                throw new Error(payload?.error || 'Deletion failed');
+                throw new Error(payload?.error || t('settings.delete.failed'));
             }
 
             const supabase = createClient();
@@ -181,7 +203,7 @@ export default function SettingsPage() {
             // eslint-disable-next-line @next/next/no-location-assign-relative-destination
             window.location.href = '/';
         } catch (error: unknown) {
-            setMessage(error instanceof Error ? error.message : 'Unable to delete account. Please contact support.');
+            setMessage(error instanceof Error ? error.message : t('settings.delete.error'));
         } finally {
             setDeleting(false);
         }
@@ -200,7 +222,7 @@ export default function SettingsPage() {
     if (!user) {
         return (
             <div className="py-12 text-center text-[var(--text-tertiary)]">
-                Please sign in to manage your account.
+                {t('settings.signedOut')}
             </div>
         );
     }
@@ -208,45 +230,49 @@ export default function SettingsPage() {
     return (
         <div className="space-y-8 pb-20">
             <header className="space-y-2">
-                <h1 className="text-3xl sm:text-[2.6rem] leading-[1.05] font-semibold text-[var(--text-primary)]">Settings</h1>
+                <h1 className="text-3xl sm:text-[2.6rem] leading-[1.05] font-semibold text-[var(--text-primary)]">{t('settings.title')}</h1>
                 <p className="text-[var(--text-secondary)]">
-                    Manage your profile, privacy preferences, and account data.
+                    {t('settings.subtitle')}
                 </p>
                 {message && (
                     <p className="text-sm text-[var(--text-secondary)]">{message}</p>
                 )}
             </header>
 
-            <ConnectAiCard />
-
-            <CloudCard onExport={handleExport} />
-
-            {/* The consent itself lives in Privacy and consent, in one place (ROADMAP.md A6).
-                This panel then only explains and runs an explanation on demand. */}
-            <AiInsightsPanel />
-
             <Card className="p-6 space-y-5 paper-lift">
                 <div>
-                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">Profile</h2>
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('settings.profile.title')}</h2>
                     <p className="text-sm text-[var(--text-tertiary)]">
-                        Update the information we use to personalize your experience.
+                        {t('settings.profile.description')}
                     </p>
                 </div>
                 <div className="space-y-4">
                     <Input
-                        label="Name"
+                        label={t('settings.profile.name')}
                         value={profile.name}
                         onChange={(event) => setProfile(prev => ({ ...prev, name: event.target.value }))}
-                        placeholder="Your name"
+                        placeholder={t('settings.profile.namePlaceholder')}
                     />
                     <Input
-                        label="Email (read-only)"
+                        label={t('settings.profile.email')}
                         value={user.email || ''}
                         readOnly
                     />
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                         <label className="label-mono block space-y-2">
-                            <span>Timezone</span>
+                            <span>{t('settings.profile.theme')}</span>
+                            <select
+                                className="h-11 w-full rounded-[var(--radius-card)] border border-[var(--color-control-border)] bg-[var(--color-bg-card)] px-3 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                                value={profile.theme}
+                                onChange={(event) => setProfile(prev => ({ ...prev, theme: event.target.value }))}
+                            >
+                                <option value="SYSTEM">{t('settings.profile.themeSystem')}</option>
+                                <option value="LIGHT">{t('settings.profile.themeLight')}</option>
+                                <option value="DARK">{t('settings.profile.themeDark')}</option>
+                            </select>
+                        </label>
+                        <label className="label-mono block space-y-2">
+                            <span>{t('settings.profile.timezone')}</span>
                             <select
                                 className="h-11 w-full rounded-[var(--radius-card)] border border-[var(--color-control-border)] bg-[var(--color-bg-card)] px-3 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                                 value={profile.timezone}
@@ -258,7 +284,7 @@ export default function SettingsPage() {
                             </select>
                         </label>
                         <label className="label-mono block space-y-2">
-                            <span>Locale</span>
+                            <span>{t('settings.profile.locale')}</span>
                             <select
                                 className="h-11 w-full rounded-[var(--radius-card)] border border-[var(--color-control-border)] bg-[var(--color-bg-card)] px-3 text-sm text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
                                 value={profile.locale}
@@ -272,11 +298,13 @@ export default function SettingsPage() {
                     </div>
                     <div>
                         <Button onClick={handleSave} isLoading={saving}>
-                            Save changes
+                            {t('settings.profile.save')}
                         </Button>
                     </div>
                 </div>
             </Card>
+
+            <LanguageCard />
 
             <div className="mt-6">
                 <ReminderControl />
@@ -286,44 +314,67 @@ export default function SettingsPage() {
                 <HealthImportControl />
             </div>
 
+            <details className="group rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-bg-card)]">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 font-semibold text-[var(--text-primary)] [&::-webkit-details-marker]:hidden">
+                    {t('settings.advanced.title')}
+                    <span className="text-sm font-normal text-[var(--text-tertiary)] transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+                </summary>
+                <div className="space-y-6 border-t border-[var(--color-border)] p-5">
+                    <ConnectAiCard />
+                    <Card className="space-y-4 p-6">
+                        <div>
+                            <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('settings.connectedApps.title')}</h2>
+                            <p className="text-sm text-[var(--text-tertiary)]">
+                                {t('settings.connectedApps.description')}
+                            </p>
+                        </div>
+                        <ConnectedAppsSection />
+                    </Card>
+                    <ApiKeysCard />
+                </div>
+            </details>
+
             <Card className="p-6 space-y-4 paper-lift mt-6">
                 <div>
-                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">Privacy and consent</h2>
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('settings.privacy.title')}</h2>
                     <p className="text-sm text-[var(--text-tertiary)]">
-                        We only process health-related data with your explicit consent.
+                        {t('settings.privacy.description')}
                     </p>
                 </div>
                 <label className="flex items-start gap-3 text-sm text-[var(--text-secondary)]">
                     <input
                         type="checkbox"
-                        className="mt-1 h-11 w-11 rounded border-[var(--color-border)] accent-[var(--color-accent)]"
+                        className="mt-1 h-11 w-11 rounded border-[var(--color-control-border)] accent-[var(--color-accent)]"
                         checked={profile.healthDataConsent}
                         onChange={(event) => setProfile(prev => ({ ...prev, healthDataConsent: event.target.checked }))}
                     />
                     <span>
-                        I consent to the processing of health-related data (for example, sleep or mood logs).
+                        {t('settings.privacy.healthConsent')}
                     </span>
                 </label>
                 <AiConsentToggle />
+                <AnalyticsToggle />
                 <Button variant="outline" onClick={handleSave} isLoading={saving}>
-                    Save privacy preferences
+                    {t('settings.privacy.save')}
                 </Button>
+                <DataInventoryCard />
             </Card>
+
+            <AiInsightsPanel />
 
             <Card className="p-6 space-y-4 paper-lift mt-6">
                 <div>
-                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">Export and import</h2>
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('settings.export.title')}</h2>
                     <p className="text-sm text-[var(--text-tertiary)]">
-                        Download a JSON file with your profile, trackers, entries, and logs. Import one from another
-                        Datalyst (Cloud or self-hosted) to add its trackers and check-ins here.
+                        {t('settings.export.description')}
                     </p>
                 </div>
                 <div className="flex flex-wrap gap-3">
                     <Button variant="outline" onClick={handleExport} isLoading={exporting}>
-                        Download data export
+                        {t('settings.export.download')}
                     </Button>
                     <label className={buttonVariants({ variant: 'outline', className: 'cursor-pointer' })}>
-                            {importing ? 'Importing…' : 'Import export file'}
+                            {importing ? t('settings.export.importing') : t('settings.export.importLabel')}
                             <input
                                 type="file"
                                 accept="application/json,.json"
@@ -335,26 +386,13 @@ export default function SettingsPage() {
                 </div>
             </Card>
 
-            <DataInventoryCard />
+            <CloudCard onExport={handleExport} />
 
             <Card className="p-6 space-y-4 paper-lift mt-6">
                 <div>
-                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">Connected apps</h2>
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('settings.archive.title')}</h2>
                     <p className="text-sm text-[var(--text-tertiary)]">
-                        Apps that write their own trackers here and read only the variables you ticked. Each one has
-                        its own key; disconnecting it revokes that key at once.
-                    </p>
-                </div>
-                <ConnectedAppsSection />
-            </Card>
-
-            <ApiKeysCard />
-
-            <Card className="p-6 space-y-4 paper-lift mt-6">
-                <div>
-                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">Archive all trackers</h2>
-                    <p className="text-sm text-[var(--text-tertiary)]">
-                        Hides every tracker from Check-in. Logged data stays in your history and export.
+                        {t('settings.archive.description')}
                     </p>
                 </div>
                 {archiveConfirm ? (
@@ -375,33 +413,33 @@ export default function SettingsPage() {
                                 } catch { /* reported below */ }
                                 setArchiving(false);
                                 setArchiveConfirm(false);
-                                setMessage(ok ? 'All trackers archived.' : 'Some trackers could not be archived. Try again.');
+                                setMessage(ok ? t('settings.archive.done') : t('settings.archive.partial'));
                             }}
                         >
-                            Yes, archive all
+                            {t('settings.archive.confirm')}
                         </Button>
-                        <Button variant="outline" onClick={() => setArchiveConfirm(false)}>Cancel</Button>
+                        <Button variant="outline" onClick={() => setArchiveConfirm(false)}>{t('common.actions.cancel')}</Button>
                     </div>
                 ) : (
-                    <Button variant="outline" onClick={() => setArchiveConfirm(true)}>Archive all trackers</Button>
+                    <Button variant="outline" onClick={() => setArchiveConfirm(true)}>{t('settings.archive.action')}</Button>
                 )}
             </Card>
 
             <Card className="p-6 space-y-4 paper-lift  border border-[var(--color-coral)]/40 mt-6">
                 <div>
-                    <h2 className="text-lg font-semibold text-[var(--color-coral)]">Delete account</h2>
+                    <h2 className="text-lg font-semibold text-[var(--color-coral)]">{t('settings.delete.title')}</h2>
                     <p className="text-sm text-[var(--text-tertiary)]">
-                        This permanently removes your data and cannot be undone.
+                        {t('settings.delete.description')}
                     </p>
                 </div>
                 <Input
-                    label="Type DELETE to confirm"
+                    label={t('settings.delete.confirmLabel')}
                     value={deleteConfirm}
                     onChange={(event) => setDeleteConfirm(event.target.value)}
                     placeholder="DELETE"
                 />
                 <Button variant="destructive" onClick={handleDeleteAccount} isLoading={deleting}>
-                    Delete my account
+                    {t('settings.delete.action')}
                 </Button>
             </Card>
         </div>

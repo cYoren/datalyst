@@ -5,6 +5,7 @@ import { Cloud, Smartphone, HeartPulse, Sparkles, ShieldCheck } from 'lucide-rea
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { CLOUD_URL, SELF_HOSTED } from '@/lib/self-hosted';
+import { useT } from '@/i18n/client';
 
 const HIDE_KEY = 'datalyst.cloudCard.hiddenUntil';
 
@@ -15,6 +16,7 @@ const HIDE_KEY = 'datalyst.cloudCard.hiddenUntil';
  * CTA carries their data across so switching costs nothing.
  */
 export function CloudCard({ onExport }: { onExport: () => Promise<void> }) {
+    const t = useT();
     const [trackers, setTrackers] = useState<number | null>(null);
     const [hidden, setHidden] = useState(true);
 
@@ -43,34 +45,34 @@ export function CloudCard({ onExport }: { onExport: () => Promise<void> }) {
     };
 
     const yours = trackers
-        ? `Your ${trackers} tracker${trackers === 1 ? '' : 's'} and every check-in live only on this server.`
-        : 'Everything you log lives only on this server.';
+        ? t('settings.cloud.yours', { count: trackers })
+        : t('settings.cloud.yoursFallback');
 
     return (
         <Card className="p-6 space-y-4 paper-lift border border-[var(--color-accent)]/40">
             <div className="flex items-start gap-3">
                 <Cloud className="mt-1 h-5 w-5 shrink-0 text-[var(--color-accent)]" aria-hidden />
                 <div>
-                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">Take Datalyst with you</h2>
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('settings.cloud.title')}</h2>
                     <p className="text-sm text-[var(--text-secondary)]">
-                        {yours} Datalyst Cloud keeps the same app and adds what a home server can&apos;t.
+                        {yours} {t('settings.cloud.body')}
                     </p>
                 </div>
             </div>
             <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
-                <li className="flex gap-2"><Smartphone className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden /><span><strong className="text-[var(--text-primary)]">iPhone and Android apps</strong> with home screen widgets and reminders. Log in three seconds.</span></li>
-                <li className="flex gap-2"><HeartPulse className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden /><span>Apple Health and Health Connect import: sleep, steps, heart rate, filled in for you.</span></li>
-                <li className="flex gap-2"><Sparkles className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden /><span>AI insights that explain your results, no API key needed.</span></li>
-                <li className="flex gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden /><span><strong className="text-[var(--text-primary)]">Automatic backups.</strong> A dead disk never takes your history with it.</span></li>
+                <li className="flex gap-2"><Smartphone className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden /><span><strong className="text-[var(--text-primary)]">{t('settings.cloud.feature.appsBold')}</strong> {t('settings.cloud.feature.apps')}</span></li>
+                <li className="flex gap-2"><HeartPulse className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden /><span>{t('settings.cloud.feature.health')}</span></li>
+                <li className="flex gap-2"><Sparkles className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden /><span>{t('settings.cloud.feature.ai')}</span></li>
+                <li className="flex gap-2"><ShieldCheck className="h-4 w-4 shrink-0 text-[var(--color-accent)]" aria-hidden /><span><strong className="text-[var(--text-primary)]">{t('settings.cloud.feature.backupsBold')}</strong> {t('settings.cloud.feature.backups')}</span></li>
             </ul>
             <div className="flex flex-wrap items-center gap-3">
-                <Button onClick={move}>Move my data to Cloud</Button>
+                <Button onClick={move}>{t('settings.cloud.move')}</Button>
                 <button onClick={hide} className="min-h-[44px] px-2 text-sm text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]">
-                    Not now
+                    {t('settings.cloud.notNow')}
                 </button>
             </div>
             <p className="text-xs text-[var(--text-tertiary)]">
-                Downloads your export, then opens datalyst.one. Import it in Settings there. Your server keeps working either way.
+                {t('settings.cloud.footnote')}
             </p>
         </Card>
     );

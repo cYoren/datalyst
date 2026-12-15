@@ -22,6 +22,15 @@
       "ios": {
         "image": "macos-sequoia-15.6-xcode-26.2"
       }
+    },
+    "launchSmoke": {
+      "config": "ios-launch-smoke.yml",
+      "withoutCredentials": true,
+      "ios": {
+        "simulator": true,
+        "image": "latest",
+        "resourceClass": "m-medium"
+      }
     }
   },
   "submit": {

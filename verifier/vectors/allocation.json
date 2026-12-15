@@ -1,0 +1,28 @@
+{
+  "seed": "0303030303030303030303030303030303030303030303030303030303030303",
+  "withinPerson": {
+    "enrolmentIndex": 2,
+    "durationDays": 6,
+    "blockSize": 4,
+    "assignments": [
+      { "date": "2026-01-01", "condition": "B" },
+      { "date": "2026-01-02", "condition": "B" },
+      { "date": "2026-01-03", "condition": "A" },
+      { "date": "2026-01-04", "condition": "A" },
+      { "date": "2026-01-05", "condition": "A" },
+      { "date": "2026-01-06", "condition": "B" }
+    ]
+  },
+  "parallelTwoArm": {
+    "participants": [
+      { "enrolmentIndex": 0, "condition": "B" },
+      { "enrolmentIndex": 1, "condition": "B" },
+      { "enrolmentIndex": 2, "condition": "A" },
+      { "enrolmentIndex": 3, "condition": "A" },
+      { "enrolmentIndex": 4, "condition": "B" },
+      { "enrolmentIndex": 5, "condition": "A" },
+      { "enrolmentIndex": 6, "condition": "A" },
+      { "enrolmentIndex": 7, "condition": "B" }
+    ]
+  }
+}

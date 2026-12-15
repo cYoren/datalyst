@@ -20,7 +20,7 @@ let started = false;
 try {
     const config = join(temp, 'prisma.config.ts');
     writeFileSync(config, `import { defineConfig } from ${JSON.stringify(fileURLToPath(new URL('node_modules/prisma/config.js', root)))};\nexport default defineConfig({ schema: ${JSON.stringify(fileURLToPath(new URL('prisma/schema.prisma', root)))}, engine: 'classic', datasource: { url: 'postgresql://localhost/offline_schema_only' } });\n`);
-    const schemaOutput = run(process.execPath, [fileURLToPath(new URL('node_modules/prisma/build/index.js', root)), 'migrate', 'diff', '--config', config, '--from-empty', '--to-schema-datamodel', fileURLToPath(new URL('prisma/schema.prisma', root)), '--script']);
+    const schemaOutput = run(process.execPath, [fileURLToPath(new URL('node_modules/prisma/build/index.js', root)), 'migrate', 'diff', '--config', config, '--from-empty', '--to-schema', fileURLToPath(new URL('prisma/schema.prisma', root)), '--script']);
     const schemaStart = schemaOutput.search(/^-- Create/m);
     if (schemaStart < 0) throw new Error('Prisma did not emit schema SQL');
     const schema = schemaOutput.slice(schemaStart);

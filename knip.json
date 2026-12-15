@@ -1,0 +1,19 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "ignoreDependencies": [
+    "pg",
+    "@types/pg",
+    "baseline-browser-mapping",
+    "dotenv-cli",
+    "tailwindcss"
+  ],
+  "entry": [
+    "open-next.config.ts!",
+    "public/sw.js!",
+    "src/cloud-stubs/**/*.ts!"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,js,jsx,mjs}"
+  ]
+}

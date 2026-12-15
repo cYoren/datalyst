@@ -1,0 +1,26 @@
+# Launch smoke for the iOS shell: builds the Release app for the simulator on an EAS Mac,
+# then scripts/ios_launch_smoke.py cold-starts it on an iPhone and an iPad and keeps the
+# log, crash reports and screenshots. Run: eas build -p ios --profile launchSmoke
+build:
+  name: iOS launch smoke (iPhone + iPad)
+  steps:
+    - eas/checkout
+    - run:
+        name: Install the Capacitor packages the Xcode project resolves from node_modules
+        command: npm ci --ignore-scripts --no-audit --no-fund && node scripts/fix-apple-sign-in-plugin.mjs
+    - run:
+        name: Build Release for the simulator
+        command: |
+          set -o pipefail
+          xcodebuild -project ios/App.xcodeproj -scheme App -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO | tail -n 40
+    - run:
+        name: Cold-start on iPhone and iPad
+        command: IOS_SCENE_SMOKE=1 IOS_SCENE_SMOKE_BUNDLE=com.datalyst.app python3 scripts/ios_launch_smoke.py
+    - eas/upload_artifact:
+        name: Keep the evidence even when the app fails
+        if: ${ always() }
+        inputs:
+          type: build-artifact
+          path: scene-smoke

@@ -1,3 +1,6 @@
+export const withdrawalReasons = ['burden', 'side-effect', 'no-longer-interested', 'technical', 'other'] as const;
+export type WithdrawalReason = typeof withdrawalReasons[number];
+
 export class StudyError extends Error {
   constructor(message: string, public status = 400) { super(message); }
 }

@@ -1,9 +1,11 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { HabitService } from '@/services/habit.service';
 import { DashboardService } from '@/services/dashboard.service';
 import { StatsService } from '@/services/stats.service';
+import { getI18n } from '@/i18n/server';
 import { prisma } from '@/lib/prisma';
+import { internalApiErrorResponse } from '@/lib/apiErrors';
 
 // Cache duration for insights: 1 hour
 const CACHE_DURATION_MS = 60 * 60 * 1000;
@@ -17,6 +19,7 @@ export async function GET() {
         }
 
         const userId = userObj.id;
+        const { locale, t } = await getI18n();
 
         // Fetch core data in parallel - don't wait for insights
         const [
@@ -27,7 +30,7 @@ export async function GET() {
             totalLoggingDays,
             user,
             cachedInsights,
-            readiness
+            readiness,
         ] = await Promise.all([
             HabitService.getUserHabits(userId),
             DashboardService.getCompletionRate(userId, 7),
@@ -44,16 +47,24 @@ export async function GET() {
             // A failure is null, not []: empty means "nothing logged yet", and telling
             // someone with 200 days of check-ins that they have logged nothing is the lie
             // W3 exists to remove.
-            StatsService.getReadiness(userId).catch((error) => {
+            StatsService.getReadiness(userId, 2, t).catch((error) => {
                 console.error('Readiness calculation failed:', error);
                 return null;
-            })
+            }),
         ]);
 
         const now = new Date();
         let insights: { correlations: unknown[]; generatedAt: Date; cached: boolean; loading?: boolean };
 
         // Check cache - if valid, use it
+        const cachedSourceVersion = (cachedInsights?.data as { sourceVersion?: string } | null)?.sourceVersion;
+        const insightsSourceVersion = cachedInsights && cachedInsights.expiresAt > now
+            ? null
+            : await StatsService.getInsightsSourceVersion(userId);
+        // The cached correlations carry medication labels in the reader's language, so the version
+        // they are compared against, and stored under, carries the locale as well.
+        const cacheVersion = insightsSourceVersion === null ? null : `${insightsSourceVersion}:${locale}`;
+
         if (cachedInsights && cachedInsights.expiresAt > now) {
             insights = {
                 correlations: Array.isArray((cachedInsights.data as { correlations?: unknown }).correlations)
@@ -61,6 +72,21 @@ export async function GET() {
                     : [],
                 generatedAt: cachedInsights.createdAt,
                 cached: true
+            };
+        } else if (insightsSourceVersion === null || insightsSourceVersion.startsWith('0:')) {
+            insights = {
+                correlations: [],
+                generatedAt: cachedInsights?.createdAt ?? now,
+                cached: Boolean(cachedInsights),
+                loading: false,
+            };
+        } else if (cachedInsights && cachedSourceVersion === cacheVersion) {
+            insights = {
+                correlations: Array.isArray((cachedInsights.data as { correlations?: unknown }).correlations)
+                    ? (cachedInsights.data as { correlations: unknown[] }).correlations
+                    : [],
+                generatedAt: cachedInsights.createdAt,
+                cached: true,
             };
         } else {
             // Return empty insights immediately so page loads fast
@@ -73,16 +99,16 @@ export async function GET() {
             };
 
             // Background: Calculate and cache (fire and forget)
-            setImmediate(async () => {
+            after(async () => {
                 try {
-                    const correlations = await StatsService.calculateGlobalCorrelations(userId);
+                    const correlations = await StatsService.calculateGlobalCorrelations(userId, t);
                     const topCorrelations = correlations.slice(0, 10);
                     const expiresAt = new Date(Date.now() + CACHE_DURATION_MS);
 
                     await prisma.insightsCache.upsert({
                         where: { userId },
-                        update: { data: { correlations: topCorrelations }, createdAt: new Date(), expiresAt },
-                        create: { userId, data: { correlations: topCorrelations }, expiresAt }
+                        update: { data: { correlations: topCorrelations, sourceVersion: cacheVersion }, createdAt: new Date(), expiresAt },
+                        create: { userId, data: { correlations: topCorrelations, sourceVersion: cacheVersion }, expiresAt }
                     });
                 } catch (err) {
                     console.error('Background insights calculation failed:', err);
@@ -103,10 +129,6 @@ export async function GET() {
             user
         });
     } catch (error) {
-        console.error('Error fetching dashboard data:', error);
-        return NextResponse.json(
-            { error: 'Internal Server Error', details: error instanceof Error ? error.message : String(error) },
-            { status: 500 }
-        );
+        return internalApiErrorResponse(error, 'fetch dashboard');
     }
 }

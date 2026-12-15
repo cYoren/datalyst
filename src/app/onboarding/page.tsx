@@ -1,12 +1,12 @@
 'use client';
 
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { TrackerIcon } from '@/components/ui/TrackerIcon';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/Button';
 import { ReminderControl } from '@/components/ui/ReminderControl';
 import { HealthImportControl } from '@/components/ui/HealthImportControl';
-import { Loader2, ArrowRight, ArrowLeft, Play, Check } from 'lucide-react';
+import { LoaderCircle, ArrowRight, ArrowLeft, Play, Check } from 'lucide-react';
 import {
     getBundlesForFocusArea,
     getTemplateById,
@@ -15,15 +15,17 @@ import {
     startTrackerCount,
     MAX_START_TRACKERS,
 } from '@/lib/templates';
+import { track } from '@/lib/posthog';
+import { useT } from '@/i18n/client';
 
 const FOCUS_AREAS = [
-    { name: 'Symptoms', icon: 'brain', hint: 'Migraine, gut, pain, cycle' },
-    { name: 'Physical Health', icon: 'dumbbell', hint: 'Sleep, training, recovery' },
-    { name: 'Mental Wellness', icon: 'smile', hint: 'Mood, stress, energy' },
-    { name: 'Productivity', icon: 'target', hint: 'Focus, deep work, habits' },
-    { name: 'Learning', icon: 'book', hint: 'Study time, retention' },
-    { name: 'Finance', icon: 'wallet', hint: 'Spending and what drives it' },
-    { name: 'Habits & Life', icon: 'leaf', hint: 'Water, family, home, hobbies' },
+    { name: 'Symptoms', icon: 'brain', labelKey: 'onboarding.focus.symptoms.label', hintKey: 'onboarding.focus.symptoms.hint' },
+    { name: 'Physical Health', icon: 'dumbbell', labelKey: 'onboarding.focus.physical.label', hintKey: 'onboarding.focus.physical.hint' },
+    { name: 'Mental Wellness', icon: 'smile', labelKey: 'onboarding.focus.mental.label', hintKey: 'onboarding.focus.mental.hint' },
+    { name: 'Productivity', icon: 'target', labelKey: 'onboarding.focus.productivity.label', hintKey: 'onboarding.focus.productivity.hint' },
+    { name: 'Learning', icon: 'book', labelKey: 'onboarding.focus.learning.label', hintKey: 'onboarding.focus.learning.hint' },
+    { name: 'Finance', icon: 'wallet', labelKey: 'onboarding.focus.finance.label', hintKey: 'onboarding.focus.finance.hint' },
+    { name: 'Habits & Life', icon: 'leaf', labelKey: 'onboarding.focus.habits.label', hintKey: 'onboarding.focus.habits.hint' },
 ];
 const HEALTH_FOCUS = ['Symptoms', 'Physical Health', 'Mental Wellness'];
 
@@ -32,13 +34,19 @@ const HEALTH_FOCUS = ['Symptoms', 'Physical Health', 'Mental Wellness'];
 // screen before the first log loses people.
 export default function OnboardingPage() {
     const router = useRouter();
+    const t = useT();
     const [focus, setFocus] = useState('');
     const [loading, setLoading] = useState<'start' | 'demo' | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<{ key: string } | { message: string } | null>(null);
     const [selectedBundles, setSelectedBundles] = useState<Set<string>>(new Set());
     const [healthDataConsent, setHealthDataConsent] = useState(false);
+    const [showMoreFocus, setShowMoreFocus] = useState(false);
     // Trackers already created, so a retry after a network failure does not duplicate them.
     const created = useRef(new Set<string>());
+
+    useEffect(() => {
+        track('onboarding_started');
+    }, []);
 
     const availableBundles = useMemo(() => getBundlesForFocusArea(focus), [focus]);
     const needsConsent = HEALTH_FOCUS.includes(focus);
@@ -54,7 +62,7 @@ export default function OnboardingPage() {
         window.scrollTo(0, 0);
     };
 
-    const [budgetMessage, setBudgetMessage] = useState<string | null>(null);
+    const [budgetBlocked, setBudgetBlocked] = useState(false);
 
     /**
      * Day one asks one question per tracker and holds at most five, across every pack selected
@@ -62,7 +70,7 @@ export default function OnboardingPage() {
      * with a reason, rather than silently creating fourteen trackers.
      */
     const toggleBundle = (bundleId: string) => {
-        setBudgetMessage(null);
+        setBudgetBlocked(false);
         setSelectedBundles(prev => {
             const next = new Set(prev);
             if (next.has(bundleId)) {
@@ -71,7 +79,7 @@ export default function OnboardingPage() {
             }
             const candidate = availableBundles.filter(b => next.has(b.id) || b.id === bundleId);
             if (startTrackerCount(candidate) > MAX_START_TRACKERS) {
-                setBudgetMessage(`Your first check-in holds ${MAX_START_TRACKERS} trackers, so one of your sets has to wait. Untick one to add this.`);
+                setBudgetBlocked(true);
                 return prev;
             }
             next.add(bundleId);
@@ -123,11 +131,12 @@ export default function OnboardingPage() {
                 ...(healthDataConsent && { healthDataConsent: true }),
             }, 'PATCH');
 
+            track('onboarding_completed', { source: 'templates', trackers: created.current.size });
             router.push('/dashboard');
             router.refresh();
         } catch (err) {
             console.error('Onboarding error:', err);
-            setError('Something went wrong setting up your trackers. Check your connection and try again.');
+            setError({ key: 'onboarding.error.setup' });
             setLoading(null);
         }
     };
@@ -141,24 +150,26 @@ export default function OnboardingPage() {
                 // The server explains why, e.g. an account that already has trackers.
                 // Showing its sentence is the whole point of the 409.
                 const body = await res.json().catch(() => null);
-                setError(body?.error || 'Could not load the sample data. Try again.');
+                setError(body?.error ? { message: body.error } : { key: 'onboarding.error.demo' });
                 setLoading(null);
                 return;
             }
+            track('onboarding_completed', { source: 'sample' });
             router.push('/dashboard');
             router.refresh();
         } catch (err) {
             console.error('Demo setup error:', err);
-            setError('Could not load the sample data. Try again.');
+            setError({ key: 'onboarding.error.demo' });
             setLoading(null);
         }
     };
 
     const startDisabled = selectedBundles.size === 0 || loading !== null || (needsConsent && !healthDataConsent);
+    const focusLabelKey = FOCUS_AREAS.find(area => area.name === focus)?.labelKey;
 
     return (
-        <div className="min-h-dvh bg-[var(--color-bg-page)] sm:flex sm:items-center sm:justify-center sm:p-4">
-            <div className="flex min-h-dvh w-full flex-col bg-[var(--color-bg-card)] px-5 pt-[calc(env(safe-area-inset-top)+1.5rem)] sm:min-h-0 sm:max-w-lg sm:rounded-[var(--radius-card)] sm:p-8 sm:shadow-[var(--shadow-card)]">
+        <div className="min-h-dvh bg-[var(--color-bg-page)] sm:flex sm:items-center sm:justify-center sm:pt-[calc(1rem+env(safe-area-inset-top))] sm:pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pl-[calc(1rem+env(safe-area-inset-left))] sm:pr-[calc(1rem+env(safe-area-inset-right))]">
+            <div className="flex min-h-dvh w-full flex-col bg-[var(--color-bg-card)] pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pt-[calc(env(safe-area-inset-top)+1.5rem)] sm:min-h-0 sm:max-w-lg sm:rounded-[var(--radius-card)] sm:p-8 sm:shadow-[var(--shadow-card)]">
                 <div className="mb-6 flex gap-2" aria-hidden>
                     {[1, 2].map(i => (
                         <div key={i} className={`h-1 flex-1 rounded-full ${i === 1 || focus ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-border)]'}`} />
@@ -168,14 +179,14 @@ export default function OnboardingPage() {
                 {!focus ? (
                     <div className="animate-fade-in flex flex-1 flex-col">
                         <h1 className="text-2xl font-bold font-display text-[var(--text-primary)] sm:text-3xl">
-                            What do you want to understand?
+                            {t('onboarding.focus.title')}
                         </h1>
                         <p className="mt-2 text-[var(--text-secondary)]">
-                            Log a few things daily. You see your week from day one, and a pattern appears when two things have been logged together on enough days.
+                            {t('onboarding.focus.body')}
                         </p>
 
                         <div className="mt-6 grid gap-3">
-                            {FOCUS_AREAS.map((opt) => (
+                            {FOCUS_AREAS.filter((opt) => showMoreFocus || HEALTH_FOCUS.includes(opt.name)).map((opt) => (
                                 <button
                                     key={opt.name}
                                     onClick={() => pickFocus(opt.name)}
@@ -183,12 +194,19 @@ export default function OnboardingPage() {
                                 >
                                     <TrackerIcon value={opt.icon} className="h-6 w-6 text-[var(--color-accent)]" />
                                     <span className="flex-1">
-                                        <span className="block font-semibold text-[var(--text-primary)]">{opt.name}</span>
-                                        <span className="block text-sm text-[var(--text-tertiary)]">{opt.hint}</span>
+                                        <span className="block font-semibold text-[var(--text-primary)]">{t(opt.labelKey)}</span>
+                                        <span className="block text-sm text-[var(--text-tertiary)]">{t(opt.hintKey)}</span>
                                     </span>
                                     <ArrowRight className="h-4 w-4 text-[var(--text-tertiary)]" />
                                 </button>
                             ))}
+                            <button
+                                type="button"
+                                onClick={() => setShowMoreFocus(value => !value)}
+                                className="min-h-11 text-sm font-medium text-[var(--text-secondary)] underline underline-offset-4"
+                            >
+                                {t(showMoreFocus ? 'onboarding.focus.less' : 'onboarding.focus.more')}
+                            </button>
                         </div>
 
                         <div className="mt-auto pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-6 text-center sm:pb-0">
@@ -197,10 +215,10 @@ export default function OnboardingPage() {
                                 disabled={loading !== null}
                                 className="inline-flex min-h-[44px] items-center gap-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--color-accent)]"
                             >
-                                {loading === 'demo' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                                Just looking? Explore with 30 days of sample data
+                                {loading === 'demo' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                                {t('onboarding.focus.demo')}
                             </button>
-                            {error && <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">{error}</p>}
+                            {error && <p className="mt-2 text-sm text-[var(--color-error)]" role="alert">{'key' in error ? t(error.key) : error.message}</p>}
                         </div>
                     </div>
                 ) : (
@@ -209,14 +227,13 @@ export default function OnboardingPage() {
                             onClick={() => setFocus('')}
                             className="-ml-2 mb-2 inline-flex min-h-[44px] w-fit items-center gap-1 px-2 text-sm text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]"
                         >
-                            <ArrowLeft className="h-4 w-4" /> {focus}
+                            <ArrowLeft className="h-4 w-4" /> {focusLabelKey ? t(focusLabelKey) : focus}
                         </button>
                         <h1 className="text-2xl font-bold font-display text-[var(--text-primary)] sm:text-3xl">
-                            Pick what to track
+                            {t('onboarding.pick.title')}
                         </h1>
                         <p className="mt-2 text-[var(--text-secondary)]">
-                            Each set is a symptom and the habits most likely to move it. You start with
-                            one question each, and the rest opens up after your third day of check-ins.
+                            {t('onboarding.pick.body')}
                         </p>
 
                         <div className="mt-6 space-y-3">
@@ -237,8 +254,8 @@ export default function OnboardingPage() {
                                             <span className="font-semibold text-[var(--text-primary)]">
                                                 <TrackerIcon value={bundle.icon} className="inline h-4 w-4 -mt-0.5 mr-1.5 text-[var(--color-accent)]" />{bundle.name}
                                             </span>
-                                            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${isSelected ? 'border-transparent bg-[var(--color-accent)]' : 'border-[var(--color-border)]'}`}>
-                                                {isSelected && <Check className="h-3.5 w-3.5 text-white" />}
+                                            <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${isSelected ? 'border-transparent bg-[var(--color-accent)]' : 'border-[var(--color-control-border)]'}`}>
+                                                {isSelected && <Check className="h-3.5 w-3.5 text-[var(--color-on-accent)]" />}
                                             </span>
                                         </div>
                                         <p className="mt-1 text-sm text-[var(--text-secondary)]">{bundle.description}</p>
@@ -254,42 +271,42 @@ export default function OnboardingPage() {
                             })}
                         </div>
 
-                        {budgetMessage && (
-                            <p className="mt-3 text-sm text-[var(--color-amber)]" role="status">{budgetMessage}</p>
+                        {budgetBlocked && (
+                            <p className="mt-3 text-sm text-[var(--color-amber)]" role="status">{t('onboarding.pick.budget', { max: MAX_START_TRACKERS })}</p>
                         )}
 
-                        <div className="mt-6">
-                            <ReminderControl />
-                        </div>
-
-                        <div className="mt-4">
-                            <HealthImportControl hideWhenUnavailable />
-                        </div>
+                        <details className="mt-6 rounded-[var(--radius-card)] bg-[var(--color-bg-subtle)] px-4">
+                            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-[var(--text-secondary)]">{t('onboarding.moreOptions')}</summary>
+                            <div className="space-y-4 pb-4 pt-2">
+                                <ReminderControl />
+                                <HealthImportControl hideWhenUnavailable />
+                            </div>
+                        </details>
 
                         {needsConsent && (
                             <label className="mt-4 flex items-start gap-3 text-sm text-[var(--text-secondary)]">
                                 <input
                                     type="checkbox"
-                                    className="mt-0.5 h-5 w-5 shrink-0 rounded border-[var(--color-border)] accent-[var(--color-accent)]"
+                                    className="mt-0.5 h-5 w-5 shrink-0 rounded border-[var(--color-control-border)] accent-[var(--color-accent)]"
                                     checked={healthDataConsent}
                                     onChange={(event) => setHealthDataConsent(event.target.checked)}
                                 />
                                 <span>
-                                    I consent to Datalyst processing the health-related data I log (like sleep or mood) to show me insights.
-                                    <span className="mt-1 block text-xs text-[var(--text-tertiary)]">Required for this focus. You can withdraw it in Settings.</span>
+                                    {t('onboarding.consent.label')}
+                                    <span className="mt-1 block text-xs text-[var(--text-tertiary)]">{t('onboarding.consent.hint')}</span>
                                 </span>
                             </label>
                         )}
 
                         <div className="sticky bottom-0 -mx-5 mt-auto bg-[var(--color-bg-card)] px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-4 sm:static sm:mx-0 sm:px-0 sm:pb-0">
-                            {error && <p className="mb-3 text-sm text-[var(--color-error)]" role="alert">{error}</p>}
+                            {error && <p className="mb-3 text-sm text-[var(--color-error)]" role="alert">{'key' in error ? t(error.key) : error.message}</p>}
                             <Button onClick={handleComplete} disabled={startDisabled} className="w-full" size="lg">
                                 {loading === 'start' ? (
-                                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Setting up...</>
+                                    <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> {t('onboarding.actions.starting')}</>
                                 ) : selectedBundles.size === 0 ? (
-                                    'Pick at least one set'
+                                    t('onboarding.actions.chooseOne')
                                 ) : (
-                                    <>Start my first check-in <ArrowRight className="ml-2 h-4 w-4" /></>
+                                    <>{t('onboarding.actions.start')} <ArrowRight className="ml-2 h-4 w-4" /></>
                                 )}
                             </Button>
                         </div>

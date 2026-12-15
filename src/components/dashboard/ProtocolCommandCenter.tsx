@@ -6,7 +6,8 @@ import useSWR from 'swr';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
-import { FlaskConical, Check, Loader2, AlertTriangle } from 'lucide-react';
+import { FlaskConical, Check, LoaderCircle, TriangleAlert } from 'lucide-react';
+import { useT } from '@/i18n/client';
 
 interface ActiveExperimentData {
     experiment: {
@@ -43,6 +44,7 @@ const fetcher = async (url: string) => {
  * Shows the user exactly what to do today and logs compliance, not raw values.
  */
 export function ProtocolCommandCenter() {
+    const t = useT();
     const { data, error, isLoading, mutate } = useSWR<ActiveExperimentData>(
         '/api/experiments/active-assignment',
         fetcher,
@@ -95,16 +97,16 @@ export function ProtocolCommandCenter() {
     const isIntervention = conditionIndex === 0;
     const currentConditionLabel = conditionLabels[conditionIndex] || assignment.condition;
     const conditionLabel = experiment.isBlind
-        ? (isWashout ? 'Washout' : `Condition ${conditionIndex + 1}`)
-        : (isWashout ? 'Washout' : currentConditionLabel);
+        ? (isWashout ? t('dashboard.protocol.washout') : t('dashboard.protocol.condition', { number: conditionIndex + 1 }))
+        : (isWashout ? t('dashboard.protocol.washout') : currentConditionLabel);
 
     // Visual config based on condition
     // For multi-arm: first condition gets intervention style, others get control style
     const visualConfig = isWashout
         ? {
             icon: 'water',
-            title: 'Washout day',
-            subtitle: 'No intervention today. Let your system reset.',
+            title: t('dashboard.protocol.washoutTitle'),
+            subtitle: t('dashboard.protocol.washoutSubtitle'),
             bgColor: 'bg-[var(--color-bg-card)] border-[var(--color-border)]',
             textColor: 'text-[var(--color-amber)]',
             ringColor: '',
@@ -113,8 +115,8 @@ export function ProtocolCommandCenter() {
         : isIntervention
             ? {
                 icon: 'pill',
-                title: experiment.isBlind ? 'Intervention day' : currentConditionLabel,
-                subtitle: `Follow your ${experiment.independent.name} tracker (${currentConditionLabel}) today`,
+                title: experiment.isBlind ? t('dashboard.protocol.interventionTitle') : currentConditionLabel,
+                subtitle: t('dashboard.protocol.followTracker', { name: experiment.independent.name, label: currentConditionLabel }),
                 bgColor: 'bg-[var(--color-bg-card)] border-[var(--color-border)]',
                 textColor: 'text-[var(--text-primary)]',
                 ringColor: 'ring-1 ring-[var(--color-teal)]/20 shadow-[var(--shadow-elevated)]',
@@ -122,12 +124,12 @@ export function ProtocolCommandCenter() {
             }
             : {
                 icon: 'activity',
-                title: experiment.isBlind ? 'Variant day' : currentConditionLabel,
+                title: experiment.isBlind ? t('dashboard.protocol.variantTitle') : currentConditionLabel,
                 // Name the condition the schedule picked, rather than guessing "do not take it":
                 // blocks are randomized, so the label is the only thing that is certainly true.
                 subtitle: conditionLabels.length > 2
-                    ? `Follow condition: ${currentConditionLabel}`
-                    : `${experiment.independent.name}: ${currentConditionLabel}`,
+                    ? t('dashboard.protocol.followCondition', { label: currentConditionLabel })
+                    : t('dashboard.protocol.trackerCondition', { name: experiment.independent.name, label: currentConditionLabel }),
                 bgColor: 'bg-[var(--color-bg-card)] border-[var(--color-border)]',
                 textColor: 'text-[var(--text-primary)]',
                 ringColor: 'ring-1 ring-[var(--color-violet)]/10 ',
@@ -158,13 +160,13 @@ export function ProtocolCommandCenter() {
 
             if (!res.ok) {
                 const err = await res.json();
-                throw new Error(err.error || 'Failed to log compliance');
+                throw new Error(err.error || t('dashboard.protocol.logFailed'));
             }
 
             // Refresh data
             await mutate();
         } catch (err) {
-            setSubmitError(err instanceof Error ? err.message : 'Something went wrong');
+            setSubmitError(err instanceof Error ? err.message : t('dashboard.protocol.errorFallback'));
         } finally {
             setIsSubmitting(false);
         }
@@ -173,7 +175,7 @@ export function ProtocolCommandCenter() {
     return (
         <Card
             className={cn(
-                "p-6 mb-8 transition-all duration-300 paper-lift shadow-[var(--shadow-card)]",
+                "p-6 mb-8 transition-[background-color,border-color] duration-200 paper-lift shadow-[var(--shadow-card)]",
                 visualConfig.bgColor,
                 visualConfig.ringColor
             )}
@@ -189,7 +191,7 @@ export function ProtocolCommandCenter() {
                             {experiment.name}
                         </h2>
                         <p className="text-sm text-[var(--text-secondary)]">
-                            Day {dayNumber} of {totalDays}
+                            {t('dashboard.protocol.dayOf', { day: dayNumber, total: totalDays })}
                         </p>
                     </div>
                 </div>
@@ -222,14 +224,14 @@ export function ProtocolCommandCenter() {
                 <div className="flex items-center justify-center gap-2 p-4 rounded-[var(--radius-card)] bg-[var(--color-success)]/10 border border-[var(--color-success)]/20">
                     <Check className="h-5 w-5 text-[var(--color-success)]" />
                     <span className="font-medium text-[var(--color-success)]">
-                        Logged for today
+                        {t('dashboard.protocol.loggedToday')}
                     </span>
                 </div>
             ) : (
                 <div className="space-y-3">
                     {submitError && (
                         <div className="flex items-center gap-2 p-3 rounded-[var(--radius-card)] bg-[var(--color-coral)]/10 border border-[var(--color-coral)]/40 text-[var(--color-coral)] text-sm">
-                            <AlertTriangle className="h-4 w-4" />
+                            <TriangleAlert className="h-4 w-4" />
                             {submitError}
                         </div>
                     )}
@@ -241,11 +243,11 @@ export function ProtocolCommandCenter() {
                             className="flex-1 py-4 bg-[var(--color-teal)] hover:bg-[var(--color-teal)] text-[var(--color-on-accent)] font-semibold"
                         >
                             {isSubmitting ? (
-                                <Loader2 className="h-5 w-5 animate-spin" />
+                                <LoaderCircle className="h-5 w-5 animate-spin" />
                             ) : (
                                 <>
                                     <Check className="h-5 w-5 mr-2" />
-                                    I Followed Instructions
+                                    {t('dashboard.protocol.followed')}
                                 </>
                             )}
                         </Button>
@@ -257,18 +259,18 @@ export function ProtocolCommandCenter() {
                             className="flex-1 py-4 border-[var(--color-coral)]/40 text-[var(--color-coral)] hover:bg-[var(--color-coral)]/10 font-semibold"
                         >
                             {isSubmitting ? (
-                                <Loader2 className="h-5 w-5 animate-spin" />
+                                <LoaderCircle className="h-5 w-5 animate-spin" />
                             ) : (
                                 <>
-                                    <AlertTriangle className="h-5 w-5 mr-2" />
-                                    I Slipped Up
+                                    <TriangleAlert className="h-5 w-5 mr-2" />
+                                    {t('dashboard.protocol.slipped')}
                                 </>
                             )}
                         </Button>
                     </div>
 
                     <p className="text-xs text-center text-[var(--text-tertiary)]">
-                        Your response is logged automatically. Be honest — it helps the science.
+                        {t('dashboard.protocol.footer')}
                     </p>
                 </div>
             )}

@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { DotAreaChart, type DotCallout, type DotSeries } from '@/components/charts/DotAreaChart';
 import { clockLabel, type Dose } from '@/lib/levels';
+import { useT } from '@/i18n/client';
 
 /**
  * Levels on the house chart: one series per dose, stacked bottom to top, logged in
@@ -50,6 +51,7 @@ export function LevelCurve({
     peak,
     bedtimeLevel,
 }: LevelCurveProps) {
+    const t = useT();
     const end = start + DAY;
 
     const series = useMemo<DotSeries[]>(
@@ -85,21 +87,45 @@ export function LevelCurve({
         if (peak) {
             list.push({
                 x: peak.t,
-                title: `PEAK ${Math.round(peak.value)} ${unit.toUpperCase()}`,
+                title: t('levels.curve.peak', {
+                    value: Math.round(peak.value),
+                    unit: unit.toUpperCase(),
+                }),
                 detail: clockLabel(minutesOf(peak.t)),
                 to: peak.value,
             });
         }
         list.push({
             x: start + bedtimeMinutes * 60_000,
-            title: `BED ${clockLabel(bedtimeMinutes)}`,
-            detail: `${Math.round(bedtimeLevel)} ${unit.toUpperCase()} STILL IN YOU`,
+            title: t('levels.curve.bed', { time: clockLabel(bedtimeMinutes) }),
+            detail: t('levels.curve.stillInYou', {
+                value: Math.round(bedtimeLevel),
+                unit: unit.toUpperCase(),
+            }),
         });
         return list;
-    }, [bedtimeLevel, bedtimeMinutes, peak, start, unit]);
+    }, [bedtimeLevel, bedtimeMinutes, peak, start, t, unit]);
 
-    const lastCup = lastDoseBy === null ? 'NO CUP TODAY' : `LAST CUP BY ${clockLabel(minutesOf(lastDoseBy))}`;
-    const clears = clearsBy === null ? 'STILL OVER THE FLOOR AT DAWN' : `CLEARS ${clockLabel(minutesOf(clearsBy))}`;
+    const lastCup = lastDoseBy === null
+        ? t('levels.curve.noDose')
+        : t('levels.curve.lastDose', { time: clockLabel(minutesOf(lastDoseBy)) });
+    const clears = clearsBy === null
+        ? t('levels.curve.stillOver')
+        : t('levels.curve.clears', { time: clockLabel(minutesOf(clearsBy)) });
+
+    const aria = peak
+        ? t('levels.curve.aria', {
+              peak: Math.round(peak.value),
+              unit,
+              peakTime: clockLabel(minutesOf(peak.t)),
+              bedtime: Math.round(bedtimeLevel),
+              floor,
+          })
+        : t('levels.curve.ariaNoDose', {
+              unit,
+              bedtime: Math.round(bedtimeLevel),
+              floor,
+          });
 
     return (
         <DotAreaChart
@@ -112,7 +138,7 @@ export function LevelCurve({
             rules={[{ y: floor, label: String(floor) }]}
             callouts={callouts}
             markers={doses.map((dose) => ({ x: dose.at, color: dose.planned ? ACCENT : undefined }))}
-            ariaLabel={ariaLabel(peak, bedtimeLevel, floor, unit)}
+            ariaLabel={aria}
             footnote={
                 <>
                     <span className="uppercase tracking-[0.08em] text-[var(--text-primary)]">
@@ -128,16 +154,4 @@ export function LevelCurve({
 function minutesOf(time: number) {
     const date = new Date(time);
     return date.getHours() * 60 + date.getMinutes();
-}
-
-function ariaLabel(
-    peak: { t: number; value: number } | null,
-    bedtimeLevel: number,
-    floor: number,
-    unit: string
-) {
-    const peakPart = peak
-        ? `peak ${Math.round(peak.value)} ${unit} at ${clockLabel(minutesOf(peak.t))}`
-        : 'no dose logged';
-    return `Substance level through the day: ${peakPart}, ${Math.round(bedtimeLevel)} ${unit} at bedtime against a ${floor} ${unit} floor.`;
 }

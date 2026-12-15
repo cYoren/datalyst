@@ -21,14 +21,15 @@ import {
     BarChart,
     Bar,
 } from 'recharts';
-import { Download, Edit2, BarChart3, PlusCircle, ChevronLeft, ChevronRight, CalendarDays, X } from 'lucide-react';
+import { Download, Pen, ChartColumn, CirclePlus, ChevronLeft, ChevronRight, CalendarDays, X } from 'lucide-react';
 import Link from 'next/link';
+import { useI18n, useT } from '@/i18n/client';
 
 const TYPE_LABELS: Record<string, string> = {
-    NUMERIC: 'Number',
-    SCALE_0_10: 'Scale 0 to 10',
-    BOOLEAN: 'Yes / No',
-    CATEGORY: 'Category',
+    NUMERIC: 'data.type.numeric',
+    SCALE_0_10: 'data.type.scale',
+    BOOLEAN: 'data.type.boolean',
+    CATEGORY: 'data.type.category',
 };
 
 interface DashboardSubvariableEntry {
@@ -65,6 +66,8 @@ interface DataDashboardProps {
 const PAGE_SIZE = 50;
 
 export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditOnLoad = false }: DataDashboardProps) {
+    const { dateLocale } = useI18n();
+    const t = useT();
     const initialHabitId = useMemo(() => {
         if (!focusDate) return habits[0]?.id || '';
 
@@ -87,7 +90,7 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
     const [isMobileView, setIsMobileView] = useState<boolean>(() => (
         typeof window !== 'undefined' ? window.innerWidth < 640 : false
     ));
-    const [showMobileHistory, setShowMobileHistory] = useState(false);
+    const [showHistory, setShowHistory] = useState(Boolean(focusDate && openEditOnLoad));
     const hasHandledOpenEditRef = useRef(false);
     const firstEditButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -143,24 +146,21 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
         return selectedHabit.subvariables.filter((sub) => sub.id === activeMobileSubvariableId);
     }, [activeMobileSubvariableId, isMobileView, selectedHabit]);
 
-    const shouldRenderHistoryTable = !isMobileView || showMobileHistory || openEditOnLoad || !!dateFilter;
+    const shouldRenderHistoryTable = showHistory || !!dateFilter;
+
+    const changeDateFilter = (date: string) => {
+        hasHandledOpenEditRef.current = true;
+        setDateFilter(date);
+        setContextMessage(null);
+        setPage(0);
+    };
 
     useEffect(() => {
-        hasHandledOpenEditRef.current = false;
-    }, [dateFilter]);
-
-    useEffect(() => {
-        if (openEditOnLoad) {
-            hasHandledOpenEditRef.current = false;
-        }
-    }, [openEditOnLoad]);
-
-    useEffect(() => {
-        if (!openEditOnLoad || !dateFilter || hasHandledOpenEditRef.current) return;
+        if (!openEditOnLoad || !focusDate || dateFilter !== focusDate || hasHandledOpenEditRef.current) return;
 
         const timeoutId = window.setTimeout(() => {
             if (allEntriesForDate.length === 0) {
-                setContextMessage(`No entries found for ${dateFilter}.`);
+                setContextMessage(t('data.table.emptyForDate', { date: dateFilter }));
                 hasHandledOpenEditRef.current = true;
                 return;
             }
@@ -171,7 +171,7 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
 
                 if (entryHabit) {
                     setSelectedHabitId(entryHabit.id);
-                    setContextMessage(`Opened entry for ${dateFilter}.`);
+                    setContextMessage(t('data.context.openedEntry', { date: dateFilter }));
                     setEditingEntry({
                         ...entry,
                         habit: entryHabit,
@@ -181,13 +181,16 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
                 }
             }
 
-            setContextMessage(`${allEntriesForDate.length} entries found for ${dateFilter}. Pick one to edit.`);
+            setContextMessage(t('data.context.multipleEntries', {
+                count: allEntriesForDate.length,
+                date: dateFilter,
+            }));
             hasHandledOpenEditRef.current = true;
             firstEditButtonRef.current?.focus();
         }, 0);
 
         return () => window.clearTimeout(timeoutId);
-    }, [allEntriesForDate, dateFilter, habits, openEditOnLoad]);
+    }, [allEntriesForDate, dateFilter, focusDate, habits, openEditOnLoad, t]);
 
     // A dose tracker logs several entries a day; its day is their total, so it gets
     // one row per day instead of one point per entry.
@@ -203,8 +206,8 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
 
         return visibleEntries.map(entry => {
             const dataPoint: ChartPoint = {
-                date: format(new Date(entry.logicalDate), 'MM/dd'),
-                fullDate: format(new Date(entry.logicalDate), "MMM dd"),
+                date: format(new Date(entry.logicalDate), 'MM/dd', { locale: dateLocale }),
+                fullDate: format(new Date(entry.logicalDate), "MMM dd", { locale: dateLocale }),
             };
 
             entry.subvariableEntries.forEach((sub: DashboardSubvariableEntry) => {
@@ -219,7 +222,7 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
             });
             return dataPoint;
         });
-    }, [usesDailyTotals, visibleEntries, selectedHabit]);
+    }, [usesDailyTotals, visibleEntries, selectedHabit, dateLocale]);
 
     // The house chart takes plain points: one per day, plus a handful of dates for
     // the axis so the labels never collide. Built per subvariable, because a habit
@@ -282,19 +285,19 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
     if (!selectedHabit) {
         return (
             <div className="text-center py-12 space-y-4">
-                <BarChart3 className="h-12 w-12 mx-auto text-[var(--text-tertiary)] opacity-50" suppressHydrationWarning />
+                <ChartColumn className="h-12 w-12 mx-auto text-[var(--text-tertiary)] opacity-50" suppressHydrationWarning />
                 <div>
-                    <p className="text-[var(--text-secondary)] font-medium">No trackers yet</p>
+                    <p className="text-[var(--text-secondary)] font-medium">{t('data.empty.noTrackersTitle')}</p>
                     <p className="text-sm text-[var(--text-tertiary)] mt-1">
-                        Create a tracker to start tracking and see your data here.
+                        {t('data.empty.noTrackersBody')}
                     </p>
                 </div>
                 <Link
                     href="/habits/new"
                     className="inline-flex items-center gap-2 px-4 py-2 bg-[var(--color-accent)] text-[var(--color-on-accent)] rounded-[var(--radius-button)] text-sm font-medium hover:bg-[var(--color-accent-hover)] transition-colors"
                 >
-                    <PlusCircle className="h-4 w-4" suppressHydrationWarning />
-                    Create Tracker
+                    <CirclePlus className="h-4 w-4" suppressHydrationWarning />
+                    {t('app.nav.createTracker')}
                 </Link>
             </div>
         );
@@ -303,7 +306,7 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
     const handleExportCSV = () => {
         if (!selectedHabit || visibleEntries.length === 0) return;
 
-        const headers = ['Date', 'Note', ...selectedHabit.subvariables.map((s: DashboardSubvariable) => s.name)];
+        const headers = [t('data.table.date'), t('data.table.note'), ...selectedHabit.subvariables.map((s: DashboardSubvariable) => s.name)];
 
         const rows = visibleEntries.map(entry => {
             const date = format(new Date(entry.logicalDate), 'yyyy-MM-dd');
@@ -338,7 +341,7 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
                     <button
                         key={habit.id}
                         onClick={() => { setSelectedHabitId(habit.id); setPage(0); }}
-                        className={`px-4 py-2 rounded-[var(--radius-button)] text-sm font-medium transition-all ${selectedHabitId === habit.id
+                        className={`px-4 py-2 rounded-[var(--radius-button)] text-sm font-medium pressable ${selectedHabitId === habit.id
                             ? 'border border-[var(--color-text-primary)] bg-[var(--color-text-primary)] text-[var(--color-on-accent)]'
                             : 'border border-[var(--color-border-hover)] text-[var(--text-secondary)] hover:border-[var(--color-text-primary)] hover:text-[var(--text-primary)]'
                             }`}
@@ -352,7 +355,7 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
             {/* An app's tracker is not something the person logs, so say who measured it. */}
             {measuredBy && (
                 <p className="-mt-6 text-xs text-[var(--text-tertiary)]" data-testid="measured-by">
-                    Measured by {measuredBy}. Values in this tracker are written by the app, not by you.
+                    {t('data.measuredBy', { app: measuredBy })}
                 </p>
             )}
 
@@ -360,30 +363,24 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div className="label-mono inline-flex items-center gap-2">
                     <CalendarDays className="h-4 w-4" suppressHydrationWarning />
-                    Focus date
+                    {t('data.focusDate')}
                 </div>
 
                 <div className="flex items-center gap-2">
                     <input
                         type="date"
                         value={dateFilter}
-                        onChange={(e) => {
-                            setDateFilter(e.target.value);
-                            setPage(0);
-                        }}
+                        onChange={(e) => changeDateFilter(e.target.value)}
                         className="h-11 rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-sm text-[var(--text-primary)]"
                     />
                     {dateFilter && (
                         <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => {
-                                setDateFilter('');
-                                setPage(0);
-                            }}
+                            onClick={() => changeDateFilter('')}
                         >
                             <X className="h-4 w-4 mr-1" suppressHydrationWarning />
-                            Clear
+                            {t('data.clear')}
                         </Button>
                     )}
                 </div>
@@ -398,7 +395,7 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
             {/* Charts Section */}
             {selectedHabit.subvariables.length > 1 && (
                 <div className="sm:hidden">
-                    <p className="label-mono mb-2">Chart variable</p>
+                    <p className="label-mono mb-2">{t('data.chartVariable')}</p>
                     <div className="flex gap-2 overflow-x-auto pb-1">
                         {selectedHabit.subvariables.map((sub: DashboardSubvariable) => (
                             <button
@@ -428,7 +425,7 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
                         <h3 className="text-lg font-semibold mb-6 text-[var(--text-primary)] font-display flex items-center gap-2">
                             {sub.name}
                             <span className="text-xs font-normal text-[var(--text-tertiary)] px-2 py-1 bg-[var(--color-bg-subtle)] rounded-[var(--radius-input)] font-body">
-                                {TYPE_LABELS[sub.type] ?? sub.type}
+                                {TYPE_LABELS[sub.type] ? t(TYPE_LABELS[sub.type]) : sub.type}
                             </span>
                         </h3>
 
@@ -438,7 +435,7 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
                                 if (!trend || trend.points.length === 0) {
                                     return (
                                         <p className="flex h-full items-center justify-center text-sm text-[var(--text-tertiary)]">
-                                            No values logged yet.
+                                            {t('data.noValues')}
                                         </p>
                                     );
                                 }
@@ -450,8 +447,12 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
                                         yMax={sub.type === 'SCALE_0_10' ? 10 : undefined}
                                         height={300}
                                         axisLabels={trend.labels}
-                                        rules={trend.mean === null ? [] : [{ y: trend.mean, label: `avg ${trend.mean.toFixed(1)}` }]}
-                                        ariaLabel={`${sub.name} over ${trend.points.length} entries, average ${trend.mean === null ? 'unknown' : trend.mean.toFixed(1)}`}
+                                        rules={trend.mean === null ? [] : [{ y: trend.mean, label: t('data.averageShort', { value: trend.mean.toFixed(1) }) }]}
+                                        ariaLabel={t('data.chartAria', {
+                                            name: sub.name,
+                                            count: trend.points.length,
+                                            average: trend.mean === null ? t('data.averageUnknown') : trend.mean.toFixed(1),
+                                        })}
                                     />
                                 );
                             })()}
@@ -490,43 +491,50 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
             </div>
 
             {/* Data Table */}
-            {isMobileView && !shouldRenderHistoryTable ? (
+            {!shouldRenderHistoryTable ? (
                 <Card className="p-4 bg-[var(--color-bg-card)]">
-                    <p className="text-sm text-[var(--text-secondary)]">Detailed history is available when needed.</p>
+                    <p className="text-sm text-[var(--text-secondary)]">{t('data.history.hint')}</p>
                     <button
                         type="button"
-                        onClick={() => setShowMobileHistory(true)}
+                        onClick={() => setShowHistory(true)}
                         className="mt-3 min-h-[44px] rounded-[var(--radius-button)] bg-[var(--color-accent)] px-3 py-2 text-sm font-semibold text-[var(--color-on-accent)] hover:bg-[var(--color-accent-hover)]"
                     >
-                        Show detailed history
+                        {t('data.history.show')}
                     </button>
                 </Card>
             ) : (
                 <Card className="overflow-hidden shadow-[var(--shadow-card)] paper-lift">
                     <div className="p-6 border-b border-[var(--color-border)] flex justify-between items-center">
-                        <h3 className="text-lg font-semibold text-[var(--text-primary)] font-display">Detailed History</h3>
-                        <Button variant="outline" size="sm" onClick={handleExportCSV}>
-                            <Download className="h-4 w-4 mr-2" suppressHydrationWarning />
-                            Export CSV
-                        </Button>
+                        <h3 className="text-lg font-semibold text-[var(--text-primary)] font-display">{t('data.history.title')}</h3>
+                        <div className="flex items-center gap-2">
+                            {!dateFilter && (
+                                <Button variant="ghost" size="sm" onClick={() => setShowHistory(false)}>
+                                    {t('data.history.hide')}
+                                </Button>
+                            )}
+                            <Button variant="outline" size="sm" onClick={handleExportCSV}>
+                                <Download className="h-4 w-4 mr-2" suppressHydrationWarning />
+                                {t('data.history.export')}
+                            </Button>
+                        </div>
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left">
                             <thead className="text-xs text-[var(--text-tertiary)] bg-[var(--color-bg-subtle)] font-display">
                                 <tr>
-                                    <th className="px-6 py-3 font-medium">Date</th>
+                                    <th className="px-6 py-3 font-medium">{t('data.table.date')}</th>
                                     {selectedHabit.subvariables.map((sub: DashboardSubvariable) => (
                                         <th key={sub.id} className="px-6 py-3 font-medium">{sub.name}</th>
                                     ))}
-                                    <th className="px-6 py-3 font-medium">Note</th>
-                                    <th className="px-6 py-3 font-medium w-16">Edit</th>
+                                    <th className="px-6 py-3 font-medium">{t('data.table.note')}</th>
+                                    <th className="px-6 py-3 font-medium w-16">{t('common.actions.edit')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-[var(--color-border)]">
                                 {visibleEntries.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((entry, index) => (
                                     <tr key={entry.id} className="bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-subtle)] transition-colors">
                                         <td className="px-6 py-4 font-medium text-[var(--text-primary)] whitespace-nowrap tabular-nums">
-                                            {format(new Date(entry.logicalDate), "MMM dd, yyyy")}
+                                            {format(new Date(entry.logicalDate), "MMM dd, yyyy", { locale: dateLocale })}
                                         </td>
                                         {selectedHabit.subvariables.map((sub: DashboardSubvariable) => {
                                             const subEntry = entry.subvariableEntries.find((s: DashboardSubvariableEntry) => s.subvariableId === sub.id);
@@ -549,10 +557,10 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
                                                     habit: selectedHabit
                                                 })}
                                                 className="h-11 w-11 rounded-[var(--radius-input)] hover:bg-[var(--color-bg-subtle)] text-[var(--text-tertiary)] hover:text-[var(--color-accent)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)] focus-visible:ring-offset-2"
-                                                title="Edit entry"
-                                                aria-label={`Edit entry from ${format(new Date(entry.logicalDate), "yyyy-MM-dd")}`}
+                                                title={t('data.table.editEntry')}
+                                                aria-label={t('data.table.editEntryAria', { date: format(new Date(entry.logicalDate), "yyyy-MM-dd") })}
                                             >
-                                                <Edit2 className="h-4 w-4" suppressHydrationWarning />
+                                                <Pen className="h-4 w-4" suppressHydrationWarning />
                                             </button>
                                         </td>
                                     </tr>
@@ -561,16 +569,16 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
                                     <tr>
                                         <td colSpan={selectedHabit.subvariables.length + 3} className="px-6 py-8 text-center text-[var(--text-tertiary)]">
                                             {dateFilter
-                                                ? `No entries found for ${dateFilter}.`
-                                                : 'No entries found for this tracker in the selected period.'}
+                                                ? t('data.table.emptyForDate', { date: dateFilter })
+                                                : t('data.table.emptyForTracker')}
                                             {dateFilter && (
                                                 <div className="mt-2">
                                                     <button
                                                         type="button"
-                                                        onClick={() => setDateFilter('')}
+                                                        onClick={() => changeDateFilter('')}
                                                         className="min-h-[44px] rounded-[var(--radius-button)] border border-[var(--color-border)] px-3 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                                                     >
-                                                        Clear date filter
+                                                        {t('data.table.clearDateFilter')}
                                                     </button>
                                                 </div>
                                             )}
@@ -584,17 +592,21 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
             )}
 
             {/* Pagination */}
-            {visibleEntries.length > PAGE_SIZE && (
+            {shouldRenderHistoryTable && visibleEntries.length > PAGE_SIZE && (
                 <div className="flex items-center justify-between px-2">
                     <span className="text-sm text-[var(--text-tertiary)] tabular-nums">
-                        {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, visibleEntries.length)} of {visibleEntries.length}
+                        {t('data.pagination.range', {
+                            start: page * PAGE_SIZE + 1,
+                            end: Math.min((page + 1) * PAGE_SIZE, visibleEntries.length),
+                            total: visibleEntries.length,
+                        })}
                     </span>
                     <div className="flex gap-2">
                         <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
-                            <ChevronLeft className="h-4 w-4" suppressHydrationWarning /> Prev
+                            <ChevronLeft className="h-4 w-4" suppressHydrationWarning /> {t('data.pagination.prev')}
                         </Button>
                         <Button variant="outline" size="sm" disabled={(page + 1) * PAGE_SIZE >= visibleEntries.length} onClick={() => setPage(p => p + 1)}>
-                            Next <ChevronRight className="h-4 w-4" suppressHydrationWarning />
+                            {t('common.actions.next')} <ChevronRight className="h-4 w-4" suppressHydrationWarning />
                         </Button>
                     </div>
                 </div>
@@ -604,7 +616,7 @@ export function DataDashboard({ habits, entries, onRefresh, focusDate, openEditO
             <Modal
                 isOpen={!!editingEntry}
                 onClose={() => setEditingEntry(null)}
-                title="Edit Entry"
+                title={t('data.table.editEntry')}
             >
                 {editingEntry && (
                     <EntryEditForm

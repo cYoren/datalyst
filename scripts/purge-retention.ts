@@ -1,10 +1,15 @@
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import dotenv from 'dotenv';
 import path from 'path';
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env.local') });
 
-const prisma = new PrismaClient();
+// Prisma 7 hands the URL to `pg`, which silently falls back to localhost when it is empty.
+const connectionString = process.env.DATABASE_URL;
+if (!connectionString) throw new Error('DATABASE_URL is not set');
+
+const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
 const parseDays = (value: string | undefined, fallback: number) => {
     const parsed = Number(value);

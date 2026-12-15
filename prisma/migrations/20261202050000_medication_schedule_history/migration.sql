@@ -1,0 +1,2 @@
+ALTER TABLE "Medication" ADD COLUMN IF NOT EXISTS "scheduleHistory" JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE "Medication" ADD COLUMN IF NOT EXISTS "scheduleGeneration" INTEGER NOT NULL DEFAULT 0;

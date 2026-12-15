@@ -1,11 +1,41 @@
 # Roadmap
 
-Status: current (2026-11-14)
+Status: current (2026-11-26)
 
 `PRODUCT.md` is the direction. This file is the work order: what to build, in
 what order, and how to tell it is done. The AI platform contract that used to
 live here is now `docs/AI-PLATFORM.md`; it still governs how AI work is done,
 and no longer decides what is built next.
+
+## Current priority (2026-12-15)
+
+The capture, first-week, answers, connected-app, and service foundations are already on main.
+Do not reopen the retired 44-item AI-platform backlog. The consumer app is free and the paid
+product is research hosting (`PRODUCT.md` → Money). The next work is deliberately small:
+
+1. Complete the widget hardware pass and record the result in the native-surface checklist.
+2. Run the activation report against the production database and use second-day check-ins as
+   the primary product measure.
+3. Keep health import, AI planning, extra first-party apps, desktop/local-first, and
+   third-party connections parked until the activation evidence reopens them.
+
+**DR1. Decentralized research pilot (P1).** Find one research partner and
+scope a low-risk remote study. P0 work takes precedence when resources overlap;
+partner outreach and planning can proceed in parallel. The
+[studies roadmap](docs/studies-roadmap.md) defines the partner gate, the Base
+verification design and the criteria for a real pilot. Planning and synthetic
+rehearsal can start now; participant enrollment requires the pilot launch gate.
+
+**MT3. Structured medication schedules (P1).** Add user-managed schedules after
+the medication and dose-history changes. Preserve existing schedule notes. Accept:
+schedules support multiple local times and explicit time zones; changes retain
+their effective history; daylight-saving gaps and repeated times are handled
+explicitly; access and writes enforce ownership and health-data consent. Migration,
+import, export, mobile interaction, and failure paths have automated coverage.
+Schedules do not imply that reminders are delivered.
+
+The service restore drill is complete. The connected-app contract is the source of truth for
+integrations; `docs/AI-PLATFORM.md` is implementation background, not a priority list.
 
 ## How to use this
 
@@ -44,8 +74,9 @@ day and want the full history, more trackers and more experiments." No plan,
 price or billing code exists. Say what is true: free today. Also check
 `ai-policy.ts`, the landing page and both store listings for the same claim.
 Accept: no text in the app, the site, the agent files or the listings
-mentions a plan until M5 ships; a test fails if "paid plan" returns before a
-plan exists.
+mentions a consumer paid plan; a test fails if "paid plan" returns. (M5 is
+retired: the consumer app is free everywhere, and only research hosting is
+paid. See `PRODUCT.md` → Money.)
 
 **T2. The self-hosted build sends nothing to us (P0).**
 `CloudflareAnalytics.tsx` falls back to datalyst.one's analytics token, so
@@ -162,10 +193,10 @@ image: the question, the days, the verdict, the number with its interval.
 The `/share/[slug]` page already exists; this is the image and the share
 button. Null results included.
 
-**A6. Settings in sections (P1).** One long page today, opening with
-"Connect your AI" and a Cloud card. Sections in this order: Account,
-Reminders, Health import, Connected apps and assistants, Privacy and AI,
-Export and import, Plan, Danger zone.
+**A6. Settings in sections (P1).** Sections in this order: Account and
+Language, Reminders, Health import, Advanced (connected apps and assistants,
+collapsed by default), Privacy and AI, Export and import, the Cloud card where
+applicable, and account and tracker actions. Datalyst is free; there is no Plan section.
 
 ## Milestone 4: the service others build on
 
@@ -210,30 +241,16 @@ schema and keeps app types from a half-finished attempt.
 **S5. Advanced Dual N-Back, end to end (P1).** Once S1 is merged, that app's
 1.3 work can start. Datalyst's part is done when its device check passes.
 
-## Milestone 5: the plan
+## Milestone 5: the plan (retired 2026-12-15)
 
-Blocked on one decision by Gus (`OPEN-DECISIONS.md`): the price and the
-billing route. Do not start the billing code before it is made. Everything
-else can be prepared:
+**No consumer Plus plan is being built.** `PRODUCT.md` → Money says the consumer app is free
+everywhere, and the paid product is research hosting for research teams
+(`docs/studies-design.md`). The entitlement table and its single gate were removed on
+2026-12-15; the public-only RevenueCat server check is retired (`docs/OSS-RELEASE.md`).
 
-**M1. Entitlement (P0).** `User.plan` and one function, `can(user, feature)`,
-used by every gate. Self-hosted always answers yes. Free and Plus as
-`PRODUCT.md` defines them. Accept: a table-driven test of every feature
-against both plans and self-hosted.
-
-**M2. Gates at the moment of intent (P0).** A locked feature is visible,
-tappable, and opens one screen that names the thing reached for, what Plus
-adds in three lines, and the price from the store or the processor. Never on
-the dashboard, never before the first check-in. Nobody loses a feature they
-are already using: existing accounts keep what they have (record the cut-off
-date in the PR).
-
-**M3. Billing (P0, after the decision).** In-app purchase on iOS and Android,
-card on the web, one entitlement in the database, restore, cancel, and the
-store review notes.
-
-**M4. Say it everywhere at once (P0).** FAQ, agent files, landing, both
-store listings, README, in the PR that turns the plan on. T1's test flips.
+M1 (entitlement), M2 (intent-time gates), M3 (RevenueCat billing) and M4 (plan copy) are history
+and must not be started again. If a future paid consumer feature is ever considered, it starts
+from `PRODUCT.md` → Money, not from this section.
 
 ## After these
 
@@ -250,9 +267,8 @@ store listings, README, in the PR that turns the plan on. T1's test flips.
 | Idea | Reopens when |
 | --- | --- |
 | AI Protocol Builder in onboarding | The activation report shows people stalling on choosing trackers, not on the first check-in. It may never stand before the first check-in. |
-| Studies: protocol editor, power hint, report (`docs/studies-roadmap.md`) | A researcher is running a real study and asks |
 | Server-to-server study enrolment | The light path has hosted real studies |
-| On-chain attestations beyond what ships | Someone needs to verify a result and cannot |
+| On-chain attestations beyond the existing Lab feature and the DR1 Base study pilot | A partner has a verification requirement those two paths cannot meet |
 | Apple Watch app | The phone widgets have passed on devices and people use them |
 | Desktop app with a local database, sync (`tasks/local-first-plan.md`) | Self-hosted users ask for it in numbers, or Cloud needs offline logging |
 | Third-party connected apps | A first-party app has run on the contract for a release |

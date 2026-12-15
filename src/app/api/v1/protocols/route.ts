@@ -26,11 +26,18 @@ export async function GET() {
             orderBy: { name: 'asc' },
         });
 
-        return NextResponse.json({
-            success: true,
-            protocols,
-            count: protocols.length,
-        });
+        return NextResponse.json(
+            {
+                success: true,
+                protocols,
+                count: protocols.length,
+            },
+            {
+                headers: {
+                    'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=3600',
+                },
+            }
+        );
     } catch (error) {
         console.error('[API] Failed to list protocols:', error);
         return NextResponse.json(

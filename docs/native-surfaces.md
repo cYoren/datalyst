@@ -117,6 +117,17 @@ History: build 1.0.5 (iOS 36, AAB 35) introduced widgets and reminders. iOS has 
 Play stayed on an older build because of the upload-key mismatch, so Android users get the
 widget with the next Play upload.
 
+## W6 (widget device pass): not executed before the 1.2.0 store build (2026-11-15)
+
+`docs/HANDOFF-2026-11-14.md` §6 called this P0 for the next store build. Gus authorised the 1.2.0
+build without it, so it is recorded here as **not run** rather than left implied.
+
+Not checked on a device or simulator: the widget in the picker with its preview, the fraction
+against `/dashboard`, the next check-in name, the midnight reset without opening the app, sign-out
+hiding the fraction, and whether a tap lands on the check-in. Nothing in this section was
+observed; the 1.2.0 binaries therefore ship a widget whose device behaviour is unverified.
+Re-run the checklist below before the next store build.
+
 ## Next build checklist
 
 Device checks for one tap: the Log pill appears only when the next check-in is yes/no, a tap

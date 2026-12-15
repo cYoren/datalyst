@@ -1,0 +1,54 @@
+{
+  "format": "datalyst.study-evidence.v2",
+  "base": "evidence.json",
+  "cases": [
+    {
+      "name": "one-byte-changed",
+      "targets": "commitments",
+      "status": "FAIL",
+      "file": "negative/one-byte-changed.json"
+    },
+    {
+      "name": "wrong-signer",
+      "targets": "onchain",
+      "status": "FAIL",
+      "file": "negative/wrong-signer.json"
+    },
+    {
+      "name": "wrong-study",
+      "targets": "links",
+      "status": "FAIL",
+      "file": "negative/wrong-study.json"
+    },
+    {
+      "name": "broken-link",
+      "targets": "links",
+      "status": "FAIL",
+      "file": "negative/broken-link.json"
+    },
+    {
+      "name": "tampered-audit-event",
+      "targets": "freeze",
+      "status": "FAIL",
+      "file": "negative/tampered-audit-event.json"
+    },
+    {
+      "name": "altered-assignment",
+      "targets": "allocation",
+      "status": "FAIL",
+      "file": "negative/altered-assignment.json"
+    },
+    {
+      "name": "withdrawn-after-report",
+      "targets": "estimate",
+      "status": "PARTIAL",
+      "file": "negative/withdrawn-after-report.json"
+    },
+    {
+      "name": "inflated-flow-counts",
+      "targets": "estimate",
+      "status": "FAIL",
+      "file": "negative/inflated-flow-counts.json"
+    }
+  ]
+}

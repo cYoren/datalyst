@@ -12,4 +12,4 @@ ENV NEXT_PUBLIC_DATALYST_SELF_HOSTED=1 \
 RUN npx prisma generate && npx next build
 EXPOSE 3000
 # db push creates/updates the tables from prisma/schema.prisma on every start (additive changes only).
-CMD ["sh", "-c", "npx prisma db push --skip-generate && npx next start -H 0.0.0.0 -p 3000"]
+CMD ["sh", "-c", "npx prisma db push && npx next start -H 0.0.0.0 -p 3000"]

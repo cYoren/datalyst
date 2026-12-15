@@ -27,6 +27,7 @@
       "vitest/globals"
     ],
     "paths": {
+      "@cloud/*": ["./src/cloud/*/index.ts", "./src/cloud-stubs/*.ts"],
       "@/*": [
         "./src/*"
       ]

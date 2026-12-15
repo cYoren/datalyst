@@ -3,12 +3,14 @@
 import React, { useState } from 'react';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/hooks';
+import { useT } from '@/i18n/client';
 
 /**
  * The second consent (`ROADMAP.md` A6): AI explanations read tracker data only when the person
  * has said yes, and withdrawing it deletes the answers already generated (the API does that).
  */
 export function AiConsentToggle() {
+    const t = useT();
     const { data, mutate } = useSWR<{ consent: boolean; configured: boolean; provider: string | null }>(
         '/api/insights/ai/consent',
         fetcher,
@@ -27,10 +29,10 @@ export function AiConsentToggle() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ consent: next }),
             });
-            if (!response.ok) throw new Error('Could not save that preference.');
+            if (!response.ok) throw new Error(t('settings.aiConsent.error'));
             await mutate();
         } catch (cause) {
-            setError(cause instanceof Error ? cause.message : 'Could not save that preference.');
+            setError(cause instanceof Error ? cause.message : t('settings.aiConsent.error'));
         } finally {
             setSaving(false);
         }
@@ -47,10 +49,9 @@ export function AiConsentToggle() {
                     onChange={(event) => void toggle(event.target.checked)}
                 />
                 <span>
-                    I consent to AI explanations reading my tracker names, types and units so it can describe a
-                    pattern in words. Your notes and the values you logged are not sent.
-                    {data?.provider ? ` Answers come from ${data.provider}.` : ''}
-                    {consent ? ' Turning this off deletes the answers already generated.' : ''}
+                    {t('settings.aiConsent.body')}
+                    {data?.provider ? ` ${t('settings.aiConsent.provider', { provider: data.provider })}` : ''}
+                    {consent ? ` ${t('settings.aiConsent.withdraw')}` : ''}
                 </span>
             </label>
             {error && <p className="text-xs text-[var(--color-coral)]" role="alert">{error}</p>}

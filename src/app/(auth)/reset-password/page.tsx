@@ -5,13 +5,15 @@ import Image from 'next/image';
 import React, { useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { getErrorMessage } from '@/lib/error-utils';
+import { useT } from '@/i18n/client';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
-import { Loader2, Mail, AlertCircle, CheckCircle } from 'lucide-react';
+import { LoaderCircle, Mail, CircleAlert, CircleCheck } from 'lucide-react';
 import Link from 'next/link';
 
 export default function ResetPasswordPage() {
+    const t = useT();
     const [email, setEmail] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
@@ -32,7 +34,7 @@ export default function ResetPasswordPage() {
 
             setSuccess(true);
         } catch (err: unknown) {
-            setError(getErrorMessage(err, 'Failed to send recovery email'));
+            setError(getErrorMessage(err, t('auth.reset.error')));
         } finally {
             setLoading(false);
         }
@@ -40,22 +42,21 @@ export default function ResetPasswordPage() {
 
     if (success) {
         return (
-            <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--color-bg-page)]">
+            <div className="min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex items-center justify-center p-4 bg-[var(--color-bg-page)]">
                 <Card className="w-full max-w-md p-8 text-center">
                     <div className="mb-6 flex justify-center">
                         <div className="h-16 w-16 rounded-full bg-[var(--color-teal)]/15 flex items-center justify-center">
-                            <CheckCircle className="h-8 w-8 text-[var(--color-teal)]" suppressHydrationWarning />
+                            <CircleCheck className="h-8 w-8 text-[var(--color-teal)]" suppressHydrationWarning />
                         </div>
                     </div>
                     <h2 className="text-2xl font-bold text-[var(--text-primary)] mb-2">
-                        Email sent!
+                        {t('auth.reset.successTitle')}
                     </h2>
                     <p className="text-[var(--text-secondary)] mb-6">
-                        We sent a recovery link to <strong>{email}</strong>.
-                        Click the link to reset your password.
+                        {t('auth.reset.successBefore')} <strong>{email}</strong>{t('auth.reset.successAfter')}
                     </p>
                     <Button onClick={() => window.location.href = '/login'} className="w-full">
-                        Back to login
+                        {t('auth.reset.backToLogin')}
                     </Button>
                 </Card>
             </div>
@@ -63,7 +64,7 @@ export default function ResetPasswordPage() {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--color-bg-page)]">
+        <div className="min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex items-center justify-center p-4 bg-[var(--color-bg-page)]">
             <Card className="w-full max-w-md p-8">
                 <div className="mb-8 text-center">
                     <Link href="/" className="label-mono mb-6 inline-flex items-center gap-2 text-[var(--text-primary)]">
@@ -71,16 +72,16 @@ export default function ResetPasswordPage() {
                         Datalyst
                     </Link>
                     <h1 className="text-3xl font-bold text-[var(--text-primary)] mb-2">
-                        Reset password
+                        {t('auth.reset.title')}
                     </h1>
                     <p className="text-[var(--text-secondary)]">
-                        Enter your email to receive a recovery link
+                        {t('auth.reset.subtitle')}
                     </p>
                 </div>
 
                 {error && (
                     <div className="mb-6 p-4 bg-[var(--color-coral)]/10 border border-[var(--color-coral)]/40 rounded-[var(--radius-card)] flex items-start gap-3">
-                        <AlertCircle className="h-5 w-5 text-[var(--color-coral)] flex-shrink-0 mt-0.5" suppressHydrationWarning />
+                        <CircleAlert className="h-5 w-5 text-[var(--color-coral)] flex-shrink-0 mt-0.5" suppressHydrationWarning />
                         <p className="text-sm text-[var(--color-coral)]">{error}</p>
                     </div>
                 )}
@@ -88,7 +89,7 @@ export default function ResetPasswordPage() {
                 <form onSubmit={handleResetPassword} className="space-y-4">
                     <div>
                         <label htmlFor="email" className="block text-sm font-medium text-[var(--text-primary)] mb-2">
-                            Email
+                            {t('auth.reset.email')}
                         </label>
                         <div className="relative">
                             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-[var(--text-tertiary)]" suppressHydrationWarning />
@@ -97,7 +98,7 @@ export default function ResetPasswordPage() {
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                placeholder="you@email.com"
+                                placeholder={t("auth.reset.emailPlaceholder")}
                                 required
                                 className="pl-10"
                             />
@@ -107,19 +108,19 @@ export default function ResetPasswordPage() {
                     <Button type="submit" disabled={loading} className="w-full">
                         {loading ? (
                             <>
-                                <Loader2 className="h-4 w-4 mr-2 animate-spin" suppressHydrationWarning />
-                                Sending...
+                                <LoaderCircle className="h-4 w-4 mr-2 animate-spin" suppressHydrationWarning />
+                                {t('auth.reset.sending')}
                             </>
                         ) : (
-                            'Send recovery link'
+                            t('auth.reset.submit')
                         )}
                     </Button>
                 </form>
 
                 <p className="mt-8 text-center text-sm text-[var(--text-secondary)]">
-                    Remember your password?{' '}
+                    {t('auth.reset.remember')}{' '}
                     <Link href="/login" className="text-[var(--color-accent)] hover:underline font-medium">
-                        Back to login
+                        {t('auth.reset.backToLogin')}
                     </Link>
                 </p>
             </Card>

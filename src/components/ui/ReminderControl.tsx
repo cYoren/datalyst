@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Bell } from 'lucide-react';
 import { readReminder, remindersSupported, setReminder, type ReminderSetting } from '@/lib/reminders';
+import { useT } from '@/i18n/client';
 
 /** True only where a local notification can actually be scheduled (the native app). */
 export function useRemindersAvailable(): boolean {
@@ -18,6 +19,7 @@ export function useRemindersAvailable(): boolean {
  * makes sense at the hour the person actually checks in, not at a default they never chose.
  */
 export function ReminderControl({ suggestedTime }: { suggestedTime?: string } = {}) {
+    const t = useT();
     const [supported, setSupported] = useState(false);
     const [setting, setSetting] = useState<ReminderSetting>({ enabled: false, time: '20:00' });
     const [denied, setDenied] = useState(false);
@@ -46,7 +48,7 @@ export function ReminderControl({ suggestedTime }: { suggestedTime?: string } = 
             <div className="flex items-center justify-between gap-3">
                 <label htmlFor="reminder-toggle" className="flex items-center gap-3 text-sm font-medium text-[var(--text-primary)]">
                     <Bell className="h-4 w-4 text-[var(--color-accent)]" />
-                    Daily check-in reminder
+                    {t('settings.reminders.title')}
                 </label>
                 <input
                     id="reminder-toggle"
@@ -59,7 +61,7 @@ export function ReminderControl({ suggestedTime }: { suggestedTime?: string } = 
             </div>
             {setting.enabled && (
                 <div className="mt-3 flex items-center justify-between gap-3 text-sm text-[var(--text-secondary)]">
-                    <span>Remind me at</span>
+                    <span>{t('settings.reminders.at')}</span>
                     <input
                         type="time"
                         value={setting.time}
@@ -70,8 +72,8 @@ export function ReminderControl({ suggestedTime }: { suggestedTime?: string } = 
             )}
             <p className="mt-2 text-xs text-[var(--text-tertiary)]">
                 {denied
-                    ? 'Notifications are off for Datalyst. Turn them on in your phone settings.'
-                    : 'Skipped on days you have already checked in.'}
+                    ? t('settings.reminders.denied')
+                    : t('settings.reminders.skipped')}
             </p>
         </div>
     );

@@ -28,7 +28,7 @@ against a hosted database:
 
 - `npx prisma migrate deploy` on an empty database applied all 7 migrations
   (`0_postgres_baseline` … `20261008000000_ai_usage_fk_on_update`) and reported success.
-- `npx prisma migrate diff --from-url <that database> --to-schema-datamodel prisma/schema.prisma`
+- `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma`
   returned "This is an empty migration": the chain reproduces the current schema with no drift.
 - The `ON UPDATE CASCADE` migration is idempotent: running it twice on the same database succeeded.
 - Applying the five 1.1 migrations and `prisma/rollout/server-only.sql` by hand on top of the baseline
@@ -140,8 +140,8 @@ Prisma tries to execute it and fails on the existing types.
 
 ```sh
 npx prisma migrate status
-npx prisma migrate diff --from-url "$DATABASE_URL" \
-  --to-schema-datamodel prisma/schema.prisma --script
+npx prisma migrate diff --from-config-datasource \
+  --to-schema prisma/schema.prisma --script
 psql "$DATABASE_URL" -f /tmp/datalyst-rollout/verify.sql
 ```
 

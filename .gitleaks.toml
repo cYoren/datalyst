@@ -11,12 +11,18 @@
 useDefault = true
 
 [allowlist]
-description = "Two values that are public by design: the Cloudflare Web Analytics site token, and the API-key placeholder used in the curl examples."
+description = "Values that are public by design: the Cloudflare Web Analytics site token, the PostHog project key, and the API-key placeholders used in the curl examples."
+# Next.js creates ephemeral build keys and generated source maps under this ignored directory.
+paths = ['''(^|/)\.next/''']
 regexes = [
   # Cloudflare Web Analytics tokens identify a site, not an account, and the beacon ships them to
   # every visitor's browser (src/components/analytics/CloudflareAnalytics.tsx). Self-hosted builds
   # render no beacon at all.
   '''d69cc2f5c8084ac482d86cb4637f9b2a''',
+  # The PostHog project key (src/lib/posthog.ts) is a write-only ingestion token: PostHog documents
+  # it as safe to publish, and posthog-js sends it from every visitor's browser. It cannot read data.
+  # Self-hosted builds send nothing (postHogAllowed). Approved by Gus on 2026-11-30.
+  '''phc_sx9WGohUgpXpR6xg4MbA8PrCDTJvCGTgaGbfUzaPJKt6''',
   # The literal placeholder in the copy-paste examples of /docs/agent-api: `sk_your_key` is not a
   # key, and the page would be useless without it.
   '''X-API-Key: sk_your_key''',

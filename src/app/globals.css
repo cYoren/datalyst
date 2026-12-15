@@ -1,6 +1,11 @@
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant dark {
+  &:where([data-theme="DARK"], [data-theme="DARK"] *) { @slot; }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="LIGHT"]):not([data-theme="DARK"]) *) { @slot; }
+  }
+}
 
 @theme inline {
   --font-sans: var(--font-inter), system-ui, sans-serif;
@@ -17,12 +22,18 @@
     --color-bg-app: #121316;
     --color-bg-card: #1a1b20;
     --color-bg-subtle: #222429;
+    --color-nav-bg: rgba(18, 19, 22, 0.92);
+    --color-chart-axis: rgba(242, 241, 238, 0.35);
+    --color-chart-leader: rgba(242, 241, 238, 0.45);
+    --color-chart-now: rgba(245, 181, 74, 0.5);
     --color-control-bg: #1d1f24;
     --color-control-bg-hover: #24262c;
     --color-control-bg-focus: #24262c;
+    --color-primary-button-hover: #ffffff;
+    --color-control-bg-hover-strong: #2e3037;
     --color-text-primary: #f2f1ee;
     --color-text-secondary: #aaa9a6;
-    --color-text-tertiary: #8e8d8b;
+    --color-text-tertiary: #a6a5a2;
     --color-accent: #9d9fff;
     --color-accent-light: rgba(157, 159, 255, 0.12);
     --color-accent-hover: #b9baff;
@@ -54,6 +65,13 @@
     --duration-reveal: 180ms;
     --duration-panel: 200ms;
 
+    /* Semantic layering scale. */
+    --z-sticky: 20;
+    --z-nav: 30;
+    --z-dropdown: 40;
+    --z-modal: 50;
+    --z-toast: 60;
+
     --bg-app: var(--color-bg-app);
     --bg-card: var(--color-bg-card);
     --bg-subtle: var(--color-bg-subtle);
@@ -77,6 +95,83 @@
     color-scheme: dark;
   }
 
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="DARK"]) {
+      --color-bg-app: #f6f7f9;
+      --color-bg-card: #ffffff;
+      --color-bg-subtle: #eef1f4;
+      --color-nav-bg: rgba(255, 255, 255, 0.92);
+      --color-chart-axis: rgba(24, 33, 43, 0.55);
+      --color-chart-leader: rgba(24, 33, 43, 0.55);
+      --color-chart-now: rgba(122, 80, 0, 0.65);
+      --color-control-bg: #ffffff;
+      --color-control-bg-hover: #f1f4f7;
+      --color-control-bg-focus: #eef2ff;
+      --color-primary-button-hover: #0f172a;
+      --color-control-bg-hover-strong: #e2e8f0;
+      --color-text-primary: #18212b;
+      --color-text-secondary: #475569;
+      --color-text-tertiary: #52637a;
+      --color-accent: #4338ca;
+      --color-accent-light: rgba(67, 56, 202, 0.1);
+      --color-accent-hover: #3730a3;
+      --color-on-accent: #ffffff;
+      --color-teal: #006b5c;
+      --color-amber: #7a5000;
+      --color-coral: #b93815;
+      --color-violet: #4338ca;
+      --color-success: #006b5c;
+      --color-warning: #7a5000;
+      --color-error: #b93815;
+      --color-border: rgba(15, 23, 42, 0.14);
+      --color-border-hover: rgba(15, 23, 42, 0.24);
+      --color-control-border: #64748b;
+      --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.08);
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.08);
+      --shadow-hover: 0 8px 24px rgba(15, 23, 42, 0.12);
+      --shadow-elevated: 0 24px 64px rgba(15, 23, 42, 0.2);
+      color-scheme: light;
+    }
+  }
+  @media (prefers-color-scheme: dark) {
+    :root[data-theme="LIGHT"] {
+      --color-bg-app: #f6f7f9;
+      --color-bg-card: #ffffff;
+      --color-bg-subtle: #eef1f4;
+      --color-nav-bg: rgba(255, 255, 255, 0.92);
+      --color-chart-axis: rgba(24, 33, 43, 0.55);
+      --color-chart-leader: rgba(24, 33, 43, 0.55);
+      --color-chart-now: rgba(122, 80, 0, 0.65);
+      --color-control-bg: #ffffff;
+      --color-control-bg-hover: #f1f4f7;
+      --color-control-bg-focus: #eef2ff;
+      --color-primary-button-hover: #0f172a;
+      --color-control-bg-hover-strong: #e2e8f0;
+      --color-text-primary: #18212b;
+      --color-text-secondary: #475569;
+      --color-text-tertiary: #52637a;
+      --color-accent: #4338ca;
+      --color-accent-light: rgba(67, 56, 202, 0.1);
+      --color-accent-hover: #3730a3;
+      --color-on-accent: #ffffff;
+      --color-teal: #006b5c;
+      --color-amber: #7a5000;
+      --color-coral: #b93815;
+      --color-violet: #4338ca;
+      --color-success: #006b5c;
+      --color-warning: #7a5000;
+      --color-error: #b93815;
+      --color-border: rgba(15, 23, 42, 0.14);
+      --color-border-hover: rgba(15, 23, 42, 0.24);
+      --color-control-border: #64748b;
+      --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.08);
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.08);
+      --shadow-hover: 0 8px 24px rgba(15, 23, 42, 0.12);
+      --shadow-elevated: 0 24px 64px rgba(15, 23, 42, 0.2);
+      color-scheme: light;
+    }
+  }
+
   * {
     box-sizing: border-box;
   }
@@ -98,6 +193,7 @@
     font-family: var(--font-display);
     letter-spacing: -0.03em;
     font-weight: 620;
+    scroll-margin-top: calc(4.5rem + env(safe-area-inset-top));
   }
 
   input, textarea, select {
@@ -154,9 +250,19 @@
   .label-mono b { color: var(--color-text-primary); font-weight: 600; }
   .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
   .pt-safe { padding-top: env(safe-area-inset-top); }
+  .pl-safe { padding-left: env(safe-area-inset-left); }
+  .pr-safe { padding-right: env(safe-area-inset-right); }
+  .px-safe { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .py-safe { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  .safe-area-page {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
   .mb-safe { margin-bottom: env(safe-area-inset-bottom); }
   .mt-safe { margin-top: env(safe-area-inset-top); }
-  .min-h-screen-safe { min-height: calc(100vh - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
+  .min-h-screen-safe { min-height: calc(100dvh - env(safe-area-inset-bottom) - env(safe-area-inset-top)); }
 }
 
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
@@ -165,9 +271,10 @@
 @keyframes revealStagger { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes toastIn { from { transform: translateY(12px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 
-/* Form focus and route navigation must settle immediately above mobile navigation. */
+/* Form focus and route navigation must settle cleanly inside mobile safe zones. */
 html:has([data-app-shell]) {
   scroll-behavior: auto;
+  scroll-padding-top: calc(1rem + env(safe-area-inset-top));
   scroll-padding-bottom: calc(6rem + env(safe-area-inset-bottom));
 }
 

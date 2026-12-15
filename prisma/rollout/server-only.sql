@@ -9,9 +9,13 @@ DECLARE
   grantee TEXT;
 BEGIN
   FOREACH table_name IN ARRAY ARRAY[
-    'ApiKey', 'Assignment', 'Protocol', 'HealthImportConnection', 'Study', 'StudyMember',
-    'StudyParticipant', 'StudyConsent', 'AiDailyUsage', 'InsightsCache',
-    'ExperimentAttestation'
+    'User', 'Habit', 'HabitEntry', 'Subvariable', 'SubvariableEntry', 'Experiment',
+    'HabitTemplate', 'AppSessionLog', 'UserEvent',
+    'ApiKey', 'ApiKeyEvent', 'ApiKeyUsage', 'ConnectCode',
+    'Assignment', 'Protocol', 'HealthImportConnection', 'Study', 'StudyMember',
+    'StudyParticipant', 'StudyConsent', 'StudyReceipt', 'StudyAuditEvent', 'StudyFreeze', 'AiDailyUsage', 'InsightsCache',
+    'ExperimentAttestation', 'Medication', 'MedicationDose', 'MedicationDoseRevision', 'CancelledDoseRequest', 'LabResult',
+    'TimelineShare'
   ] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', table_name);
     SELECT string_agg(quote_ident(attname), ', ' ORDER BY attnum) INTO column_names

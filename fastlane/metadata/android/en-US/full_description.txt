@@ -1,12 +1,14 @@
-Datalyst is a symptom and habit tracker. Log how you feel and what you do, then see how they line up.
+Datalyst is a symptom, habit and medication tracker. Log how you feel and what you do, see how they line up, and keep your medications and lab results on the same timeline.
 
 Log a migraine, a night of sleep, a coffee, a walk, or a mood score. After a couple of weeks, Datalyst shows which habits move with your symptoms. The numbers are real correlations, with a plain note that a pattern is not proof of cause.
 
-What you can do
-• Log symptoms and habits in a daily check-in
-• Look back at any day in your history
-• See which habits line up with how you feel
-• Turn a hunch into a personal experiment
+What you can track
+• Symptoms, sleep, energy and mood in a daily check-in
+• Medications and supplements, with a schedule, dose history and a supply count
+• Lab results, with the source of each one: recorded by you, imported, or modeled
+• One timeline that puts check-ins, doses and lab results in order
+• Any day in your history
+• A personal experiment that turns a hunch into a comparison
 
 Datalyst is not a medical device and does not diagnose, treat, or give medical advice.
 

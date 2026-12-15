@@ -84,7 +84,7 @@ describe('AI insight consent, ownership and durable budget', () => {
   });
   it('checks revocation on a cache hit without charging for cached results', async () => {
     const facts = buildEvidence([{ ...row, variable1: { ...row.variable1, habitId: 'habit-a' }, variable2: { ...row.variable2, habitId: 'habit-b' } }]);
-    mocks.prisma.insightsCache.findUnique.mockResolvedValue({ aiEvidenceHash: evidenceHash(facts, {}, 'deepseek-flash'), aiExpiresAt: new Date(Date.now() + 60000), aiData: { version: 3, synthetic: true } });
+    mocks.prisma.insightsCache.findUnique.mockResolvedValue({ aiEvidenceHash: evidenceHash(facts, {}, 'deepseek-flash'), aiExpiresAt: new Date(Date.now() + 60000), aiData: { version: 4, synthetic: true } });
     mocks.prisma.user.findFirst.mockResolvedValue(null);
     await expect(generateAiInsights('owner')).rejects.toMatchObject({ state: 'consent_required' });
     expect(mocks.prisma.aiDailyUsage.updateMany).not.toHaveBeenCalled();
@@ -121,7 +121,7 @@ describe('AI insight consent, ownership and durable budget', () => {
 
   it('serves a cached payload without charging the provider call', async () => {
     const facts = buildEvidence([{ ...row, variable1: { ...row.variable1, habitId: 'habit-a' }, variable2: { ...row.variable2, habitId: 'habit-b' } }]);
-    mocks.prisma.insightsCache.findUnique.mockResolvedValue({ aiEvidenceHash: evidenceHash(facts, {}, 'deepseek-flash'), aiExpiresAt: new Date(Date.now() + 60000), aiData: { version: 3, synthetic: true } });
+    mocks.prisma.insightsCache.findUnique.mockResolvedValue({ aiEvidenceHash: evidenceHash(facts, {}, 'deepseek-flash'), aiExpiresAt: new Date(Date.now() + 60000), aiData: { version: 4, synthetic: true } });
     await generateAiInsights('owner');
     // The coarse request bucket is charged before the expensive queries; the provider-call
     // bucket is not, so a cached answer costs nothing.

@@ -17,6 +17,17 @@ const responseSchema = z.object({
     }).partial().nullish(),
 });
 
+const VENICE_HOST = 'api.venice.ai';
+
+/** Venice reasons at high effort and prepends about 1.5k prompt tokens unless told otherwise (measured 1540 vs 12). */
+function veniceTuning(baseUrl: string): Record<string, unknown> {
+    try {
+        return new URL(baseUrl).host === VENICE_HOST
+            ? { reasoning_effort: 'none', venice_parameters: { include_venice_system_prompt: false } }
+            : {};
+    } catch { return {}; }
+}
+
 export class OpenAICompatibleProvider implements AiProvider {
     constructor(private baseUrl: string, private apiKey: string | undefined,
         readonly name = 'openai', private transport: typeof fetch = fetch) {}
@@ -35,6 +46,7 @@ export class OpenAICompatibleProvider implements AiProvider {
                 max_tokens: request.maxTokens ?? 1200,
                 temperature: request.temperature ?? 0,
                 ...(request.responseFormat === 'json_object' ? { response_format: { type: 'json_object' } } : {}),
+                ...veniceTuning(this.baseUrl),
             }),
         });
         if (!response.ok) {

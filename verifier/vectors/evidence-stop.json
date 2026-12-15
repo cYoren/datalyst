@@ -1,0 +1,245 @@
+{
+  "format": "datalyst.study-evidence.v2",
+  "exportedAt": "2099-01-20T00:00:00Z",
+  "lock": {
+    "record": {
+      "format": "datalyst.study-lock.v1",
+      "nonce": "0101010101010101010101010101010101010101010101010101010101010101",
+      "protocol": {
+        "schemaVersion": "datalyst.study.v2",
+        "hypothesis": "A sample hypothesis",
+        "startDate": "2099-01-01",
+        "durationDays": 14,
+        "intervention": {
+          "name": "Activity",
+          "a": "Rest",
+          "b": "Walk"
+        },
+        "team": {
+          "sponsor": "Sponsor",
+          "investigator": "Investigator",
+          "coordinator": "Coordinator",
+          "participantContact": "Contact",
+          "incidentContact": "Safety"
+        },
+        "ethics": {
+          "determination": "Approved",
+          "approvingBody": "Board",
+          "reference": "123"
+        },
+        "eligibility": {
+          "inclusion": "Adults",
+          "exclusion": "None",
+          "minAge": 18,
+          "questions": [],
+          "maxConcurrentStudies": 1
+        },
+        "consent": {
+          "version": "1",
+          "texts": {
+            "en": "I understand this is a voluntary research study."
+          }
+        },
+        "design": {
+          "type": "within-person-blocks",
+          "blockSize": 4
+        },
+        "outcome": {
+          "name": "Focus",
+          "unit": "points",
+          "min": 0,
+          "max": 10,
+          "windowDays": 1
+        },
+        "analysis": {
+          "primary": "mean-difference-B-minus-A/DL-v1",
+          "exploratory": [],
+          "targetSampleSize": 20,
+          "sampleSizeRationale": "Pilot",
+          "cutoffGraceDays": 2,
+          "minCellSize": 5
+        },
+        "compensation": {
+          "type": "none"
+        },
+        "retention": {
+          "withdrawalData": "exclude-all",
+          "months": 12
+        }
+      },
+      "protocolHash": "66f50078c3a598cca1396b21e1fac4a74459bde2e4a43409c5077b1793174831",
+      "consentVersion": "1",
+      "consentHashes": {
+        "en": "5f0edcb96c905e20e82a0bb8ee0317b5bb9f75b874a6a740cbf1d913ada3ad88"
+      },
+      "participationDisclosureHash": "5ad9be33387c81e7d05f982c6a9ca61dd878d42414577848b17f099b21cfe083",
+      "design": {
+        "type": "within-person-blocks",
+        "blockSize": 4
+      },
+      "seedCommitment": "d8679c1022ff6285fcc0301cecbac1dc8fd0a6f7f6e3cb0146940c51f1f0c917",
+      "signerPolicy": {
+        "chainId": 84532,
+        "easAddress": "0x4200000000000000000000000000000000000021",
+        "lockSchemaUid": "0xe9e35856185b5f93d1dc1c2312a2dce86cd9f6c1851676c9578a2369a8170380",
+        "amendmentSchemaUid": "0x96466d67cea9cd36791a86f1d4b6b79eb3db2d4445c9497663d3ff508a34e4b3",
+        "reportSchemaUid": "0x87de930b5859133eff88b725b71b36e63508b25f5cfc920ca390196d004b7dfe",
+        "operatorAddress": "0x1111111111111111111111111111111111111111"
+      },
+      "predecessor": null
+    },
+    "receipt": {
+      "chainId": 84532,
+      "easAddress": "0x4200000000000000000000000000000000000021",
+      "schemaUid": "0xe9e35856185b5f93d1dc1c2312a2dce86cd9f6c1851676c9578a2369a8170380",
+      "uid": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "commitment": "5b42ae038631f299d18a41c3d1e701efe1bad7ffef0e46ab2b92476550129275",
+      "attester": "0x1111111111111111111111111111111111111111",
+      "signer": "0x1111111111111111111111111111111111111111",
+      "refUID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "blockNumber": 100,
+      "blockHash": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    }
+  },
+  "amendments": [
+    {
+      "record": {
+        "format": "datalyst.study-amendment.v1",
+        "nonce": "0202020202020202020202020202020202020202020202020202020202020202",
+        "lockUid": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "previousAmendmentUid": null,
+        "effectiveAt": "2099-01-01T00:00:00Z",
+        "changes": [
+          {
+            "path": "team.coordinator",
+            "before": "Before",
+            "after": "After",
+            "rationale": "Correction"
+          }
+        ]
+      },
+      "receipt": {
+        "chainId": 84532,
+        "easAddress": "0x4200000000000000000000000000000000000021",
+        "schemaUid": "0x96466d67cea9cd36791a86f1d4b6b79eb3db2d4445c9497663d3ff508a34e4b3",
+        "uid": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+        "commitment": "7782013738647b5a2240845b21f9538da6bf60682679eff37c474b3b2e7e1e90",
+        "attester": "0x1111111111111111111111111111111111111111",
+        "signer": "0x1111111111111111111111111111111111111111",
+        "refUID": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "blockNumber": 101,
+        "blockHash": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+      }
+    },
+    {
+      "record": {
+        "format": "datalyst.study-amendment.v1",
+        "nonce": "0303030303030303030303030303030303030303030303030303030303030303",
+        "lockUid": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "previousAmendmentUid": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+        "effectiveAt": "2099-01-02T00:00:00Z",
+        "signerRotation": {
+          "from": "0x1111111111111111111111111111111111111111",
+          "to": "0x2222222222222222222222222222222222222222"
+        }
+      },
+      "receipt": {
+        "chainId": 84532,
+        "easAddress": "0x4200000000000000000000000000000000000021",
+        "schemaUid": "0x96466d67cea9cd36791a86f1d4b6b79eb3db2d4445c9497663d3ff508a34e4b3",
+        "uid": "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+        "commitment": "18b406497356088afd6d0eafcf4684ab736f91e7ef71f1e629820b36b40a23f7",
+        "attester": "0x1111111111111111111111111111111111111111",
+        "signer": "0x1111111111111111111111111111111111111111",
+        "refUID": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+        "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "blockNumber": 102,
+        "blockHash": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+      }
+    }
+  ],
+  "reports": [
+    {
+      "record": {
+        "format": "datalyst.study-report.v1",
+        "nonce": "0606060606060606060606060606060606060606060606060606060606060606",
+        "lockUid": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "amendmentUids": [
+          "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+          "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        ],
+        "supersedes": null,
+        "flowCounts": {
+          "enrolled": 6,
+          "completed": 6
+        },
+        "outcome": "stopped",
+        "reason": "other"
+      },
+      "receipt": {
+        "chainId": 84532,
+        "easAddress": "0x4200000000000000000000000000000000000021",
+        "schemaUid": "0x87de930b5859133eff88b725b71b36e63508b25f5cfc920ca390196d004b7dfe",
+        "uid": "0xb3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3b3",
+        "commitment": "1169fe6d5891f69488fd92b225f6b5751b8f57505f1d2713820ce6d2a574b2dc",
+        "attester": "0x2222222222222222222222222222222222222222",
+        "signer": "0x2222222222222222222222222222222222222222",
+        "refUID": "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+        "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "blockNumber": 130,
+        "blockHash": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+      }
+    }
+  ],
+  "allocation": {
+    "seed": "0303030303030303030303030303030303030303030303030303030303030303"
+  },
+  "audit": {
+    "events": [
+      {
+        "seq": 1,
+        "type": "LOCK_REQUESTED",
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "hash": "5a98b711a63029504d466587e11051c9ccf6d9a7a7dcb402b8531d970431a014"
+      },
+      {
+        "seq": 2,
+        "type": "LOCK_APPROVED",
+        "prevHash": "5a98b711a63029504d466587e11051c9ccf6d9a7a7dcb402b8531d970431a014",
+        "hash": "c2bb1653d9b1cc7e5be5046c035ea55d041431dae3e41d1c3d763ad2eeaf10aa"
+      },
+      {
+        "seq": 3,
+        "type": "ENROLMENT_OPENED",
+        "prevHash": "c2bb1653d9b1cc7e5be5046c035ea55d041431dae3e41d1c3d763ad2eeaf10aa",
+        "hash": "e29926a45245582feed57a7f260be98abc3e098cf56252b3c6ce75494b1f4010"
+      },
+      {
+        "seq": 4,
+        "type": "ENROLLED",
+        "prevHash": "e29926a45245582feed57a7f260be98abc3e098cf56252b3c6ce75494b1f4010",
+        "hash": "d8800813f0da5484b1ab98d115ae7c79c8666b762df5f27502f004c5ca22815e"
+      },
+      {
+        "seq": 5,
+        "type": "EXPORTED",
+        "prevHash": "d8800813f0da5484b1ab98d115ae7c79c8666b762df5f27502f004c5ca22815e",
+        "hash": "9908181f03ae4ce178cf5f213244d249a72e7f3f604aa0e737834ddd01b9a3d6"
+      }
+    ]
+  },
+  "codebook": {
+    "outcome": {
+      "name": "Focus",
+      "unit": "points",
+      "min": 0,
+      "max": 10
+    },
+    "conditions": {
+      "A": "Rest",
+      "B": "Walk"
+    }
+  }
+}

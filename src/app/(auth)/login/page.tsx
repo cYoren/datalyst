@@ -8,10 +8,11 @@ import { createClient } from '@/lib/supabase/client';
 import { safeNext } from '@/lib/safe-next';
 import { clearPersistedCache } from '@/providers/SWRProvider';
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils';
+import { useT } from '@/i18n/client';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
-import { Loader2, Mail, Lock, AlertCircle } from 'lucide-react';
+import { LoaderCircle, Mail, Lock, CircleAlert } from 'lucide-react';
 import Link from 'next/link';
 import {
     finishNativeAuth,
@@ -30,6 +31,7 @@ export default function LoginPage() {
 }
 
 function LoginForm() {
+    const t = useT();
     const router = useRouter();
     const searchParams = useSearchParams();
     const next = safeNext(searchParams.get('next'));
@@ -69,15 +71,15 @@ function LoginForm() {
             router.refresh();
         } catch (err: unknown) {
             // Provide more specific error messages
-            const message = getErrorMessage(err, 'Login failed');
+            const message = getErrorMessage(err, t('auth.login.failed'));
             let errorMessage = message;
 
             if (message.includes('Invalid login credentials')) {
-                errorMessage = 'Incorrect email or password. Please check your credentials.';
+                errorMessage = t('auth.login.incorrect');
             } else if (message.includes('Email not confirmed')) {
-                errorMessage = 'Please confirm your email before logging in.';
+                errorMessage = t('auth.login.unconfirmed');
             } else if (getErrorStatus(err) === 400) {
-                errorMessage = `Authentication error: ${message}. Please check if your email is confirmed.`;
+                errorMessage = t('auth.login.authError', { message });
             }
 
             setError(errorMessage);
@@ -103,7 +105,7 @@ function LoginForm() {
 
             setMagicLinkSent(true);
         } catch (err: unknown) {
-            setError(getErrorMessage(err, 'Error sending magic link'));
+            setError(getErrorMessage(err, t('auth.login.magicError')));
         } finally {
             setLoading(false);
         }
@@ -116,7 +118,7 @@ function LoginForm() {
         try {
             await startOAuth('google');
         } catch (err: unknown) {
-            setError(getErrorMessage(err, 'Error logging in with Google'));
+            setError(getErrorMessage(err, t('auth.login.googleError')));
             setLoading(false);
         }
     };
@@ -133,14 +135,14 @@ function LoginForm() {
                 await startOAuth('apple');
             }
         } catch (err: unknown) {
-            setError(getErrorMessage(err, 'Error logging in with Apple'));
+            setError(getErrorMessage(err, t('auth.login.appleError')));
             setLoading(false);
         }
     };
 
     if (magicLinkSent) {
         return (
-            <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--color-bg-page)]">
+            <div className="min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex items-center justify-center p-4 bg-[var(--color-bg-page)]">
                 <Card className="w-full max-w-md p-8 text-center">
                     <div className="mb-6 flex justify-center">
                         <div className="h-16 w-16 rounded-full bg-[var(--color-accent)] bg-opacity-10 flex items-center justify-center">
@@ -148,13 +150,13 @@ function LoginForm() {
                         </div>
                     </div>
                     <h2 className="text-2xl font-bold text-[var(--text-primary)] mb-2">
-                        Check your email
+                        {t('auth.login.checkEmail')}
                     </h2>
                     <p className="text-[var(--text-secondary)] mb-6">
-                        We sent a magic link to <strong>{email}</strong>. Click the link to log in.
+                        {t('auth.login.magicSentBefore')} <strong>{email}</strong>{t('auth.login.magicSentAfter')}
                     </p>
                     <Button variant="outline" onClick={() => setMagicLinkSent(false)} className="w-full">
-                        Back
+                        {t('auth.login.back')}
                     </Button>
                 </Card>
             </div>
@@ -162,7 +164,7 @@ function LoginForm() {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--color-bg-page)]">
+        <div className="min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex items-center justify-center p-4 bg-[var(--color-bg-page)]">
             <Card className="w-full max-w-md p-8">
                 <div className="mb-8 text-center">
                     <Link href="/" className="label-mono mb-6 inline-flex items-center gap-2 text-[var(--text-primary)]">
@@ -170,16 +172,16 @@ function LoginForm() {
                         Datalyst
                     </Link>
                     <h1 className="text-3xl font-bold text-[var(--text-primary)] mb-2">
-                        Welcome back
+                        {t('auth.login.title')}
                     </h1>
                     <p className="text-[var(--text-secondary)]">
-                        Log in to your symptom and habit tracker
+                        {t('auth.login.subtitle')}
                     </p>
                 </div>
 
                 {error && (
                     <div className="mb-6 p-4 bg-[var(--color-coral)]/10 border border-[var(--color-coral)]/40 rounded-[var(--radius-card)] flex items-start gap-3">
-                        <AlertCircle className="h-5 w-5 text-[var(--color-coral)] flex-shrink-0 mt-0.5" suppressHydrationWarning />
+                        <CircleAlert className="h-5 w-5 text-[var(--color-coral)] flex-shrink-0 mt-0.5" suppressHydrationWarning />
                         <p className="text-sm text-[var(--color-coral)]">{error}</p>
                     </div>
                 )}
@@ -187,7 +189,7 @@ function LoginForm() {
                 <form onSubmit={handleEmailLogin} className="space-y-4">
                     <div>
                         <label htmlFor="email" className="block text-sm font-medium text-[var(--text-primary)] mb-2">
-                            Email
+                            {t('auth.login.email')}
                         </label>
                         <div className="relative">
                             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-[var(--text-tertiary)]" suppressHydrationWarning />
@@ -196,7 +198,7 @@ function LoginForm() {
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                placeholder="your@email.com"
+                                placeholder={t("auth.login.emailPlaceholder")}
                                 required
                                 className="pl-10"
                             />
@@ -205,7 +207,7 @@ function LoginForm() {
 
                     <div>
                         <label htmlFor="password" className="block text-sm font-medium text-[var(--text-primary)] mb-2">
-                            Password
+                            {t('auth.login.password')}
                         </label>
                         <div className="relative">
                             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-[var(--text-tertiary)]" suppressHydrationWarning />
@@ -226,18 +228,18 @@ function LoginForm() {
                             href="/reset-password"
                             className="text-[var(--color-accent)] hover:underline"
                         >
-                            Forgot password?
+                            {t('auth.login.forgot')}
                         </Link>
                     </div>
 
                     <Button type="submit" disabled={loading} className="w-full">
                         {loading ? (
                             <>
-                                <Loader2 className="h-4 w-4 mr-2 animate-spin" suppressHydrationWarning />
-                                Logging in...
+                                <LoaderCircle className="h-4 w-4 mr-2 animate-spin" suppressHydrationWarning />
+                                {t('auth.login.loading')}
                             </>
                         ) : (
-                            'Log In'
+                            t('auth.login.submit')
                         )}
                     </Button>
                 </form>
@@ -248,7 +250,7 @@ function LoginForm() {
                     </div>
                     <div className="relative flex justify-center text-sm">
                         <span className="px-4 bg-[var(--color-bg-card)] text-[var(--text-tertiary)]">
-                            or continue with
+                            {t('auth.login.orContinue')}
                         </span>
                     </div>
                 </div>
@@ -278,7 +280,7 @@ function LoginForm() {
                             fill="#EA4335"
                         />
                     </svg>
-                    Google
+                    {t('auth.oauth.google')}
                 </Button>
 
                 <Button
@@ -291,7 +293,7 @@ function LoginForm() {
                     <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
                     </svg>
-                    Sign in with Apple
+                    {t('auth.oauth.apple')}
                 </Button>
 
                 <Button
@@ -302,13 +304,13 @@ function LoginForm() {
                     className="w-full mt-3"
                 >
                     <Mail className="h-4 w-4 mr-2" suppressHydrationWarning />
-                    Magic Link (Email)
+                    {t('auth.login.magicLink')}
                 </Button>
 
                 <p className="mt-8 text-center text-sm text-[var(--text-secondary)]">
-                    Don&apos;t have an account?{' '}
+                    {t('auth.login.noAccount')}{' '}
                     <Link href="/register" className="text-[var(--color-accent)] hover:underline font-medium">
-                        Sign up
+                        {t('auth.login.signUp')}
                     </Link>
                 </p>
             </Card>

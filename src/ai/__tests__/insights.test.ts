@@ -22,7 +22,9 @@ describe('Evidence-bound insights', () => {
     const [forward, reverse] = result.nextExperiment!.directions;
     expect(forward.power).toEqual(calculatePower(history.b, 0.10));
     expect([forward.independentId, forward.dependentId]).toEqual([reverse.dependentId, reverse.independentId]);
-    expect(result.findings[0].explanation).toContain('does not establish cause');
+    // The panel states the cause caveat once per result; a finding must not carry a causal claim.
+    expect(result.findings[0].explanation).toBe('Your records show a pattern between these two measurements.');
+    expect(result.findings[0].explanation).not.toMatch(/cause|because|due to|leads/i);
   });
   it.each([
     { ...valid, findings: [{ evidenceId: 999, interpretation: 'association' }] },

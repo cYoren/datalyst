@@ -7,10 +7,23 @@
  */
 export type FaqItem = { q: string; a: string };
 
+/**
+ * Localized copy for the visible homepage FAQ and its JSON-LD. The three
+ * consumers (visible section, JSON-LD, /ai/faq.json) still share one source:
+ * this function for rendered pages, `HOMEPAGE_FAQ` below for the machine
+ * endpoints that answer in English only.
+ */
+export function getHomepageFaq(t: (key: string, vars?: Record<string, string | number>) => string): FaqItem[] {
+    return [1, 2, 3, 4, 5].map((index) => ({
+        q: t(`faq.q${index}`),
+        a: t(`faq.a${index}`),
+    }));
+}
+
 export const HOMEPAGE_FAQ: FaqItem[] = [
     {
         q: 'What is Datalyst?',
-        a: 'A symptom and habit tracker for web, iOS and Android. You log how you feel and what you do, and Datalyst shows which habits move together with your symptoms before you run a personal experiment.',
+        a: 'A symptom, habit and medication tracker for web, iOS and Android. You log how you feel, what you do, the medications and supplements you take and your lab results, Datalyst shows which symptoms and habits move together, keeps medications and lab results beside them on one timeline, and helps you run a personal experiment.',
     },
     {
         q: 'Is it free?',

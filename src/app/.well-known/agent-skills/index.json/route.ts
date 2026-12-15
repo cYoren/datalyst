@@ -6,7 +6,7 @@ const index = {
       type: "skill-md",
       description: "Connect to the Datalyst MCP server or Agent API to read trackers, log Check-ins, run N=1 experiments, and retrieve results.",
       url: "https://datalyst.one/.well-known/agent-skills/datalyst-agent-api/SKILL.md",
-      digest: "sha256:0a54f977a38652304698973d13d27fc13d087bba960334c3bbc6b40b35f258e0",
+      digest: "sha256:33e6b7873de91b5dbc22e91960bed954c6d8575f3d795671ce2b7f9bc117bf4d",
     },
   ],
 };

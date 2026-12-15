@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { format } from 'date-fns';
-import { enUS } from 'date-fns/locale';
-import { ScrollText, Activity, Clock, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ScrollText, Activity, Clock, LoaderCircle, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLogsPage, useUser } from '@/lib/hooks';
+import { useI18n, useT } from '@/i18n/client';
 
 const PAGE_SIZE = 50;
 
@@ -21,6 +21,8 @@ interface LogRecord {
 }
 
 export default function LogsView() {
+    const t = useT();
+    const { dateLocale } = useI18n();
     const { user, isLoading: userLoading } = useUser();
     const { events, sessions, isLoading: logsLoading } = useLogsPage();
     const [page, setPage] = useState(0);
@@ -30,7 +32,7 @@ export default function LogsView() {
     if (isLoading) {
         return (
             <div className="flex items-center justify-center h-[50vh]">
-                <Loader2 className="h-8 w-8 animate-spin text-[var(--color-accent)]" />
+                <LoaderCircle className="h-8 w-8 animate-spin text-[var(--color-accent)]" />
             </div>
         );
     }
@@ -45,10 +47,10 @@ export default function LogsView() {
         <div className="space-y-8 pb-20">
             <header className="animate-fade-in">
                 <h1 className="text-3xl sm:text-[2.6rem] leading-[1.05] font-semibold text-[var(--text-primary)]">
-                    System Logs
+                    {t('dashboard.logs.title')}
                 </h1>
                 <p className="text-[var(--text-secondary)] mt-2">
-                    Raw activity and session history.
+                    {t('dashboard.logs.subtitle')}
                 </p>
             </header>
 
@@ -69,7 +71,7 @@ export default function LogsView() {
                                         {log.type === 'EVENT' ? log.eventType : 'APP_SESSION_START'}
                                     </h3>
                                     <p className="text-xs text-[var(--text-tertiary)] font-mono mt-1">
-                                        ID: {log.id}
+                                        {t('dashboard.logs.id', { id: log.id })}
                                     </p>
                                     {log.metadata && log.metadata !== '{}' && (
                                         <div className="mt-2 bg-[var(--color-bg-page)] p-2 rounded text-xs font-mono text-[var(--text-secondary)] overflow-x-auto max-w-xl">
@@ -81,7 +83,7 @@ export default function LogsView() {
 
                             <div className="flex flex-col items-end text-right gap-1">
                                 <span className="text-sm font-medium text-[var(--text-primary)]">
-                                    {format(new Date(log.sortTime), "MMM dd, HH:mm:ss", { locale: enUS })}
+                                    {format(new Date(log.sortTime), "MMM dd, HH:mm:ss", { locale: dateLocale })}
                                 </span>
                                 <span className="text-xs text-[var(--text-tertiary)]">
                                     {user?.email}
@@ -100,9 +102,9 @@ export default function LogsView() {
                     <div className="text-center py-12 space-y-4">
                         <ScrollText className="h-12 w-12 mx-auto text-[var(--text-tertiary)] opacity-50" suppressHydrationWarning />
                         <div>
-                            <p className="text-[var(--text-secondary)] font-medium">No logs yet</p>
+                            <p className="text-[var(--text-secondary)] font-medium">{t('dashboard.logs.empty')}</p>
                             <p className="text-sm text-[var(--text-tertiary)] mt-1">
-                                Activity and session logs will appear here as you use the app.
+                                {t('dashboard.logs.emptyBody')}
                             </p>
                         </div>
                     </div>
@@ -112,14 +114,14 @@ export default function LogsView() {
                 {allLogs.length > PAGE_SIZE && (
                     <div className="flex items-center justify-between px-2 pt-4">
                         <span className="text-sm text-[var(--text-tertiary)]">
-                            {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, allLogs.length)} of {allLogs.length}
+                            {t('dashboard.logs.range', { from: page * PAGE_SIZE + 1, to: Math.min((page + 1) * PAGE_SIZE, allLogs.length), total: allLogs.length })}
                         </span>
                         <div className="flex gap-2">
                             <Button variant="outline" size="sm" disabled={page === 0} onClick={() => setPage(p => p - 1)}>
-                                <ChevronLeft className="h-4 w-4" suppressHydrationWarning /> Prev
+                                <ChevronLeft className="h-4 w-4" suppressHydrationWarning /> {t('dashboard.logs.prev')}
                             </Button>
                             <Button variant="outline" size="sm" disabled={(page + 1) * PAGE_SIZE >= allLogs.length} onClick={() => setPage(p => p + 1)}>
-                                Next <ChevronRight className="h-4 w-4" suppressHydrationWarning />
+                                {t('common.actions.next')} <ChevronRight className="h-4 w-4" suppressHydrationWarning />
                             </Button>
                         </div>
                     </div>

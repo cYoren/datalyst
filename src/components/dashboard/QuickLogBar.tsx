@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { mutate } from 'swr';
-import { ArrowUp, Loader2, Mic, X } from 'lucide-react';
+import { ArrowUp, LoaderCircle, Mic, X } from 'lucide-react';
 import { TrackerIcon } from '@/components/ui/TrackerIcon';
 import { Button } from '@/components/ui/Button';
 import { formatLocalDateKey } from '@/lib/dateUtils';
-import { useTranslations } from '@/lib/i18n';
+import { entryKindForType, trackEntryLogged } from '@/lib/posthog';
+import { useT } from '@/i18n/client';
 
 type Proposal = {
     habitId: string; habitName: string; habitIcon: string;
@@ -23,10 +24,10 @@ const speechCtor = (): SpeechCtor | null => {
 };
 const noop = () => () => {};
 
-function display(p: Proposal, t: ReturnType<typeof useTranslations>) {
-    if (p.type === 'BOOLEAN') return p.numericValue ? t('quick.yes') : t('quick.no');
+function display(p: Proposal, t: (key: string) => string) {
+    if (p.type === 'BOOLEAN') return p.numericValue ? t('common.states.yes') : t('common.states.no');
     if (p.type === 'CATEGORY') return p.rawValue ?? String(p.numericValue);
-    if (p.type === 'SCALE_0_10') return t('quick.scale', { value: p.numericValue });
+    if (p.type === 'SCALE_0_10') return `${p.numericValue} / 10`;
     return `${p.numericValue}${p.unit ? ` ${p.unit}` : ''}`;
 }
 
@@ -34,12 +35,13 @@ function display(p: Proposal, t: ReturnType<typeof useTranslations>) {
  * Type or say what happened; the configured LLM maps it to your trackers; you confirm.
  * Hidden when no AI is configured, so the dashboard never shows a dead control.
  */
-export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
-    const t = useTranslations();
+export function QuickLogBar() {
+    const t = useT();
     const [ai, setAi] = useState<AiState | null>(null);
     const [text, setText] = useState('');
     const [busy, setBusy] = useState<'parse' | 'save' | null>(null);
     const [proposals, setProposals] = useState<Proposal[] | null>(null);
+    const [open, setOpen] = useState(false);
     const [note, setNote] = useState('');
     const [listening, setListening] = useState(false);
     const recognizer = useRef<InstanceType<SpeechCtor> | null>(null);
@@ -66,18 +68,12 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
-                const stateMessage: Record<string, string> = {
-                    budget_exceeded: t('quick.budget'),
-                    rate_limited: t('quick.rateLimited'),
-                    disabled: t('quick.disabled'),
-                    consent_required: t('quick.consentRequired'),
-                };
-                setNote(stateMessage[data.state] ?? t('quick.unavailable'));
+                setNote(({ budget_exceeded: t('dashboard.quickLog.budget'), rate_limited: t('dashboard.quickLog.rateLimited'), disabled: t('dashboard.quickLog.disabled'), consent_required: t('dashboard.quickLog.consentRequired') } as Record<string, string>)[data.state] ?? t('dashboard.quickLog.unavailable'));
                 return;
             }
             setProposals(data.proposals);
-                if (!data.proposals.length) setNote(t('quick.nothingMatched'));
-            else if (data.unmatched?.length) setNote(t('quick.skipped', { items: data.unmatched.join(', ') }));
+            if (!data.proposals.length) setNote(t('dashboard.quickLog.noMatch'));
+            else if (data.unmatched?.length) setNote(t('dashboard.quickLog.skipped', { names: data.unmatched.join(', ') }));
         } finally {
             setBusy(null);
         }
@@ -99,11 +95,14 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
             body: JSON.stringify({ habitId: p.habitId, subvariableId: p.subvariableId, numericValue: p.numericValue, rawValue: p.rawValue, logicalDate }),
         }).then(r => r.ok).catch(() => false)));
         const saved = results.filter(Boolean).length;
+        results.forEach((ok, index) => {
+            if (ok && proposals[index]) trackEntryLogged(entryKindForType(proposals[index].type));
+        });
         await mutate((key) => typeof key === 'string' && key.startsWith('/api/dashboard'));
         setBusy(null);
         setProposals(null);
         setText('');
-        setNote(saved === proposals.length ? t('quick.logged', { count: saved, suffix: saved === 1 ? '' : 's' }) : t('quick.loggedPartial', { saved, total: proposals.length }));
+        setNote(saved === proposals.length ? t('dashboard.quickLog.loggedValues', { count: saved }) : t('dashboard.quickLog.partial', { saved, total: proposals.length }));
     };
 
     const listen = () => {
@@ -121,54 +120,38 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
     };
 
     return (
-        <section aria-label={t('quick.actions')} className="space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-                <span className="label-mono mr-1">{t('quick.actions')}</span>
-                {onOpenDate && (
-                    <button
-                        type="button"
-                        onClick={onOpenDate}
-                        className="min-h-11 rounded-[var(--radius-button)] border border-[var(--color-border)] px-3 text-sm font-medium text-[var(--text-secondary)] hover:border-[var(--color-text-primary)] hover:text-[var(--text-primary)]"
-                    >
-                        {t('quick.logAnotherDate')}
-                    </button>
-                )}
-                <a
-                    href="/habits/new"
-                    className="inline-flex min-h-11 items-center rounded-[var(--radius-button)] border border-[var(--color-border)] px-3 text-sm font-medium text-[var(--text-secondary)] hover:border-[var(--color-text-primary)] hover:text-[var(--text-primary)]"
-                >
-                    {t('quick.createTracker')}
-                </a>
-            </div>
+        <section aria-label={t('dashboard.quickLog.section')} className="space-y-3">
+            {!open && <button type="button" onClick={() => setOpen(true)} className="min-h-11 px-1 text-sm font-medium text-[var(--text-secondary)] underline underline-offset-4 hover:text-[var(--text-primary)]">{t('dashboard.quickLog.open')}</button>}
+            {open && <>
             <form
                 onSubmit={(e) => { e.preventDefault(); void (ai.consent ? parse() : undefined); }}
                 className="flex items-center gap-2 rounded-[var(--radius-card)] bg-[var(--color-bg-card)] p-2 shadow-[var(--shadow-card)]"
             >
-                <label htmlFor="quick-log" className="sr-only">{t('quick.ownWords')}</label>
+                <label htmlFor="quick-log" className="sr-only">{t('dashboard.quickLog.label')}</label>
                 <input
                     id="quick-log"
                     value={text}
                     onChange={(e) => setText(e.target.value)}
                     maxLength={500}
-                    placeholder={t('quick.placeholder')}
+                    placeholder={t('dashboard.quickLog.placeholder')}
                     className="min-h-11 min-w-0 flex-1 bg-transparent px-3 text-base text-[var(--text-primary)] placeholder:text-[var(--text-tertiary)] focus:outline-none"
                 />
                 {canListen && (
-                    <button type="button" onClick={listen} aria-label={listening ? t('quick.stopDictation') : t('quick.dictate')} aria-pressed={listening}
+                    <button type="button" onClick={listen} aria-label={listening ? t('dashboard.quickLog.stopDictation') : t('dashboard.quickLog.dictate')} aria-pressed={listening}
                         className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors ${listening ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'}`}>
                         <Mic className="h-5 w-5" />
                     </button>
                 )}
-                <button type="submit" disabled={!ai.consent || busy !== null || text.trim().length < 2} aria-label={t('quick.readLog')}
+                <button type="submit" disabled={!ai.consent || busy !== null || text.trim().length < 2} aria-label={t('dashboard.quickLog.readMyLog')}
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--color-accent)] text-[var(--color-on-accent)] transition-opacity disabled:opacity-40">
-                    {busy === 'parse' ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
+                    {busy === 'parse' ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
                 </button>
             </form>
 
             {!ai.consent && text.trim().length >= 2 && (
                 <div className="flex flex-wrap items-center gap-3 px-1 text-sm text-[var(--text-secondary)]">
-                    <span>{t('quick.consent', { provider: ai.provider ?? t('quick.aiProvider') })}</span>
-                    <Button size="sm" onClick={turnOn}>{t('quick.allow')}</Button>
+                    <span>{t('dashboard.quickLog.consent', { provider: ai.provider ?? t('dashboard.quickLog.consentProvider') })}</span>
+                    <Button size="sm" onClick={turnOn}>{t('dashboard.quickLog.allow')}</Button>
                 </div>
             )}
 
@@ -182,7 +165,7 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
                                     {p.habitName === p.name ? p.name : `${p.habitName}, ${p.name}`}
                                 </span>
                                 <span className="font-medium tabular-nums text-[var(--text-primary)]">{display(p, t)}</span>
-                                <button onClick={() => setProposals(proposals.filter(x => x !== p))} aria-label={t('quick.remove', { name: p.name })}
+                                <button onClick={() => setProposals(proposals.filter(x => x !== p))} aria-label={t('dashboard.quickLog.removeAria', { name: p.name })}
                                     className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--text-tertiary)] hover:text-[var(--text-primary)]">
                                     <X className="h-4 w-4" />
                                 </button>
@@ -190,12 +173,13 @@ export function QuickLogBar({ onOpenDate }: { onOpenDate?: () => void }) {
                         ))}
                     </ul>
                     <div className="flex gap-2">
-                        <Button onClick={save} isLoading={busy === 'save'}>{proposals.length === 1 ? t('quick.logIt') : t('quick.logAll', { count: proposals.length })}</Button>
-                        <Button variant="outline" onClick={() => setProposals(null)}>{t('quick.cancel')}</Button>
+                        <Button onClick={save} isLoading={busy === 'save'}>{t('dashboard.quickLog.saveAll', { count: proposals.length })}</Button>
+                        <Button variant="outline" onClick={() => setProposals(null)}>{t('common.actions.cancel')}</Button>
                     </div>
                 </div>
             )}
             {note && <p role="status" className="px-1 text-sm text-[var(--text-tertiary)]">{note}</p>}
+            </>}
         </section>
     );
 }

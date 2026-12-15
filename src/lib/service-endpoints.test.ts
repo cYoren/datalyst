@@ -12,21 +12,35 @@ vi.mock('@supabase/ssr', () => ({
     createServerClient: () => ({ auth: { getUser: async () => ({ data: { user: null } }) } }),
 }));
 
-import { middleware } from '../../middleware';
+import { proxy } from '../proxy';
 import { updateSession } from './supabase/middleware';
 
 const MACHINE_PATHS = ['/api/health', '/api/connect/token', '/api/admin/retention', '/api/widget/log'];
 
 describe('the outer middleware', () => {
     it.each(MACHINE_PATHS)('lets %s through without a session', async (path) => {
-        const response = await middleware(new NextRequest(`http://localhost${path}`, { method: path === '/api/connect/token' ? 'POST' : 'GET' }));
+        const response = await proxy(new NextRequest(`http://localhost${path}`, { method: path === '/api/connect/token' ? 'POST' : 'GET' }));
         expect(response.headers.get('location'), path).toBeNull();
     });
 
     it('still sends an anonymous person from a private page to login', async () => {
-        const response = await middleware(new NextRequest('http://localhost/lab'));
+        const response = await proxy(new NextRequest('http://localhost/lab'));
         expect([307, 302]).toContain(response.status);
     });
+
+    // The exemption list is skipped before `updateSession`, which is where the cross-origin
+    // guard lives. A foreign-origin write must still be refused through `proxy()` itself.
+    it.each(['/api/habits', '/api/user/import', '/api/entries/sample', '/api/habits/sample'])(
+        'refuses a foreign-origin POST to %s',
+        async (path) => {
+            const response = await proxy(new NextRequest(`http://localhost${path}`, {
+                method: 'POST',
+                headers: { origin: 'https://evil.example' },
+            }));
+            expect(response.status, path).toBe(403);
+            expect(await response.json()).toEqual({ error: 'cross_origin_rejected' });
+        },
+    );
 });
 
 describe('the session layer', () => {

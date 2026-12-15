@@ -21,19 +21,18 @@ export function calculatePearsonCorrelation(x: number[], y: number[]): Correlati
 
     if (stdX === 0 || stdY === 0) return null;
 
-    const r = ss.sampleCorrelation(x, y);
+    const rawR = ss.sampleCorrelation(x, y);
+    if (!Number.isFinite(rawR)) return null;
+    const r = Math.max(-1, Math.min(1, rawR));
     const n = x.length;
 
-    // Calculate t-statistic for p-value
-    // t = r * sqrt(n-2) / sqrt(1-r^2)
-    const t = r * Math.sqrt(n - 2) / Math.sqrt(1 - Math.pow(r, 2));
-
-    // Approximate p-value (two-tailed)
-    // This is a simplified approximation, for production we might want a proper distribution library
-    // or a lookup table. For now, we use a simple estimation or just return the coefficient.
-    // Using simple-statistics t-test logic if available, or manual approximation.
-
-    const pValue = calculatePValueFromT(t, n - 2);
+    // A perfect linear correlation (|r| === 1) has zero residual variance, so t -> ±∞ and p = 0.
+    // Guarding this avoids dividing by zero / negative floating-point drift in (1 - r^2),
+    // which previously passed Infinity/NaN to tTestPValue and returned pValue = 1.
+    const denomSq = 1 - r * r;
+    const pValue = denomSq <= 0
+        ? 0
+        : calculatePValueFromT((r * Math.sqrt(n - 2)) / Math.sqrt(denomSq), n - 2);
 
     return {
         coefficient: r,
@@ -54,8 +53,11 @@ export function calculateSpearmanCorrelation(x: number[], y: number[]): Correlat
     const rankX = rankData(x);
     const rankY = rankData(y);
 
+    const pearson = calculatePearsonCorrelation(rankX, rankY);
+    if (!pearson) return null;
+
     return {
-        ...calculatePearsonCorrelation(rankX, rankY)!,
+        ...pearson,
         method: 'spearman'
     };
 }

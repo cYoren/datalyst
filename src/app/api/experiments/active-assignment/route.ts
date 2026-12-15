@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { format } from 'date-fns';
+import { activeAssignmentQuerySchema } from '@/lib/api-schemas';
+import { invalidInputResponse, parseQuery } from '@/lib/api-validation';
 
 /**
  * GET /api/experiments/active-assignment
@@ -14,8 +16,9 @@ export async function GET(request: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { searchParams } = new URL(request.url);
-        const dateParam = searchParams.get('date');
+        const parsedQuery = parseQuery(request, activeAssignmentQuerySchema);
+        if (!parsedQuery.success) return invalidInputResponse(parsedQuery.error);
+        const dateParam = parsedQuery.data.date ?? null;
         const serverDate = format(new Date(), 'yyyy-MM-dd');
 
         let today = serverDate;

@@ -1,0 +1,22 @@
+{
+  "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+  "hash": "603e1c1b157e3423928db3d6708f49bb5f09f03657caf0775a868e6fd98fa651",
+  "event": {
+    "id": "audit-1",
+    "studyId": "study-1",
+    "createdAt": "2099-01-01T00:00:00Z",
+    "seq": 1,
+    "type": "ENROLLED",
+    "actorRole": "OWNER",
+    "actorKind": "human",
+    "actorDigest": "abababababababababababababababababababababababababababababababab",
+    "payload": {
+      "code": "synthetic"
+    },
+    "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "apiKeyId": null,
+    "actorRef": "user-1",
+    "restrictedText": "restricted note",
+    "hash": "603e1c1b157e3423928db3d6708f49bb5f09f03657caf0775a868e6fd98fa651"
+  }
+}

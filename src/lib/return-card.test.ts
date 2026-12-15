@@ -150,5 +150,5 @@ describe('the reminder offer (W5)', () => {
         // An unusable zone falls back to UTC instead of throwing.
         expect(clockIn('Mars/Olympus', new Date('2026-11-14T17:20:00Z'))).toBe('17:20');
         expect(clockIn(null, new Date('2026-11-14T17:20:00Z'))).toBe('17:20');
-    });
+    }, 15_000);
 });

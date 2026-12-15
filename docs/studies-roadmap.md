@@ -1,107 +1,46 @@
-# Studies roadmap: from shipped to easy to host
+# Decentralized research roadmap (DR1)
 
-> Parked by `../ROADMAP.md` (2026-11-14): studies stay shipped and maintained, and this work starts when a researcher is running a real study and asks for it.
+Status: current. Priority: P1 ([product roadmap](../ROADMAP.md)). How it is built: [technical design](studies-design.md).
 
-Status: current. This is the research-hosting track. It is not the AI copilot roadmap in
-[`AI-PLATFORM.md`](AI-PLATFORM.md); the two share the statistics engine and nothing else.
+Datalyst should make it practical for independent research teams to run remote studies using everyday check-ins and hand a reviewer evidence they can verify outside Datalyst. The advantage compounds through reusable study workflows, repeat research partners, and portable records. An attestation is easy to copy; a workflow that coordinators and participants can reliably use is harder to replicate.
 
-The capability is not missing. `docs/researcher-studies.md` describes what already runs in production:
-a validated `datalyst.study.v1` protocol with a frozen hash, an invitation with an unchecked opt-in,
-serialized idempotent enrolment, an immutable randomized assignment snapshot, a pseudonymous evidence
-packet with DerSimonian–Laird meta-analysis, CSV and JSON export with a codebook, self-serve withdrawal,
-and EAS attestations for plan and observations. `docs/INTEGRATIONS.md` documents the key, scope, MCP and
-discovery surface an app or an agent uses to reach it.
+## Starting point and first partner
 
-What is missing is everything between "it works if you already know how" and "a researcher with a
-spreadsheet can do this on a Monday". Three gaps, in dependency order.
+The [Studies pilot](researcher-studies.md) already has validated JSON import, protocol locking, invite-based opt-in, immutable randomized assignments, participant check-ins, withdrawal, and CSV/JSON evidence exports. It supports two visible conditions and exploratory analysis. The [existing EAS implementation](VERIFIABLE_RESEARCH.md) anchors individual Lab experiments, not a study-wide protocol or report. Keep those experiment records and their verification semantics intact.
 
-## 1. A validated protocol editor instead of raw JSON import
+Recruit one team with a named investigator, coordinator and independent reviewer. A remote comparison of two schedules for a digital training task is a candidate. Before locking the protocol, agree on the target population, jurisdiction, primary outcome, assignment and analysis design, recruitment target, retention policy, and who handles participant questions, incidents and requests to withdraw. Use a design the pilot can support; if carryover, concealment, safety monitoring or other requirements exceed that scope, choose another study or close the gap before launch. The sponsor documents the applicable ethics determination and any required registry entry before recruitment. Base receipts do not substitute for either.
 
-**Today:** `/lab/studies` imports a `datalyst.study.v1` JSON document. A researcher who cannot write JSON
-has to produce it with an AI assistant first. That is where most of them stop.
+## What to build, in order
 
-**What to build:** `/lab/studies/new`, a form over the schema that already exists at
-`/api/studies/schema`. Fields: name, hypothesis, conditions A and B, outcome variable and unit with its
-range, duration, start date, per-day expectation, consent text and researcher contact. Client and server
-validate with the same schema; the form does not introduce a second definition of a protocol.
+| Slice | Deliverable | Acceptance |
+| --- | --- | --- |
+| DR1.1 Setup | Form over the existing protocol validator, with sponsor and coordinator roles, eligibility, conditions, outcomes, consent and analysis-plan review. Preserve JSON import; version the schema if new fields are needed. Define sample size with the study statistician. | Equivalent form and import records have identical canonical bytes. Invalid or incomplete plans cannot lock. A synthetic coordinator can see the participant workflow before opening enrollment. |
+| DR1.2 Lock and recruit | Freeze a study-level manifest and anchor it on Base using EAS. Open invite-based enrollment only after receipt verification and sponsor approval. Keep normal Datalyst sign-in, consent and check-ins. | Concurrent enrollment cannot bypass publication or the consent version. Chain timeout, reorganization and retry drills never produce duplicate logical receipts or silently downgrade the study to an offchain proof. |
+| DR1.3 Close and verify | Close enrollment, then data collection at the planned cutoff. Produce a shareable, privacy-reviewed report and a restricted reviewer export. Include enrollment and attrition, missingness, deviations, prespecified versus exploratory analyses, estimates and uncertainty. | An independent reviewer verifies the plan/report chain from the exported files using their own RPC and no Datalyst credentials. They reproduce the reported estimate from an authorized synthetic export. A one-byte change, wrong signer, wrong study or broken version link is rejected. |
+| DR1.4 Run one pilot | Rehearse end to end with separate synthetic accounts and a test network. Launch only after the readiness checks below. | Record time for the coordinator to launch unaided, participant completion against the study's schedule, evidence verification, and reasons for withdrawal or missingness where voluntarily supplied. Agree targets before enrollment and review with the partner before expanding. |
 
-**Acceptance:**
+DR1.1 planning and synthetic work can start now. Prioritize what blocks the named pilot. A generalized power calculator, public recruitment directory, API enrollment, multi-arm designs and blinding can follow demonstrated partner needs. A power estimate, if built later, must use the actual study design and disclose its variance, attrition and dependence assumptions.
 
-- importing an existing `datalyst.study.v1` document still works, and the form and the import produce
-  byte-identical protocols for the same inputs (a test compares the two paths, then the hash);
-- an invalid duration, an outcome range where `min >= max`, an unknown property or a start date in the
-  past is rejected before anything is saved, with the field named;
-- no model call and no network request to a provider: this is a form.
+## Study records and evidence
 
-**What it is not:** the "draft from a description" AI mode. That is capability A of the AI roadmap and
-needs a provider decision. The editor is the surface it will plug into, not a substitute for it.
+- The locked manifest binds the protocol and consent versions, eligibility, outcome definitions, allocation method, analysis plan and designated signer policy. Keep allocation seeds and future assignments restricted. Enrollment stores which locked version and consent the participant accepted; verify the effective version on the server in the enrollment transaction. No raw values, notes, consent text, study titles, account IDs, participant wallet addresses or participant-level commitments go onchain.
+- Start with the current stop-and-create-new-study workflow for protocol changes that affect participants. Record the predecessor in the restricted manifest. Pause affected enrollment and obtain sponsor review and fresh consent as required. Keep each participant's original assignment and consent attached to the right version; never silently migrate them. For the pilot, only document corrections that leave participant terms and analysis unchanged as amendments. Freeze and link the amendment before it takes effect.
+- Use separate, versioned study receipt schemas for protocol locks, amendments and reports. Specify canonical encoding, domain separation and SHA-256 commitment with a cryptographically random per-record nonce. Include the nonce only with the material disclosed for verification. Use EAS receipt references to bind amendments and reports to the correct protocol lineage. Links, signer, transaction times and commitments are public and permanent; a privacy review must approve even that metadata before mainnet use. A study that cannot disclose it stays offchain outside this onchain pilot.
+- Preserve protocol and report artifacts separately from participant rows. Build analyses only from permitted, in-window observations; freeze the analysis version and export a codebook. Publish no participant rows. Apply study-specific disclosure rules to aggregates; suppress cells or withhold the report when combinations of fields could identify someone. A reporter can publish a superseding report when retention or withdrawal policy requires it; prior public receipts and copies already exported cannot be recalled. Explain those limits before consent. Apply the agreed policy to newly generated restricted exports; never treat pseudonymous records as anonymous.
+- State what each proof establishes. A confirmed receipt shows that a signer committed to particular bytes by a chain-observed inclusion time. Datalyst's restricted audit log records its own recruitment, consent and enrollment events. A reviewer comparing the two relies on that log for event ordering; the receipt alone cannot prove no one was enrolled earlier. Signatures do not establish data accuracy, completeness, ethics approval, or clinical validity.
 
-## 2. A power hint: minimum detectable effect for the planned sample
+## Base and independent verification
 
-**Today:** nothing warns a researcher that 12 participants over 14 days cannot show the effect they care
-about. The most common failure of a small pilot is that it was designed to fail.
+Use Base as the first network because the existing experiment code already uses EAS there. Rehearse on Base Sepolia with synthetic data. Keep receipts portable: include version, chain ID, EAS address and schema, attestation UID, transaction and block reference, commitment and signer. Publish a verifier and synthetic test vectors that work independently of Datalyst; the reviewer supplies disclosed bytes and verifies the chain state through their own Base RPC. Reuse experiment primitives where compatible, without making study verification depend on the experiment API.
 
-**What to build:** on the editor and on the study dashboard, the minimum detectable effect for the
-planned number of participants and observations, computed from the same variance formula the analysis
-uses (`sA²/nA + sB²/nB`, per-participant mean difference `B − A`, inverse-variance weights). Show the
-assumptions next to the number: alpha, power, the standard deviation assumed or observed, the number of
-observations per condition, and the attrition already visible.
+Datalyst pays for the study-level transactions. Participants use no wallet. Scope the operator signer to the study receipt schemas in app policy, secure it with managed signing, and pin signer identity in each study. For the initial pilot the sponsor approves publication through an audited institutional account; a later sponsor co-signature can let reviewers verify institution approval independently. Define signer rotation and compromise handling before production, including how reviewers identify a superseding record and how operations suspend publication. Never silently replace a trusted signer.
 
-**Acceptance:**
+Persist a publication intent before sending and reconcile uncertain submissions by transaction or signer nonce before retrying. Validate the confirmed receipt against the intended chain, contract, schema and commitment. Choose and test a documented finality policy before enrollment. If a receipt later loses confirmation, pause new enrollment and publication claims, alert the coordinator and recover the same locked version; existing participants can still check in and withdraw. Distinguish locked, pending, confirmed and needs-attention states. Keep an offline export of disclosed artifacts and current receipt metadata so a reviewer can take the evidence to another institution.
 
-- a unit test with known values reproduces the number by hand for at least two configurations;
-- the assumptions are on screen, not in a tooltip, because a number without assumptions is a promise;
-- it is computed locally from the protocol and the evidence the researcher already has. No model call;
-- it says "unknown" rather than guessing when there is no variance to use yet.
+An offchain signature is useful for a private rehearsal but provides no independent public timestamp. Arbitrum is a candidate if a partner requires a different Ethereum L2. Solana would need a separate verification adapter and operating model. Add either only for a named partner or a documented availability or cost requirement. The pilot writes to one mainnet and does not collect wallet addresses or introduce a token.
 
-**What it is not:** a stopping rule, a sequential test, or a promise that a significant result will
-appear. The analysis stays exploratory, and the export keeps saying so.
+## Launch readiness and expansion
 
-## 3. A one-page study report with the attestation bundle
+Before any real enrollment, the investigator signs off on the protocol and analysis, applicable approvals and registration, participant consent and communications (English and Brazilian Portuguese for the app surfaces, approved translations of study material where required), safety escalation and retention policy. Engineering verifies sponsor/participant/reviewer permissions and revocation, withdrawal during export, no PII onchain or in logs, signing recovery, and backup/restore. Exercise authenticated synthetic accounts through setup, Check-in, Data, export and withdrawal at 360, 390 and 412 px. The coordinator and reviewer independently complete the rehearsal. Mainnet publication requires explicit operator approval and a checked receipt before invites open.
 
-**Today:** the dashboard has the numbers and the export has the rows, but there is no single artifact a
-researcher can attach to a submission or send to a supervisor.
-
-**What to build:** one page per study, owner-shareable at a stable link, containing the protocol digest
-and hash, enrolled and retained counts, exclusions with reasons, the effect with its interval and I², the
-attestation bundle reference, and the limitations. Printable, so it can become the PDF an ethics
-committee or a supervisor asks for.
-
-**Acceptance:**
-
-- it reads the same frozen evidence the export does and fails closed if a snapshot hash does not match,
-  exactly like `/verify`;
-- it never includes invitation codes, participant identities or researcher roles;
-- the printed page carries the generation time and the app version, because a number without a date is
-  not evidence;
-- a test covers the corrupted-snapshot path, not just the happy one.
-
-**What it is not:** an ethics submission or a regulatory dossier. It is the page that makes one possible.
-
-## Order and dependencies
-
-1. Editor first: the power hint needs the planned sample and duration the editor collects, and the report
-   needs the protocol the editor produces.
-2. Power hint second: it is the smallest change that prevents a wasted study, and it reuses the analysis
-   variance.
-3. Report third: it depends on both, and on the attestation export that already exists.
-
-## Where this sits next to the rest
-
-- **Phase 1 above** is the three gaps. It is small, has no external dependency, and makes the shipped
-  capability usable.
-- **Phase 1.5** is the integration surface: study-scoped keys, `open_recruitment` / `close_recruitment`
-  and `update_study_draft` over MCP, and an audit trail of agent actions. `docs/INTEGRATIONS.md` lists
-  those four as the current limits.
-- **Phase 2** is what "hosting" really requires: a public study page, roles by invitation, more than two
-  arms, washout and blinding, adherence monitoring, and an ethics pack. The decision record for that is
-  `/home/gustvmar/Reports/datalyst-hosting-2026-11-09.md`, not this repository.
-
-## Honest limits that stay in the product
-
-Not an ethics board. Not a clinical trial platform. Two visible conditions, no blinding validation, no
-monitoring board. Small samples produce intervals that are too narrow, and every export says so. Data is
-pseudonymous, not anonymous, and a small group allows inference.
-
-Positioning sentence: **run a small randomised pilot, preregistered and auditable, without a
-statistician on call.**
+Expansion requires the first partner to complete the study, the reviewer to verify its evidence, and a second study or partner to show the workflow is reusable. A regulated clinical trial is a separate readiness decision: scope the jurisdiction and intended use with the sponsor, validate the system and access controls for that use, and define monitoring, adverse-event reporting, records retention and required integrations. Use the [FDA decentralized elements guidance](https://www.fda.gov/regulatory-information/search-fda-guidance-documents/conducting-clinical-trials-decentralized-elements) for US planning where applicable and obtain local guidance for other jurisdictions. Ship no clinical compliance claim on the basis of this pilot.

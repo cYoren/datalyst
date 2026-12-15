@@ -105,6 +105,26 @@ async function onNativePlatform(): Promise<boolean> {
 }
 
 /**
+ * Whether this platform has a store review dialog to open.
+ *
+ * `@capacitor-community/in-app-review` implements iOS only. Calling it on
+ * Android rejects with "InAppReview is not implemented on android", which
+ * surfaced as an unhandled promise rejection in production (Sentry DATALYST-1):
+ * the plugin's method returns a rejected promise, so the `try` around it never
+ * sees the error. Ask only where the dialog exists; Android reviews are
+ * requested through Play's own in-app flow, not this plugin.
+ */
+async function hasStoreReview(): Promise<boolean> {
+    if (typeof window === 'undefined') return false;
+    try {
+        const { Capacitor } = await import('@capacitor/core');
+        return Capacitor.getPlatform() === 'ios';
+    } catch {
+        return false;
+    }
+}
+
+/**
  * Record a positive moment, and prompt if this one tips the user over.
  *
  * Pass `dedupeKey` for milestones that get recomputed, so a value recalculated
@@ -139,6 +159,13 @@ export async function recordPositiveMoment(
     }
 
     if (!(await onNativePlatform())) {
+        writeState(state);
+        return false;
+    }
+
+    // No store review dialog on this platform: keep the earned weight so the
+    // first ask on a platform that has one is not spent on a no-op.
+    if (!reviewPromptTestUtils.reviewApi && !(await hasStoreReview())) {
         writeState(state);
         return false;
     }

@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import path from "path";
+import { existsSync } from "fs";
 
 export default defineConfig({
     test: {
@@ -10,6 +11,7 @@ export default defineConfig({
     },
     resolve: {
         alias: {
+            "@cloud/research": path.resolve(__dirname, existsSync(path.resolve(__dirname, "src/cloud/research/index.ts")) ? "src/cloud/research/index.ts" : "src/cloud-stubs/research.ts"),
             "@": path.resolve(__dirname, "./src"),
             "server-only": path.resolve(__dirname, "./node_modules/next/dist/compiled/server-only/empty.js"),
         },

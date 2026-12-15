@@ -13,6 +13,9 @@
  * notifications themselves.
  */
 
+import { clientLocale } from '@/i18n/client-locale';
+import { makeTranslate } from '@/i18n/translate';
+
 const STORAGE_KEY = 'datalyst:reminder-v1';
 const ID_BASE = 7000;
 export const REMINDER_DAYS = 14;
@@ -53,6 +56,12 @@ export function reminderDates(now: Date, time: string, doneToday: boolean, days 
     return dates;
 }
 
+/**
+ * Wrapped in an object on purpose. A Capacitor plugin is a Proxy that answers every property,
+ * `then` included, so an async function returning it bare gets adopted as a thenable:
+ * `LocalNotifications.then()` rejects unhandled ("is not implemented on ios", Sentry DATALYST-1)
+ * and the returned promise never settles, which silently stopped every reminder.
+ */
 async function plugin() {
     if (typeof window === 'undefined') return null;
     try {
@@ -60,7 +69,7 @@ async function plugin() {
         // Builds shipped before the plugin was added still load this site.
         if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('LocalNotifications')) return null;
         const { LocalNotifications } = await import('@capacitor/local-notifications');
-        return LocalNotifications;
+        return { ln: LocalNotifications };
     } catch {
         return null;
     }
@@ -71,18 +80,19 @@ export async function remindersSupported(): Promise<boolean> {
 }
 
 async function schedule(setting: ReminderSetting, doneToday: boolean) {
-    const ln = await plugin();
+    const ln = (await plugin())?.ln;
     if (!ln) return;
     const pending = await ln.getPending();
     const ours = pending.notifications.filter((n) => n.id >= ID_BASE && n.id < ID_BASE + 100);
     if (ours.length) await ln.cancel({ notifications: ours.map((n) => ({ id: n.id })) });
     if (!setting.enabled) return;
 
+    const t = makeTranslate(clientLocale());
     await ln.schedule({
         notifications: reminderDates(new Date(), setting.time, doneToday).map((at, i) => ({
             id: ID_BASE + i,
-            title: 'Time for your check-in',
-            body: 'Under a minute. Every logged day sharpens your insights.',
+            title: t('native.reminder.title'),
+            body: t('native.reminder.body'),
             schedule: { at, allowWhileIdle: true },
             smallIcon: 'ic_stat_datalyst',
         })),
@@ -91,7 +101,7 @@ async function schedule(setting: ReminderSetting, doneToday: boolean) {
 
 /** Turn the reminder on or off. Returns false when the OS permission was refused. */
 export async function setReminder(setting: ReminderSetting): Promise<boolean> {
-    const ln = await plugin();
+    const ln = (await plugin())?.ln;
     if (!ln) return false;
     if (setting.enabled) {
         const { display } = await ln.requestPermissions();
@@ -123,7 +133,7 @@ export async function syncReminder(doneToday: boolean): Promise<void> {
  */
 export async function forgetReminder(): Promise<void> {
     try {
-        const ln = await plugin();
+        const ln = (await plugin())?.ln;
         if (ln) {
             const pending = await ln.getPending();
             const ours = pending.notifications.filter((n) => n.id >= ID_BASE && n.id < ID_BASE + 100);

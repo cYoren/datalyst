@@ -9,12 +9,14 @@ import { Card } from '@/components/ui/Card';
 import { experimentVerdict } from '@/lib/verdict';
 import { Button, buttonVariants } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
-import { FlaskConical, ArrowLeft, Play, Archive, Loader2, Download, ShieldCheck, ChevronDown, AlertTriangle, TrendingUp } from 'lucide-react';
+import { FlaskConical, ArrowLeft, Play, Archive, LoaderCircle, Download, ShieldCheck, ChevronDown, TriangleAlert, TrendingUp } from 'lucide-react';
 import { InfoTooltip } from '@/components/ui/Tooltip';
 import ExperimentChart from '@/components/lab/ExperimentChart';
 import { exportRawData } from '@/stats/analysis';
 import { fetcher } from '@/lib/hooks';
 import ExperimentProofs from '@/components/lab/ExperimentProofs';
+import { useOptionalToast } from '@/components/ui/Toast';
+import { useT } from '@/i18n/client';
 
 interface ExperimentResults {
     // For gated results (ACTIVE experiments)
@@ -143,6 +145,7 @@ interface ExperimentResults {
 
 
 function DataQualitySection({ stats, experiment }: { stats: ExperimentResults['stats']; experiment: ExperimentResults['experiment'] }) {
+    const t = useT();
     const [expanded, setExpanded] = useState(false);
     if (!stats) return null;
     const n1 = stats.n1;
@@ -152,15 +155,15 @@ function DataQualitySection({ stats, experiment }: { stats: ExperimentResults['s
     const warnings: { label: string; detail: string; severity: 'red' | 'orange' | 'amber' }[] = [];
 
     if (n1.carryoverTest?.hasCarryover) {
-        warnings.push({ label: 'Carryover effect', detail: n1.carryoverTest.warning!, severity: 'red' });
+        warnings.push({ label: t('lab.quality.carryover'), detail: n1.carryoverTest.warning!, severity: 'red' });
     }
     if (n1.periodEffect?.hasPeriodEffect) {
-        warnings.push({ label: 'Period effect', detail: n1.periodEffect.warning!, severity: 'orange' });
+        warnings.push({ label: t('lab.quality.period'), detail: n1.periodEffect.warning!, severity: 'orange' });
     }
     if (n1.autocorrelation.isProblematic) {
         warnings.push({
-            label: 'Autocorrelation',
-            detail: `Day-to-day drift detected (lag-1: ${n1.autocorrelation.lag1.toFixed(2)}). Results may reflect a trend rather than your intervention.`,
+            label: t('lab.quality.autocorrelation'),
+            detail: t('lab.quality.autocorrelationDetail', { lag: n1.autocorrelation.lag1.toFixed(2) }),
             severity: 'amber',
         });
     }
@@ -176,8 +179,8 @@ function DataQualitySection({ stats, experiment }: { stats: ExperimentResults['s
     const summaryColor = allClear ? 'text-[var(--color-teal)]' : warnings.some(w => w.severity === 'red') ? 'text-[var(--color-coral)]' : 'text-[var(--color-amber)]';
     const summaryBg = allClear ? 'bg-[var(--color-teal)]/10 border-[var(--color-teal)]/40' : warnings.some(w => w.severity === 'red') ? 'bg-[var(--color-coral)]/10 border-[var(--color-coral)]/40' : 'bg-[var(--color-amber)]/10 border-[var(--color-amber)]/40';
     const summary = allClear
-        ? 'No issues detected'
-        : `${warnings.length} issue${warnings.length > 1 ? 's' : ''} found`;
+        ? t('lab.quality.clear')
+        : t('lab.quality.issues', { count: warnings.length });
 
     return (
         <Card className={cn('animate-fade-in overflow-hidden border', summaryBg)}>
@@ -187,13 +190,13 @@ function DataQualitySection({ stats, experiment }: { stats: ExperimentResults['s
                 className="w-full flex items-center justify-between p-4 text-left"
             >
                 <div className="flex items-center gap-2.5">
-                    <AlertTriangle className={cn('h-4 w-4', summaryColor)} />
+                    <TriangleAlert className={cn('h-4 w-4', summaryColor)} />
                     <span className={cn('text-sm font-semibold', summaryColor)}>
-                        Data Quality: {summary}
+                        {t('lab.quality.title', { summary })}
                     </span>
                     {hasSequential && n1.sequentialBoundary!.canRejectNull && (
                         <span className="text-xs font-medium text-[var(--color-teal)] bg-[var(--color-teal)]/15 px-2 py-0.5 rounded-full">
-                            Early stopping possible
+                            {t('lab.quality.earlyStop')}
                         </span>
                     )}
                 </div>
@@ -228,13 +231,13 @@ function DataQualitySection({ stats, experiment }: { stats: ExperimentResults['s
                                 n1.sequentialBoundary!.canRejectNull ? 'bg-[var(--color-teal)]' : 'bg-[var(--color-violet)]'
                             )} />
                             <div>
-                                <span className="text-xs font-semibold text-[var(--text-primary)]">Interim analysis: </span>
+                                <span className="text-xs font-semibold text-[var(--text-primary)]">{t('lab.quality.interim')} </span>
                                 <span className="text-xs text-[var(--text-secondary)]">
                                     {n1.sequentialBoundary!.canRejectNull
-                                        ? 'Effect crossed the significance boundary. You may stop early.'
-                                        : `${(n1.sequentialBoundary!.dataFraction * 100).toFixed(0)}% of data collected. Continue gathering data.`
+                                        ? t('lab.quality.canStop')
+                                        : t('lab.quality.progress', { pct: (n1.sequentialBoundary!.dataFraction * 100).toFixed(0) })
                                     }
-                                    {n1.sequentialBoundary!.canStopForFutility && ' Effect is very small. Consider stopping for futility.'}
+                                    {n1.sequentialBoundary!.canStopForFutility && ` ${t('lab.quality.futility')}`}
                                 </span>
                             </div>
                         </div>
@@ -243,20 +246,20 @@ function DataQualitySection({ stats, experiment }: { stats: ExperimentResults['s
                     {/* Block analysis */}
                     {hasBlockAnalysis && (
                         <div className="pt-3 border-t border-[var(--color-border)]">
-                            <div className="text-xs font-semibold text-[var(--text-primary)] mb-2">Block Analysis</div>
+                            <div className="text-xs font-semibold text-[var(--text-primary)] mb-2">{t('lab.quality.blockTitle')}</div>
                             <div className="grid grid-cols-3 gap-3 text-xs">
                                 <div>
-                                    <div className="text-[var(--text-tertiary)]">Blocks</div>
+                                    <div className="text-[var(--text-tertiary)]">{t('lab.quality.blocks')}</div>
                                     <div className="font-bold text-[var(--text-primary)]">{n1.blockAnalysis!.nBlocks}</div>
                                 </div>
                                 <div>
-                                    <div className="text-[var(--text-tertiary)]">Mean diff</div>
+                                    <div className="text-[var(--text-tertiary)]">{t('lab.quality.meanDiff')}</div>
                                     <div className="font-bold text-[var(--text-primary)]">{n1.blockAnalysis!.meanBlockDiff.toFixed(2)}</div>
                                 </div>
                                 <div>
-                                    <div className="text-[var(--text-tertiary)]">Block p-value</div>
+                                    <div className="text-[var(--text-tertiary)]">{t('lab.quality.blockP')}</div>
                                     <div className="font-bold text-[var(--text-primary)]">
-                                        {n1.blockAnalysis!.tTest ? n1.blockAnalysis!.tTest.pValue.toFixed(3) : 'N/A'}
+                                        {n1.blockAnalysis!.tTest ? n1.blockAnalysis!.tTest.pValue.toFixed(3) : t('lab.shared.na')}
                                     </div>
                                 </div>
                             </div>
@@ -272,6 +275,8 @@ function DataQualitySection({ stats, experiment }: { stats: ExperimentResults['s
 }
 
 export default function ExperimentDetailsPage({ params }: { params: Promise<{ id: string }> }) {
+    const t = useT();
+    const toast = useOptionalToast();
     const { id } = use(params);
     const router = useRouter();
     const [lifecycleError, setLifecycleError] = useState('');
@@ -295,17 +300,17 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ status: newStatus }),
             });
-            if (!response.ok) { const payload = await response.json(); throw new Error(payload.error || 'Failed to update experiment'); }
+            if (!response.ok) { const payload = await response.json(); throw new Error(payload.error || t('lab.detail.updateError')); }
             mutate();
         } catch (err) {
-            setLifecycleError(err instanceof Error ? err.message : 'Failed to update experiment');
+            setLifecycleError(err instanceof Error ? err.message : t('lab.detail.updateError'));
         }
     };
 
     if (isLoading) {
         return (
             <div className="flex items-center justify-center min-h-[400px]">
-                <Loader2 className="h-8 w-8 animate-spin text-[var(--color-violet)]" />
+                <LoaderCircle className="h-8 w-8 animate-spin text-[var(--color-violet)]" />
             </div>
         );
     }
@@ -313,9 +318,9 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
     if (error || !results) {
         return (
             <Card className="p-8 text-center">
-                <p className="text-[var(--color-coral)] mb-4">Failed to load experiment results</p>
+                <p className="text-[var(--color-coral)] mb-4">{t('lab.detail.loadError')}</p>
                 <Button variant="secondary" onClick={() => router.back()}>
-                    Go Back
+                    {t('lab.detail.goBack')}
                 </Button>
             </Card>
         );
@@ -331,7 +336,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
             <div className="space-y-6">
                 {/* Header */}
                 <div className="flex items-center gap-4 min-w-0">
-                    <Button variant="ghost" size="sm" aria-label="Back to Lab" onClick={() => router.push('/lab')}>
+                    <Button variant="ghost" size="sm" aria-label={t('lab.common.backToLab')} onClick={() => router.push('/lab')}>
                         <ArrowLeft className="h-4 w-4" />
                     </Button>
                     <div className="flex items-center gap-3 min-w-0">
@@ -343,7 +348,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                                 {experiment.name}
                             </h1>
                             <span className="px-2 py-0.5 text-xs rounded-full bg-[var(--color-violet)]/15 text-[var(--color-violet)] ">
-                                In Progress
+                                {t('lab.detail.inProgress')}
                             </span>
                         </div>
                     </div>
@@ -355,14 +360,14 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                 <Card className="p-6 border border-[var(--color-amber)]/40 bg-[var(--color-amber)]/10 paper-lift">
                     <div className="flex items-start gap-4">
                         <div className="p-3 rounded-full bg-[var(--color-amber)]/15 ">
-                            <AlertTriangle className="h-6 w-6 text-[var(--color-amber)] " />
+                            <TriangleAlert className="h-6 w-6 text-[var(--color-amber)] " />
                         </div>
                         <div>
                             <h2 className="text-lg font-semibold text-[var(--color-amber)] ">
-                                Results Locked Until Completion
+                                {t('lab.detail.lockedTitle')}
                             </h2>
                             <p className="text-sm text-[var(--color-amber)] mt-1">
-                                {results.message || 'To maintain scientific rigor, statistical results are hidden while the experiment is active. This prevents peeking bias which can invalidate your N=1 study.'}
+                                {results.message || t('lab.detail.lockedBody')}
                             </p>
                         </div>
                     </div>
@@ -371,32 +376,32 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                 {/* Progress Card */}
                 <Card className="p-6 paper-lift shadow-[var(--shadow-card)]">
                     <h3 className="text-lg font-semibold font-display text-[var(--text-primary)] mb-4">
-                        Experiment Progress
+                        {t('lab.detail.progressTitle')}
                     </h3>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div className="text-center p-4 rounded-[var(--radius-card)] bg-[var(--bg-secondary)]">
                             <div className="text-2xl font-bold text-[var(--text-primary)]">
                                 {results.progress?.loggedDays || 0}
                             </div>
-                            <div className="text-xs text-[var(--text-tertiary)]">Days Logged</div>
+                            <div className="text-xs text-[var(--text-tertiary)]">{t('lab.detail.daysLogged')}</div>
                         </div>
                         <div className="text-center p-4 rounded-[var(--radius-card)] bg-[var(--bg-secondary)]">
                             <div className="text-2xl font-bold text-[var(--text-primary)]">
                                 {results.progress?.totalDays || 0}
                             </div>
-                            <div className="text-xs text-[var(--text-tertiary)]">Total Days</div>
+                            <div className="text-xs text-[var(--text-tertiary)]">{t('lab.shared.totalDays')}</div>
                         </div>
                         <div className="text-center p-4 rounded-[var(--radius-card)] bg-[var(--bg-secondary)]">
                             <div className="text-2xl font-bold text-[var(--color-teal)]">
                                 {results.progress?.complianceRate || 0}%
                             </div>
-                            <div className="text-xs text-[var(--text-tertiary)]">Compliance</div>
+                            <div className="text-xs text-[var(--text-tertiary)]">{t('lab.detail.compliance')}</div>
                         </div>
                         <div className="text-center p-4 rounded-[var(--radius-card)] bg-[var(--bg-secondary)]">
                             <div className="text-2xl font-bold text-[var(--color-violet)]">
                                 {results.progress?.daysRemaining || 0}
                             </div>
-                            <div className="text-xs text-[var(--text-tertiary)]">Days Left</div>
+                            <div className="text-xs text-[var(--text-tertiary)]">{t('lab.detail.daysLeft')}</div>
                         </div>
                     </div>
 
@@ -404,7 +409,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                     <div className="mt-4">
                         <div className="h-2 bg-[var(--bg-tertiary)] rounded-full overflow-hidden">
                             <div
-                                className="h-full bg-[var(--color-violet)] transition-all duration-300"
+                                className="h-full bg-[var(--color-violet)] transition-[width] duration-300 ease-out"
                                 style={{ width: `${results.progress?.complianceRate || 0}%` }}
                             />
                         </div>
@@ -412,10 +417,10 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                 </Card>
 
                 <div className="text-center">
-                    <Button onClick={() => handleStatusChange('COMPLETED')} className="mb-3">Complete and freeze results</Button>
-                    <p className="mb-4 text-xs text-[var(--color-text-secondary)]">Completion is final. Later tracker edits will not change the frozen research record.</p>
+                    <Button onClick={() => handleStatusChange('COMPLETED')} className="mb-3">{t('lab.detail.complete')}</Button>
+                    <p className="mb-4 text-xs text-[var(--color-text-secondary)]">{t('lab.detail.completeNote')}</p>
                     <Button variant="secondary" onClick={() => router.push('/dashboard')}>
-                        Return to Dashboard
+                        {t('lab.detail.returnDashboard')}
                     </Button>
                 </div>
             </div>
@@ -427,9 +432,9 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
     if (!stats || !independent || !dependent || !chartData) {
         return (
             <Card className="p-8 text-center">
-                <p className="text-[var(--color-coral)] mb-4">Incomplete experiment data</p>
+                <p className="text-[var(--color-coral)] mb-4">{t('lab.detail.incomplete')}</p>
                 <Button variant="secondary" onClick={() => router.back()}>
-                    Go Back
+                    {t('lab.detail.goBack')}
                 </Button>
             </Card>
         );
@@ -437,13 +442,19 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
 
     // One call, one reading: the verdict is what the screen leads with, the
     // numbers below are the evidence for it.
+    const effectLabel = (label: string) => ({
+        Negligible: t('lab.detail.effectNegligible'),
+        Small: t('lab.detail.effectSmall'),
+        Medium: t('lab.detail.effectMedium'),
+        Large: t('lab.detail.effectLarge'),
+    } as Record<string, string>)[label] ?? label;
     const conditionLabels = stats.conditionLabels ?? [];
     const verdict = experimentVerdict({
         outcome: dependent.name,
         // "the Caffeine days", not "the Sleep days": name the change, then its two arms.
         change: conditionLabels.length === 2
-            ? `${conditionLabels[0]} and ${conditionLabels[1]}`
-            : `${independent.name} days`,
+            ? t('lab.detail.verdictChangeTwo', { a: conditionLabels[0], b: conditionLabels[1] })
+            : t('lab.detail.verdictChangeOne', { name: independent.name }),
         daysA: stats.n1?.nA ?? 0,
         daysB: stats.n1?.nB ?? 0,
         effectSize: stats.n1?.effectSize ?? null,
@@ -458,7 +469,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
             {/* Header */}
             <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex items-center gap-4 min-w-0 flex-1 basis-64">
-                    <Button variant="ghost" size="sm" aria-label="Back to Lab" onClick={() => router.push('/lab')}>
+                    <Button variant="ghost" size="sm" aria-label={t('lab.common.backToLab')} onClick={() => router.push('/lab')}>
                         <ArrowLeft className="h-4 w-4" />
                     </Button>
                     <div className="flex items-center gap-3 min-w-0">
@@ -499,10 +510,10 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                             a.download = `${experiment.name.replace(/\s+/g, '_')}_data.csv`;
                             a.click();
                         }}
-                        className="gap-2 text-[var(--text-secondary)]" title="Export Raw Data"
+                        className="gap-2 text-[var(--text-secondary)]" title={t('lab.detail.exportRawTitle')}
                     >
                         <Download className="h-4 w-4" />
-                        <span className="hidden sm:inline">Export CSV</span>
+                        <span className="hidden sm:inline">{t('lab.detail.exportCsv')}</span>
                     </Button>
 
                     <Button
@@ -510,14 +521,14 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                         className="gap-2 text-[var(--color-violet)] hover:text-[var(--color-violet)] hover:bg-[var(--color-violet)]/10"
                         onClick={async () => {
                             if (experiment.status === 'ACTIVE' || experiment.status === 'PLANNING') {
-                                alert('Audit reports are available after your experiment completes. This ensures results aren\'t biased by early analysis.');
+                                toast?.info(t('lab.detail.auditLocked'));
                                 return;
                             }
                             try {
                                 const res = await fetch(`/api/experiments/${experiment.id}/audit`);
                                 if (!res.ok) {
-                                    const data = await res.json();
-                                    alert(data.message || 'Failed to generate audit report');
+                                    const data = await res.json().catch(() => null);
+                                    toast?.error(typeof data?.message === 'string' ? data.message : t('lab.detail.auditError'));
                                     return;
                                 }
                                 const auditData = await res.json();
@@ -529,26 +540,26 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                                 a.click();
                             } catch (err) {
                                 console.error('Failed to export audit:', err);
-                                alert('Failed to generate audit report');
+                                toast?.error(t('lab.detail.auditError'));
                             }
                         }}
-                        title="Export comprehensive audit report for transparency and reproducibility"
+                        title={t('lab.detail.auditTitle')}
                     >
                         <ShieldCheck className="h-4 w-4" />
-                        <span className="hidden sm:inline">Export Audit</span>
+                        <span className="hidden sm:inline">{t('lab.detail.exportAudit')}</span>
                     </Button>
 
                     {experiment.status === 'PLANNING' && (
                         <Button onClick={() => handleStatusChange('ACTIVE')} className="gap-2">
                             <Play className="h-4 w-4" />
-                            Start Experiment
+                            {t('lab.detail.start')}
                         </Button>
                     )}
                     {experiment.status === 'ACTIVE' && (
                         <Button
                             variant="ghost"
                             onClick={() => {
-                                const reason = prompt('Why are you dropping out of this experiment?');
+                                const reason = prompt(t('lab.detail.dropPrompt'));
                                 if (reason) {
                                     handleStatusChange('ARCHIVED');
                                 }
@@ -556,7 +567,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                             className="gap-2 text-[var(--color-coral)] hover:text-[var(--color-coral)] hover:bg-[var(--color-coral)]/10"
                         >
                             <Archive className="h-4 w-4" />
-                            Drop Out
+                            {t('lab.detail.dropOut')}
                         </Button>
                     )}
                     {experiment.status !== 'ARCHIVED' && experiment.status !== 'ACTIVE' && (
@@ -578,7 +589,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                     stats.n1 ? 'bg-[var(--color-bg-card)]' : 'bg-[var(--color-bg-subtle)]/60'
                 )}
             >
-                <p className="label-mono mb-2 text-[var(--text-tertiary)]">What this shows</p>
+                <p className="label-mono mb-2 text-[var(--text-tertiary)]">{t('lab.detail.verdictLabel')}</p>
                 <h2 className="font-display text-2xl font-semibold leading-tight text-[var(--text-primary)] mb-2">
                     {verdict.headline}
                 </h2>
@@ -599,7 +610,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                             {/* Not a second headline: the verdict above is the reading. This is
                                 the engine's own summary of the same numbers, so it is labelled
                                 as detail and cannot argue with the verdict at a glance. */}
-                            <p className="label-mono mb-1 text-[var(--text-tertiary)]">What the numbers say</p>
+                            <p className="label-mono mb-1 text-[var(--text-tertiary)]">{t('lab.detail.numbersLabel')}</p>
                             <p className="text-base font-semibold text-[var(--text-primary)] mb-2">
                                 {stats.interpretation.headline}
                             </p>
@@ -621,7 +632,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                             {stats.interpretation.nextSteps.length > 0 && (
                                 <div className="mb-4">
                                     <div className="text-xs font-semibold text-[var(--text-tertiary)] mb-2">
-                                        What to do next
+                                        {t('lab.detail.nextSteps')}
                                     </div>
                                     <ul className="space-y-1">
                                         {stats.interpretation.nextSteps.map((step, i) => (
@@ -641,7 +652,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                                         className={cn(buttonVariants({ size: 'sm' }), "gap-2")}
                                     >
                                         <FlaskConical className="h-4 w-4" />
-                                        Start Follow-up Experiment
+                                        {t('lab.detail.followUp')}
                                     </Link>
                                     <Button
                                         variant="ghost"
@@ -650,36 +661,36 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                                         disabled={sharing}
                                         onClick={async () => {
                                             let slug = experiment.isPublic ? experiment.slug : null;
-                                            if (!slug && !confirm('Publish these results publicly? Anyone with the link can view the experiment title, plan, dates, condition summaries and results. Public copies may remain after you stop sharing.')) return;
+                                            if (!slug && !confirm(t('lab.detail.publishConfirm'))) return;
                                             setSharing(true); setShareMessage('');
                                             try {
                                                 if (!slug) {
                                                     const response = await fetch(`/api/experiments/${id}/sharing`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isPublic: true, confirm: true }) });
                                                     const result = await response.json();
-                                                    if (!response.ok) throw new Error(result.error || 'Could not enable public sharing');
+                                                    if (!response.ok) throw new Error(result.error || t('lab.detail.shareEnableError'));
                                                     slug = result.slug;
                                                     await mutate();
                                                 }
                                                 const url = new URL(`/share/${encodeURIComponent(slug!)}`, window.location.origin).href;
                                                 if (navigator.share) await navigator.share({ title: experiment.name, url });
-                                                else { await navigator.clipboard.writeText(url); setShareMessage('Public results link copied.'); }
+                                                else { await navigator.clipboard.writeText(url); setShareMessage(t('lab.detail.shareCopied')); }
                                             } catch (error) {
-                                                if (!(error instanceof DOMException && error.name === 'AbortError')) setShareMessage(error instanceof Error ? error.message : 'Could not share results');
+                                                if (!(error instanceof DOMException && error.name === 'AbortError')) setShareMessage(error instanceof Error ? error.message : t('lab.detail.shareError'));
                                             } finally { setSharing(false); }
                                         }}
                                     >
                                         <TrendingUp className="h-4 w-4" />
-                                        {experiment.isPublic ? 'Share public results' : 'Enable public sharing'}
+                                        {experiment.isPublic ? t('lab.detail.shareResults') : t('lab.detail.enableSharing')}
                                     </Button>
                                     {experiment.isPublic && <Button variant="ghost" size="sm" disabled={sharing} onClick={async () => {
                                         setSharing(true); setShareMessage('');
                                         try {
                                             const response = await fetch(`/api/experiments/${id}/sharing`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ isPublic: false }) });
-                                            if (!response.ok) throw new Error('Could not stop public sharing');
-                                            await mutate(); setShareMessage('Public sharing stopped. Existing copies cannot be recalled.');
-                                        } catch (error) { setShareMessage(error instanceof Error ? error.message : 'Could not stop sharing'); } finally { setSharing(false); }
-                                    }}>Stop public sharing</Button>}
-                                    {experiment.isPublic && experiment.slug && <Link className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'text-[var(--color-accent)]')} href={`/share/${encodeURIComponent(experiment.slug)}`} target="_blank" rel="noreferrer">View public results</Link>}
+                                            if (!response.ok) throw new Error(t('lab.detail.shareStopError'));
+                                            await mutate(); setShareMessage(t('lab.detail.shareStopped'));
+                                        } catch (error) { setShareMessage(error instanceof Error ? error.message : t('lab.detail.shareStopGeneric')); } finally { setSharing(false); }
+                                    }}>{t('lab.detail.stopSharing')}</Button>}
+                                    {experiment.isPublic && experiment.slug && <Link className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'text-[var(--color-accent)]')} href={`/share/${encodeURIComponent(experiment.slug)}`} target="_blank" rel="noreferrer">{t('lab.detail.viewPublic')}</Link>}
                                     {/* A5: the result as one image — question, days, verdict, number with its interval. */}
                                     {experiment.isPublic && experiment.slug && (
                                         <Button
@@ -689,7 +700,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                                             onClick={async () => {
                                                 try {
                                                     const response = await fetch(`/api/og/${encodeURIComponent(experiment.slug!)}`);
-                                                    if (!response.ok) throw new Error('Could not render the image');
+                                                    if (!response.ok) throw new Error(t('lab.detail.imageError'));
                                                     const blob = await response.blob();
                                                     const href = URL.createObjectURL(blob);
                                                     const link = document.createElement('a');
@@ -699,14 +710,14 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                                                     link.click();
                                                     link.remove();
                                                     URL.revokeObjectURL(href);
-                                                    setShareMessage('Result image saved.');
+                                                    setShareMessage(t('lab.detail.imageSaved'));
                                                 } catch (error) {
-                                                    setShareMessage(error instanceof Error ? error.message : 'Could not render the image');
+                                                    setShareMessage(error instanceof Error ? error.message : t('lab.detail.imageError'));
                                                 }
                                             }}
                                         >
                                             <Download className="h-4 w-4" />
-                                            Save image
+                                            {t('lab.detail.saveImage')}
                                         </Button>
                                     )}
                                     {shareMessage && <p className="w-full text-sm text-[var(--text-secondary)]" role="status">{shareMessage}</p>}
@@ -722,7 +733,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                 <Card className="p-6 border-l-4 border-l-[var(--color-violet)] bg-[var(--color-violet)]/10 animate-fade-in">
                     <div className="flex items-center gap-3 mb-4">
                         <FlaskConical className="h-5 w-5 text-[var(--color-violet)] shrink-0" />
-                        <h3 className="text-sm font-semibold text-[var(--text-primary)]">Multi-Arm Analysis ({stats.multiArm.nConditions} Conditions)</h3>
+                        <h3 className="text-sm font-semibold text-[var(--text-primary)]">{t('lab.detail.multiArmTitle', { count: stats.multiArm.nConditions })}</h3>
                     </div>
 
                     {/* Condition Summary */}
@@ -741,7 +752,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                     {/* Kruskal-Wallis Test */}
                     {stats.multiArm.kruskalWallis && (
                         <div className="p-3 rounded-[var(--radius-card)] bg-[var(--bg-secondary)] mb-3">
-                            <div className="text-sm font-medium text-[var(--text-primary)] mb-1">Kruskal-Wallis Test</div>
+                            <div className="text-sm font-medium text-[var(--text-primary)] mb-1">{t('lab.detail.kruskal')}</div>
                             <div className="text-sm text-[var(--text-secondary)]">
                                 H = {stats.multiArm.kruskalWallis.H.toFixed(2)}, p = {stats.multiArm.kruskalWallis.pValue.toFixed(4)}
                                 <span className={cn('ml-2 px-2 py-0.5 rounded-full text-xs',
@@ -749,7 +760,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                                         ? 'bg-[var(--color-teal)]/15 text-[var(--color-teal)] '
                                         : 'bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] '
                                 )}>
-                                    {stats.multiArm.kruskalWallis.significant ? 'Significant' : 'Not Significant'}
+                                    {stats.multiArm.kruskalWallis.significant ? t('lab.detail.significant') : t('lab.detail.notSignificant')}
                                 </span>
                             </div>
                         </div>
@@ -758,7 +769,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                     {/* Pairwise Comparisons */}
                     {stats.multiArm.pairwiseComparisons.length > 0 && (
                         <div className="text-sm">
-                            <div className="font-medium text-[var(--text-primary)] mb-1">Pairwise Comparisons (Bonferroni)</div>
+                            <div className="font-medium text-[var(--text-primary)] mb-1">{t('lab.detail.pairwise')}</div>
                             <div className="space-y-1">
                                 {stats.multiArm.pairwiseComparisons.map((pc, i) => (
                                     <div key={i} className="text-[var(--text-secondary)] text-xs">
@@ -773,11 +784,11 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                     {/* Dose-Response */}
                     {stats.multiArm.doseResponse && (
                         <div className="mt-3 p-3 rounded-[var(--radius-card)] bg-[var(--color-violet)]/10 ">
-                            <div className="text-sm font-medium text-[var(--text-primary)] mb-1">Dose-Response Regression</div>
+                            <div className="text-sm font-medium text-[var(--text-primary)] mb-1">{t('lab.detail.doseResponse')}</div>
                             <div className="text-sm text-[var(--text-secondary)]">
-                                Slope: {stats.multiArm.doseResponse.slope.toFixed(3)}, R² = {stats.multiArm.doseResponse.r2.toFixed(3)}
+                                {t('lab.detail.slopeValue', { value: stats.multiArm.doseResponse.slope.toFixed(3) })}, R² = {stats.multiArm.doseResponse.r2.toFixed(3)}
                                 {stats.multiArm.doseResponse.optimalDose && (
-                                    <span className="ml-2 text-[var(--color-violet)]">Optimal dose: {stats.multiArm.doseResponse.optimalDose}</span>
+                                    <span className="ml-2 text-[var(--color-violet)]">{t('lab.detail.optimalDose', { dose: stats.multiArm.doseResponse.optimalDose })}</span>
                                 )}
                             </div>
                         </div>
@@ -791,9 +802,9 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                     <div className="flex items-center gap-3">
                         <FlaskConical className="h-5 w-5 text-[var(--color-violet)] shrink-0" />
                         <div>
-                            <h3 className="text-sm font-semibold text-[var(--text-primary)]">Multi-arm analysis</h3>
+                            <h3 className="text-sm font-semibold text-[var(--text-primary)]">{t('lab.detail.multiArmPendingTitle')}</h3>
                             <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-                                Your {stats.conditionLabels?.length ?? 3}+ condition experiment analysis is processing.
+                                {t('lab.detail.multiArmPendingBody', { count: stats.conditionLabels?.length ?? 3 })}
                             </p>
                         </div>
                     </div>
@@ -810,13 +821,13 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                         </div>
                         <div className="space-y-1">
                             <h3 className="text-[11px] font-bold text-[var(--text-tertiary)]">
-                                Probability of Effect
+                                {t('lab.detail.probabilityTitle')}
                             </h3>
                             <div className="text-4xl font-black text-[var(--color-violet)] font-display tracking-tight">
                                 {(stats.n1.bayesian.probabilityOfEffect * 100).toFixed(1)}%
                             </div>
                             <p className="text-xs text-[var(--text-tertiary)]">
-                                Posterior probability of a positive outcome difference under this model
+                                {t('lab.detail.probabilityBody')}
                             </p>
                         </div>
                         <div className="pt-2">
@@ -833,17 +844,17 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                     <Card className="p-6 space-y-4 border border-[var(--color-violet)]/40 border-b-4 border-b-[var(--color-violet)]  paper-lift">
                         <div className="space-y-1">
                             <h3 className="text-[11px] font-bold text-[var(--text-tertiary)]">
-                                Effect Size (d)
+                                {t('lab.detail.effectSizeTitle')}
                             </h3>
                             <div className="text-4xl font-black text-[var(--color-violet)] font-display tracking-tight">
                                 {stats.n1.effectSize.toFixed(2)}
                             </div>
                             <p className="text-xs text-[var(--text-tertiary)]">
-                                {Math.abs(stats.n1.effectSize) >= 0.8 ? 'Large' : Math.abs(stats.n1.effectSize) >= 0.5 ? 'Medium' : Math.abs(stats.n1.effectSize) >= 0.2 ? 'Small' : 'Negligible'} standardized difference
+                                {t('lab.detail.standardizedDifference', { size: Math.abs(stats.n1.effectSize) >= 0.8 ? t('lab.detail.effectLarge') : Math.abs(stats.n1.effectSize) >= 0.5 ? t('lab.detail.effectMedium') : Math.abs(stats.n1.effectSize) >= 0.2 ? t('lab.detail.effectSmall') : t('lab.detail.effectNegligible') })}
                             </p>
                         </div>
                         <div className="text-xs font-medium text-[var(--color-violet)] bg-[var(--color-violet)]/10 px-2 py-1 rounded inline-block">
-                            Outcome difference: {stats.n1.bayesian.credibleInterval[0].toFixed(2)} to {stats.n1.bayesian.credibleInterval[1].toFixed(2)} {dependent.unit} (95% credible interval)
+                            {t('lab.detail.outcomeDifference', { from: stats.n1.bayesian.credibleInterval[0].toFixed(2), to: stats.n1.bayesian.credibleInterval[1].toFixed(2), unit: dependent.unit })}
                         </div>
                     </Card>
 
@@ -851,25 +862,25 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                     <Card className="p-6 space-y-4 border border-[var(--color-teal)]/40 border-b-4 border-b-[var(--color-teal)]  paper-lift">
                         <div className="space-y-3">
                             <h3 className="text-[11px] font-bold text-[var(--text-tertiary)]">
-                                Condition Averages
+                                {t('lab.detail.conditionAverages')}
                             </h3>
                             <div className="space-y-2">
                                 <div className="flex justify-between items-center">
                                     <span className="text-sm font-medium text-[var(--text-secondary)] underline decoration-dotted decoration-[var(--border-color)]">
-                                        {experiment.isBlind ? 'Condition 2' : (stats.conditionLabels?.[1] ?? 'Target/On')} (n={stats.n1.nB})
+                                        {experiment.isBlind ? t('lab.shared.condition', { count: 2 }) : (stats.conditionLabels?.[1] ?? t('lab.detail.targetOn'))} (n={stats.n1.nB})
                                     </span>
                                     <span className="text-lg font-bold font-display text-[var(--text-primary)] tracking-tight">{stats.n1.conditionBMean.toFixed(2)} <span className="text-sm font-normal text-[var(--text-tertiary)]">{dependent.unit}</span></span>
                                 </div>
                                 <div className="flex justify-between items-center">
                                     <span className="text-sm font-medium text-[var(--text-secondary)] underline decoration-dotted decoration-[var(--border-color)]">
-                                        {experiment.isBlind ? 'Condition 1' : (stats.conditionLabels?.[0] ?? 'Baseline/Off')} (n={stats.n1.nA})
+                                        {experiment.isBlind ? t('lab.shared.condition', { count: 1 }) : (stats.conditionLabels?.[0] ?? t('lab.detail.baselineOff'))} (n={stats.n1.nA})
                                     </span>
                                     <span className="text-lg font-bold font-display text-[var(--text-primary)] tracking-tight">{stats.n1.conditionAMean.toFixed(2)} <span className="text-sm font-normal text-[var(--text-tertiary)]">{dependent.unit}</span></span>
                                 </div>
                             </div>
                             <div className="flex items-center gap-2 pt-1">
                                 <span className="text-xs font-medium text-[var(--color-teal)] bg-[var(--color-teal)]/10 px-2 py-0.5 rounded">
-                                    {stats.n1.effectLabel} effect
+                                    {t('lab.detail.effectLabelSuffix', { label: effectLabel(stats.n1.effectLabel) })}
                                 </span>
                                 {stats.n1.tTest && (
                                     <span className={cn(
@@ -879,12 +890,12 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
                                             : 'text-[var(--color-text-secondary)] bg-[var(--color-bg-subtle)]'
                                     )}>
                                         p = {stats.n1.tTest.pValue.toFixed(3)}
-                                        <InfoTooltip text={`Under the null hypothesis and this test's assumptions, p is the probability of a result at least as extreme as observed. It is not the probability that the finding is random or that the hypothesis is true. Your p = ${stats.n1.tTest.pValue.toFixed(3)} ${stats.n1.tTest.significant ? 'crosses' : 'does not cross'} the 0.05 threshold.`} />
+                                        <InfoTooltip text={t('lab.detail.pTooltip', { p: stats.n1.tTest.pValue.toFixed(3), crosses: stats.n1.tTest.significant ? t('lab.detail.crosses') : t('lab.detail.doesNotCross') })} />
                                     </span>
                                 )}
                             </div>
                             <div className="pt-1 text-[10px] text-[var(--text-tertiary)]">
-                                * Excluding washout/adaptation days
+                                {t('lab.detail.washoutExcluded')}
                             </div>
                         </div>
                     </Card>
@@ -897,17 +908,17 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
             {/* Chart */}
             <Card className="p-6 shadow-[var(--shadow-card)] paper-lift">
                 <h2 className="text-lg font-semibold font-display text-[var(--text-primary)] mb-4">
-                    Correlation Analysis
+                    {t('lab.detail.correlationTitle')}
                 </h2>
 
                 {stats.loggedDays < 3 ? (
                     <div className="py-12 text-center">
                         <FlaskConical className="h-12 w-12 mx-auto text-[var(--color-text-tertiary)] mb-4" />
                         <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2">
-                            Not enough data yet
+                            {t('lab.detail.notEnoughTitle')}
                         </h3>
                         <p className="text-[var(--text-secondary)]">
-                            Log at least 3 days of both variables to see correlation results.
+                            {t('lab.detail.notEnoughBody')}
                         </p>
                     </div>
                 ) : (
@@ -928,8 +939,7 @@ export default function ExperimentDetailsPage({ params }: { params: Promise<{ id
 
             {/* Correlation Disclaimer */}
             <div className="p-4 rounded-[var(--radius-card)] bg-[var(--color-violet)]/10 border border-[var(--color-violet)]/40 text-sm text-[var(--color-violet)]">
-                ℹ️ <strong>Remember:</strong> Correlation ≠ Causation. This tool shows patterns, not proof.
-                Other factors may influence both variables independently.
+                ℹ️ <strong>{t('lab.detail.disclaimerStrong')}</strong> {t('lab.detail.disclaimerBody')}
             </div>
         </div >
     );

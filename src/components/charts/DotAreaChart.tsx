@@ -76,10 +76,15 @@ interface DotAreaChartProps {
 const PITCH = 8;
 const DOT = 4;
 const BONE = '242, 241, 238';
-const AXIS = 'rgba(242, 241, 238, 0.18)';
-const LEADER = 'rgba(242, 241, 238, 0.28)';
-const MUTED = '#8e8d8b';
-const BRIGHT = '#f2f1ee';
+const LIGHT_SERIES: Record<string, string> = {
+    '242, 241, 238': '24, 33, 43',
+    '157, 159, 255': '67, 56, 202',
+    '94, 211, 181': '0, 107, 92',
+};
+const AXIS = 'var(--color-chart-axis)';
+const LEADER = 'var(--color-chart-leader)';
+const MUTED = 'var(--color-text-tertiary)';
+const BRIGHT = 'var(--color-text-primary)';
 const MONO = 'var(--font-geist-mono), ui-monospace, monospace';
 
 function useWidth<T extends HTMLElement>() {
@@ -116,6 +121,20 @@ export function DotAreaChart({
 }: DotAreaChartProps) {
     const [container, width] = useWidth<HTMLDivElement>();
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const [lightTheme, setLightTheme] = useState(false);
+
+    useLayoutEffect(() => {
+        const media = window.matchMedia('(prefers-color-scheme: light)');
+        const update = () => {
+            const theme = document.documentElement.dataset.theme;
+            setLightTheme(theme === 'LIGHT' || (theme !== 'DARK' && media.matches));
+        };
+        update();
+        media.addEventListener('change', update);
+        const observer = new MutationObserver(update);
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+        return () => { media.removeEventListener('change', update); observer.disconnect(); };
+    }, []);
 
     const narrow = width > 0 && width < 520;
 
@@ -193,7 +212,7 @@ export function DotAreaChart({
         const pxPerUnit = plotHeight / ceiling;
 
         // The empty grid first, so an untouched range still looks like paper.
-        context.fillStyle = `rgba(${BONE}, 0.022)`;
+        context.fillStyle = lightTheme ? 'rgba(24, 33, 43, 0.07)' : `rgba(${BONE}, 0.022)`;
         for (let yHeight = 0; yHeight <= plotHeight; yHeight += PITCH) {
             for (let x = layout.left; x <= layout.left + layout.plotWidth; x += PITCH) {
                 context.fillRect(x, bottom - yHeight - DOT, DOT, DOT);
@@ -212,7 +231,8 @@ export function DotAreaChart({
                 const owner = column.layers.find((layer) => yHeight <= layer.to * pxPerUnit) ?? column.layers[column.layers.length - 1];
                 if (!owner) continue;
                 const alpha = cellAlpha(yHeight, total);
-                context.fillStyle = `rgba(${owner.color}, ${alpha.toFixed(3)})`;
+                const color = lightTheme ? (LIGHT_SERIES[owner.color] ?? owner.color) : owner.color;
+                context.fillStyle = `rgba(${color}, ${alpha.toFixed(3)})`;
                 context.fillRect(px, bottom - yHeight - DOT, DOT, DOT);
             }
 
@@ -221,11 +241,12 @@ export function DotAreaChart({
             for (const layer of column.layers) {
                 const edgeHeight = Math.min(total, layer.to * pxPerUnit);
                 if (!layer.edge || edgeHeight <= 0 || edgeHeight >= total - PITCH) continue;
-                context.fillStyle = `rgba(${layer.color}, 0.16)`;
+                const color = lightTheme ? (LIGHT_SERIES[layer.color] ?? layer.color) : layer.color;
+                context.fillStyle = `rgba(${color}, 0.16)`;
                 context.fillRect(px, bottom - edgeHeight - DOT, DOT, DOT);
             }
         }
-    }, [ceiling, columns, height, layout, max, min, width]);
+    }, [ceiling, columns, height, layout, lightTheme, max, min, width]);
 
     const yOf = useCallback(
         (value: number) => layout.bottom - (value / ceiling) * layout.plotHeight,
@@ -247,7 +268,7 @@ export function DotAreaChart({
                                 y={yOf(rule.y)}
                                 width={1}
                                 height={1}
-                                fill="rgba(242, 241, 238, 0.22)"
+                                fill={LEADER}
                             />
                         ))}
                         {rule.label && (
@@ -267,7 +288,7 @@ export function DotAreaChart({
                             y1={layout.top}
                             x2={xOf(vertical.x)}
                             y2={layout.bottom}
-                            stroke={vertical.stroke ?? 'rgba(245, 181, 74, 0.22)'}
+                            stroke={vertical.stroke ?? 'var(--color-chart-now)'}
                             strokeWidth={1}
                         />
                     ))}
@@ -343,8 +364,8 @@ export function DotAreaChart({
                             cx={xOf(marker.x)}
                             cy={layout.bottom}
                             r={6}
-                            fill={marker.color ? `rgb(${marker.color})` : '#e6e4de'}
-                            stroke="rgba(18, 19, 22, 0.75)"
+                            fill={marker.color ? `rgb(${lightTheme ? (LIGHT_SERIES[marker.color] ?? marker.color) : marker.color})` : BRIGHT}
+                            stroke="var(--color-bg-app)"
                             strokeWidth={1.5}
                         />
                     ))}

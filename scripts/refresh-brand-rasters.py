@@ -10,9 +10,11 @@ from __future__ import annotations
 
 import base64
 import glob
+import sys
+from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 LOGO = Image.open(ROOT / "public/assets/logo.png").convert("RGBA")
@@ -36,21 +38,27 @@ def resized(size: int) -> Image.Image:
 
 def write_favicons() -> None:
     public = ROOT / "public"
+    # Carve only the browser tile; launcher and PWA assets keep their own masks.
+    mask = Image.new("L", (1024, 1024))
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, 1023, 1023), radius=225, fill=255)
+
+    def favicon(size: int) -> Image.Image:
+        img = resized(size)
+        img.putalpha(ImageChops.multiply(img.getchannel("A"), mask.resize(img.size, Image.Resampling.LANCZOS)))
+        return img
+
     for size, name in ((16, "favicon-16x16.png"), (32, "favicon-32x32.png"), (96, "favicon-96x96.png")):
-        save_png(resized(size).convert("RGB"), public / name)
-    icon16 = resized(16).convert("RGBA")
-    icon32 = resized(32).convert("RGBA")
-    icon48 = resized(48).convert("RGBA")
-    icon16.save(
+        save_png(favicon(size), public / name)
+    favicon(48).save(
         public / "favicon.ico",
         format="ICO",
         sizes=[(16, 16), (32, 32), (48, 48)],
-        append_images=[icon32, icon48],
+        append_images=[favicon(16), favicon(32)],
     )
-    embedded = resized(256).convert("RGB")
-    buffer = Path("/tmp/datalyst-favicon-embed.png")
+    embedded = favicon(256)
+    buffer = BytesIO()
     embedded.save(buffer, format="PNG", optimize=True)
-    encoded = base64.b64encode(buffer.read_bytes()).decode("ascii")
+    encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
     svg = (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Datalyst">'
         f'<image width="256" height="256" href="data:image/png;base64,{encoded}"/>'
@@ -175,7 +183,8 @@ def write_store_frames() -> None:
 
 if __name__ == "__main__":
     write_favicons()
-    write_chrome_icons()
-    write_splashes()
-    write_store_frames()
+    if "--favicons-only" not in sys.argv:
+        write_chrome_icons()
+        write_splashes()
+        write_store_frames()
     print("brand rasters refreshed")

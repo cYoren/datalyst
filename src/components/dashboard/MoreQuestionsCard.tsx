@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { moreQuestionsFor } from '@/lib/templates';
 import type { Habit } from '@/types';
+import { useT } from '@/i18n/client';
 
 /**
  * The rest of the pack, after the third day of check-ins (`ROADMAP.md` W1).
@@ -21,6 +22,7 @@ export function MoreQuestionsCard({
     habits: Habit[];
     loggingDays: number;
 }) {
+    const t = useT();
     if (loggingDays < 3) return null;
 
     const suggestion = moreQuestionsFor(
@@ -42,11 +44,10 @@ export function MoreQuestionsCard({
         >
             <span className="min-w-0">
                 <span className="block text-sm font-semibold text-[var(--text-primary)]">
-                    {suggestion.habitName} can say {count === 1 ? 'one more thing' : `${count} more things`}
+                    {t('dashboard.moreQuestions.title', { count, habit: suggestion.habitName })}
                 </span>
                 <span className="mt-1 block text-xs text-[var(--text-secondary)]">
-                    You skipped {suggestion.missing.join(', ')}. Three days in, adding {count === 1 ? 'it' : 'them'} gives the
-                    pattern something to compare.
+                    {t('dashboard.moreQuestions.body', { count, missing: suggestion.missing.join(', ') })}
                 </span>
             </span>
             <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-[var(--text-tertiary)] group-hover:text-[var(--color-accent)]" />

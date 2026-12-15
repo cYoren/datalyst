@@ -20,7 +20,7 @@ function parseSchedule(schedule: unknown): ScheduleData {
         return {};
     }
 }
-import { differenceInDays, startOfDay, subDays, format } from 'date-fns';
+import { differenceInDays, startOfDay, subDays, addDays, format } from 'date-fns';
 import { localDayIn } from '@/lib/logical-day';
 import { isSummedVariable } from '@/lib/dailyChart';
 
@@ -93,7 +93,7 @@ export class DashboardService {
                 source: null,
                 logicalDate: {
                     gte: startDate,
-                    lte: endDate,
+                    lt: addDays(endDate, 1),
                 },
             },
             select: {
@@ -221,12 +221,13 @@ export class DashboardService {
      */
     static async getWeeklySummary(userId: string) {
         const startDate = startOfDay(subDays(new Date(), 6));
+        const endExclusive = addDays(startOfDay(new Date()), 1);
 
         const entries = await prisma.habitEntry.findMany({
             where: {
                 userId,
                 source: null,
-                logicalDate: { gte: startDate },
+                logicalDate: { gte: startDate, lt: endExclusive },
             },
             include: {
                 subvariableEntries: true,

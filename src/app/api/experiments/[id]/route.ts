@@ -4,6 +4,8 @@ import { getAuthenticatedUser } from '@/lib/ensure-user';
 
 import { z } from 'zod';
 import { updateExperimentWithLock, ExperimentLifecycleError } from '@/services/attestation.service';
+import { idParamsSchema } from '@/lib/api-schemas';
+import { invalidInputResponse, parseJsonBody, parseRouteParams } from '@/lib/api-validation';
 
 const patchSchema = z.object({
     name: z.string().min(1).max(200).optional(), hypothesis: z.string().max(5000).nullable().optional(),
@@ -26,7 +28,9 @@ export async function GET(request: Request, { params }: RouteParams) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { id } = await params;
+        const parsedParams = await parseRouteParams(params, idParamsSchema);
+        if (!parsedParams.success) return invalidInputResponse(parsedParams.error);
+        const { id } = parsedParams.data;
 
         const experiment = await prisma.experiment.findFirst({
             where: { id, userId: user.id },
@@ -80,9 +84,11 @@ export async function PATCH(request: Request, { params }: RouteParams) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { id } = await params;
-        const parsed = patchSchema.safeParse(await request.json());
-        if (!parsed.success) return NextResponse.json({ error: 'Invalid experiment update; complete using the completion endpoint' }, { status: 400 });
+        const parsedParams = await parseRouteParams(params, idParamsSchema);
+        if (!parsedParams.success) return invalidInputResponse(parsedParams.error);
+        const { id } = parsedParams.data;
+        const parsed = await parseJsonBody(request, patchSchema);
+        if (!parsed.success) return invalidInputResponse(parsed.error);
         const updated = await updateExperimentWithLock(id, user.id, parsed.data);
 
         return NextResponse.json(updated);
@@ -104,7 +110,9 @@ export async function DELETE(request: Request, { params }: RouteParams) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { id } = await params;
+        const parsedParams = await parseRouteParams(params, idParamsSchema);
+        if (!parsedParams.success) return invalidInputResponse(parsedParams.error);
+        const { id } = parsedParams.data;
 
         // Verify ownership
         const existing = await prisma.experiment.findFirst({

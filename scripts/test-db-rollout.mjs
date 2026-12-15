@@ -32,8 +32,12 @@ try {
   run('createdb', ['-h', socket, '-p', port, '-U', 'datalyst_rollout', 'datalyst_rollout']);
   const config = path.join(temp, 'prisma.config.ts');
   const fixture = path.join(root, 'scripts/fixtures/legacy-schema-86f2192.prisma');
-  writeFileSync(config, `import {defineConfig} from ${JSON.stringify(path.join(root, 'node_modules/prisma/config.js'))}; export default defineConfig({schema:${JSON.stringify(fixture)},engine:'classic',datasource:{url:${JSON.stringify(env.DATABASE_URL)}}});\n`);
-  const baseline = run(process.execPath, [path.join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--config', config, '--from-empty', '--to-schema-datamodel', fixture, '--script']).stdout;
+  // The fixture is hash-pinned and still carries the datasource url Prisma 6 accepted, so the
+  // baseline diff reads a copy without it; Prisma 7 takes the url from the config file.
+  const diffSchema = path.join(temp, 'legacy-schema.prisma');
+  writeFileSync(diffSchema, readFileSync(fixture, 'utf8').replace(/^\s*url\s*=.*\n/m, ''));
+  writeFileSync(config, `import {defineConfig} from ${JSON.stringify(path.join(root, 'node_modules/prisma/config.js'))}; export default defineConfig({schema:${JSON.stringify(diffSchema)},engine:'classic',datasource:{url:${JSON.stringify(env.DATABASE_URL)}}});\n`);
+  const baseline = run(process.execPath, [path.join(root, 'node_modules/prisma/build/index.js'), 'migrate', 'diff', '--config', config, '--from-empty', '--to-schema', diffSchema, '--script']).stdout;
   sql(baseline); sql(readFileSync(path.join(root, 'scripts/fixtures/legacy-data.sql'), 'utf8'));
   const { files, manifest } = prepare();
   const legacy = catalog(readFileSync(fixture, 'utf8'));
@@ -70,7 +74,7 @@ try {
   sql('ALTER TABLE "ApiKey" DROP COLUMN scopes; ALTER TABLE "ApiKey" ADD COLUMN scopes text[] DEFAULT ARRAY[\'read\', \'write\']::text[]; UPDATE "ApiKey" SET scopes = NULL;');
   rejects(files['apply.sql'], /NULL API scopes/);
   sql('ALTER TABLE "ApiKey" DROP COLUMN scopes;');
-  // A failure at the end rolls back *all* five migrations, index drop and backfill.
+  // A failure at the end rolls back every migration, index drop and backfill.
   rejects(files['apply.sql'].replace('COMMIT;\n', 'SELECT 1/0;\nCOMMIT;\n'), /division by zero/);
   assert.equal(sql(`SELECT count(*) FROM information_schema.columns WHERE table_name='ApiKey' AND column_name='keyHash';`).stdout.trim(), '0');
   assert.equal(sql(`SELECT to_regclass('public."ApiKey_key_idx"') IS NOT NULL;`).stdout.trim(), 't');
@@ -92,17 +96,41 @@ try {
   sql('CREATE POLICY "unexpected browser policy" ON "ApiKey" FOR SELECT USING (true);');
   rejects(files['apply.sql'], /Unexpected policy/);
   sql('DROP POLICY "unexpected browser policy" ON "ApiKey"; DROP INDEX "ApiKey_keyHash_key"; CREATE INDEX "ApiKey_keyHash_key" ON "ApiKey" ("keyHash");');
-  rejects(files['apply.sql'], /Required unique index missing or incompatible/);
+  rejects(files['apply.sql'], /Required index missing or incompatible/);
   sql(`DROP INDEX "ApiKey_keyHash_key"; CREATE UNIQUE INDEX "ApiKey_keyHash_key" ON "ApiKey" ("keyHash", lower(id));
     INSERT INTO "ApiKey" (id,name,"userId","keyHash",prefix) SELECT 'expression-hash-duplicate','Synthetic duplicate',"userId","keyHash",prefix FROM "ApiKey" WHERE id='legacy-key';`);
   assert.equal(sql(`SELECT count(*) FROM "ApiKey" WHERE "keyHash"=(SELECT "keyHash" FROM "ApiKey" WHERE id='legacy-key');`).stdout.trim(), '2');
-  for (const check of ['verify.sql', 'apply.sql']) rejects(files[check], /Required unique index missing or incompatible/);
+  for (const check of ['verify.sql', 'apply.sql']) rejects(files[check], /Required index missing or incompatible/);
   sql(`DELETE FROM "ApiKey" WHERE id='expression-hash-duplicate'; DROP INDEX "ApiKey_keyHash_key";
     CREATE UNIQUE INDEX "ApiKey_keyHash_key" ON "ApiKey" ("keyHash") INCLUDE (id);`);
-  rejects(files['verify.sql'], /Required unique index missing or incompatible/);
+  rejects(files['verify.sql'], /Required index missing or incompatible/);
   sql('DROP INDEX "ApiKey_keyHash_key"; CREATE UNIQUE INDEX "ApiKey_keyHash_key" ON "ApiKey" ("keyHash"); ALTER TABLE "HealthImportConnection" DROP CONSTRAINT "HealthImportConnection_userId_fkey";');
-  rejects(files['apply.sql'], /Required validated cascading foreign key missing/);
+  rejects(files['apply.sql'], /Required validated foreign key missing or incompatible/);
   sql('ALTER TABLE "HealthImportConnection" ADD CONSTRAINT "HealthImportConnection_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"(id) ON DELETE CASCADE ON UPDATE CASCADE;');
+  // A previously created medication table must retain deletion and lookup guarantees.
+  sql('ALTER TABLE "Medication" DROP CONSTRAINT "Medication_userId_fkey"; ALTER TABLE "Medication" ADD CONSTRAINT "Medication_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"(id) ON DELETE NO ACTION;');
+  for (const check of ['verify.sql', 'apply.sql']) rejects(files[check], /Required validated foreign key missing or incompatible: Medication\.userId/);
+  sql('ALTER TABLE "Medication" DROP CONSTRAINT "Medication_userId_fkey"; ALTER TABLE "Medication" ADD CONSTRAINT "Medication_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"(id) ON DELETE CASCADE ON UPDATE CASCADE;');
+  sql('DROP INDEX "Medication_userId_archived_idx"; CREATE INDEX "Medication_userId_archived_idx" ON "Medication" ("archived", "userId");');
+  rejects(files['verify.sql'], /Required index missing or incompatible: Medication_userId_archived_idx/);
+  sql('DROP INDEX "Medication_userId_archived_idx"; CREATE INDEX "Medication_userId_archived_idx" ON "Medication" ("userId", "archived"); ALTER TABLE "Medication" DROP CONSTRAINT "Medication_pkey";');
+  rejects(files['verify.sql'], /Required primary key missing or incompatible: Medication/);
+  sql('ALTER TABLE "Medication" ADD CONSTRAINT "Medication_pkey" PRIMARY KEY (id);');
+  sql('ALTER TABLE "MedicationDose" DROP CONSTRAINT "MedicationDose_medicationId_userId_fkey"; ALTER TABLE "MedicationDose" ADD CONSTRAINT "MedicationDose_medicationId_userId_fkey" FOREIGN KEY ("medicationId", "userId") REFERENCES "Medication"(id, "userId") ON DELETE NO ACTION;');
+  for (const check of ['verify.sql', 'apply.sql']) rejects(files[check], /Required validated foreign key missing or incompatible: MedicationDose owner/);
+  sql('ALTER TABLE "MedicationDose" DROP CONSTRAINT "MedicationDose_medicationId_userId_fkey"; ALTER TABLE "MedicationDose" ADD CONSTRAINT "MedicationDose_medicationId_userId_fkey" FOREIGN KEY ("medicationId", "userId") REFERENCES "Medication"(id, "userId") ON DELETE CASCADE ON UPDATE CASCADE;');
+  sql('ALTER TABLE "MedicationDoseRevision" DROP CONSTRAINT "MedicationDoseRevision_doseId_fkey"; ALTER TABLE "MedicationDoseRevision" ADD CONSTRAINT "MedicationDoseRevision_doseId_fkey" FOREIGN KEY ("doseId") REFERENCES "MedicationDose"(id) ON DELETE NO ACTION;');
+  rejects(files['verify.sql'], /Required validated foreign key missing or incompatible: MedicationDoseRevision\.doseId/);
+  sql('ALTER TABLE "MedicationDoseRevision" DROP CONSTRAINT "MedicationDoseRevision_doseId_fkey"; ALTER TABLE "MedicationDoseRevision" ADD CONSTRAINT "MedicationDoseRevision_doseId_fkey" FOREIGN KEY ("doseId") REFERENCES "MedicationDose"(id) ON DELETE CASCADE ON UPDATE CASCADE;');
+  sql('DROP INDEX "MedicationDose_userId_requestId_key"; CREATE INDEX "MedicationDose_userId_requestId_key" ON "MedicationDose" ("userId", "requestId");');
+  rejects(files['verify.sql'], /Required index missing or incompatible: MedicationDose_userId_requestId_key/);
+  sql('DROP INDEX "MedicationDose_userId_requestId_key"; CREATE UNIQUE INDEX "MedicationDose_userId_requestId_key" ON "MedicationDose" ("userId", "requestId");');
+  sql('ALTER TABLE "CancelledDoseRequest" DROP CONSTRAINT "CancelledDoseRequest_pkey";');
+  rejects(files['verify.sql'], /Required primary key missing or incompatible: CancelledDoseRequest/);
+  sql('ALTER TABLE "CancelledDoseRequest" ADD CONSTRAINT "CancelledDoseRequest_pkey" PRIMARY KEY ("userId", "requestId");');
+  sql('GRANT SELECT ON "CancelledDoseRequest" TO anon;');
+  rejects(files['verify.sql'], /Browser privilege remains on CancelledDoseRequest/);
+  sql('REVOKE ALL ON "CancelledDoseRequest" FROM anon;');
   // Insert synthetic feature data before replay to prove it is also preserved.
   sql(`INSERT INTO "HealthImportConnection" (id,"userId",source) VALUES ('new-health','legacy-owner','apple_health');
     INSERT INTO "AiDailyUsage" (id,"userId",day,"reservedUsd") VALUES ('new-usage','legacy-owner','2026-10-08',0.01);
@@ -111,8 +139,13 @@ try {
     INSERT INTO "StudyParticipant" (id,"studyId","userId",pseudonym,"experimentId","outcomeHabitId","outcomeVariableId","interventionHabitId",assignments) VALUES ('new-participant','new-study','legacy-owner','P-synthetic','legacy-experiment','legacy-outcome','legacy-value','legacy-independent','[]');
     INSERT INTO "StudyConsent" (id,"participantId","protocolHash","consentText") VALUES ('new-consent','new-participant','synthetic-hash','Synthetic informed consent');
     INSERT INTO "ExperimentAttestation" (id,"experimentId",kind,mode,snapshot,"dataHash","updatedAt") VALUES ('new-proof','legacy-experiment','PREREG','offchain','{}','synthetic-hash','2026-01-01');
-    UPDATE "InsightsCache" SET "aiData" = '{"synthetic":"generated-evidence"}', "aiEvidenceHash" = 'synthetic-evidence-hash';`);
-  const featureSnapshot = () => serverOnly.filter(table => !['ApiKey','InsightsCache'].includes(table)).map(table => sql(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY t.id),'[]') FROM "${table}" t;`).stdout.trim());
+    UPDATE "InsightsCache" SET "aiData" = '{"synthetic":"generated-evidence"}', "aiEvidenceHash" = 'synthetic-evidence-hash';
+    INSERT INTO "StudyReceipt" (id,"studyId",kind,sequence,state,record,commitment,"refUid","chainId",signer,"evmNonce",generation,"updatedAt") VALUES
+      ('receipt-g0','new-study','lock',0,'INVALIDATED_BY_REORG','{}','c','r',84532,'0xsigner',7,0,'2026-01-01'),
+      ('receipt-g1','new-study','lock',0,'BROADCAST','{}','c','r',84532,'0xsigner',7,1,'2026-01-01');`);
+  // A reissued generation shares sequence and nonce with its invalidated row; replay must keep accepting it.
+  rejects(`INSERT INTO "StudyReceipt" (id,"studyId",kind,sequence,state,record,commitment,"refUid","chainId",signer,"evmNonce",generation,"updatedAt") VALUES ('receipt-live-dup','new-study','amendment',1,'INTENT','{}','c','r',84532,'0xsigner',7,0,'2026-01-01');`, /unique constraint/);
+  const featureSnapshot = () => serverOnly.filter(table => !['ApiKey','InsightsCache'].includes(table)).map(table => sql(`SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY ${table === 'CancelledDoseRequest' ? 't."userId", t."requestId"' : 't.id'}),'[]') FROM "${table}" t;`).stdout.trim());
   const newData = featureSnapshot();
   sql(files['preflight.sql']); sql(files['apply.sql']); sql(files['verify.sql']);
   assert.deepEqual(featureSnapshot(), newData);
@@ -130,6 +163,12 @@ try {
   sql(`INSERT INTO "HabitEntry" (id,"habitId","userId","logicalDate",source,"updatedAt") VALUES ('imported','legacy-outcome','legacy-owner','2026-01-01','apple_health','2026-01-01');`);
   rejects(`INSERT INTO "HabitEntry" (id,"habitId","userId","logicalDate",source,"updatedAt") VALUES ('duplicate-imported','legacy-outcome','legacy-owner','2026-01-01','apple_health','2026-01-01');`, /unique constraint/);
   assert.equal(sql(`SELECT count(*) FROM "HabitEntry" WHERE "habitId"='legacy-outcome';`).stdout.trim(), '2');
+  sql('CREATE INDEX "StudyReceipt_state_idx" ON "StudyReceipt"("state");');
+  rejects(files['verify.sql'], /Superseded index still present: StudyReceipt_state_idx/);
+  sql('DROP INDEX "StudyReceipt_state_idx";');
+  sql('DROP INDEX "StudyReceipt_chainId_signer_evmNonce_idx";');
+  rejects(files['verify.sql'], /Required index missing or incompatible/);
+  sql('CREATE INDEX "StudyReceipt_chainId_signer_evmNonce_idx" ON "StudyReceipt"("chainId", "signer", "evmNonce");');
   // The repository's old Supabase SQL is demonstrably incomplete for 1.1.
   run('createdb', ['-h', socket, '-p', port, '-U', 'datalyst_rollout', 'incomplete_legacy']);
   sql(readFileSync(path.join(root, 'prisma/supabase_migration.sql'), 'utf8').split('-- Enable Row Level Security')[0], 'incomplete_legacy');
@@ -140,13 +179,14 @@ try {
   // Both walks target this throwaway cluster: the service lifecycle, and the connected-app
   // contract (`docs/CONNECTED-APPS.md` "Done means" check 1). The app walk does real network
   // round trips, so it needs more than the default five seconds per test.
-  const serviceFiles = ['src/services/db-rollout.integration.test.ts', 'src/services/connected-apps.integration.test.ts'];
+  const serviceFiles = ['src/services/db-rollout.integration.test.ts', 'src/services/connected-apps.integration.test.ts', 'src/studies/postgres.integration.test.ts'];
   const serviceTest = spawnSync(process.execPath,
     [path.join(root, 'node_modules/vitest/vitest.mjs'), 'run', ...serviceFiles, '--testTimeout=120000'],
     { cwd: root, env: serviceEnv, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024 });
-  if (serviceTest.status !== 0 || !/Tests\s+4 passed/.test(serviceTest.stdout)) throw new Error(`Real service integration failed: ${serviceTest.stdout}\n${serviceTest.stderr}`);
+  // Strip ANSI colour codes: vitest colours its summary even through a pipe.
+  if (serviceTest.status !== 0 || !/Tests\s+5 passed/.test(serviceTest.stdout.replace(/\u001b\[[0-9;]*m/g, ''))) throw new Error(`Real service integration failed: ${serviceTest.stdout}\n${serviceTest.stderr}`);
   console.log(serviceTest.stdout);
-  console.log('PASS: five migrations applied and replayed atomically; synthetic legacy/history and new feature rows preserved.');
+  console.log('PASS: all migrations applied and replayed atomically, including after a reissued receipt generation; synthetic legacy/history and new feature rows preserved.');
   console.log('PASS: legacy/new expression indexes permitting duplicate emails/key hashes rejected; INCLUDE and deferred uniqueness rejected.');
   console.log('PASS: fail-closed baseline/type/duplicate/NULL checks, rollback, eleven server-only RLS/grants, unique/FK constraints and incomplete historical SQL rejection.');
   console.log(`PostgreSQL ${run('postgres', ['--version']).stdout.trim()}; bundle SHA256 ${manifest.artifacts['apply.sql']}`);

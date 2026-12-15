@@ -1,1 +1,1 @@
-symptom,habit,migraine,sleep,mood,pain,headache,health,energy,journal
+symptom,habit,medication,supplement,migraine,sleep,mood,pain,headache,health,energy,lab

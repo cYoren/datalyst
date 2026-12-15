@@ -19,9 +19,16 @@ for (const width of [360, 390, 412]) {
     await page.route('**/api/dashboard/today*', route => route.fulfill({ json: { variables: [], logged: 0, total: 0, percentage: 0 } }));
     await page.route('**/api/dashboard/activity?*', route => route.fulfill({ json: { days: [] } }));
     await page.route('**/api/experiments/active-assignment', route => route.fulfill({ json: { assignment: null } }));
+    // Settings and the dashboard read these too; a 401 sends the fetcher to /login and aborts
+    // the load, so they are stubbed even though this spec does not assert on them.
+    await page.route('**/api/first-week', route => route.fulfill({ json: { card: null } }));
+    await page.route('**/api/connected-apps', route => route.fulfill({ json: { apps: [] } }));
     let includePlan = true;
     await page.route('**/api/insights/ai', route => route.fulfill({ json: { state: 'ready', result: {
-      findings: [{ evidence: { id: 1, variable1: { habit: 'Walk' }, variable2: { habit: 'Focus' }, coefficient: 0.6, pValue: 0.002, n: 30 }, explanation: 'An association does not establish cause and effect.' }],
+      findings: [
+        { evidence: { id: 2, variable1: { habit: 'Sleep' }, variable2: { habit: 'Energy' }, coefficient: 0.61, pValue: 0.00718542, n: 18 }, interpretation: 'replication' },
+        { evidence: { id: 1, variable1: { habit: 'Walk' }, variable2: { habit: 'Focus' }, coefficient: 0.6, pValue: 5.54e-19, n: 180 }, interpretation: 'confounding' },
+      ],
       // The panel renders one link per direction; a flat plan is not the shape it reads.
       nextExperiment: includePlan ? { directions: [{ independentId: 'habit-walk', dependentId: 'habit-focus', change: 'Walk', measure: 'Focus', power: { requiredDays: 28 } }], note: 'Review feasibility.' } : null,
       limitations: 'Exploratory evidence.',
@@ -40,7 +47,12 @@ for (const width of [360, 390, 412]) {
     await page.goto('/dashboard');
     await page.getByRole('button', { name: 'Explain my evidence' }).click();
     await expect(page.getByText('[Evidence 1] Walk and Focus')).toBeVisible();
-    await expect(page.getByText('r = 0.600 · p = 0.00200 · n = 30')).toBeVisible();
+    const findings = page.getByRole('article').filter({ has: page.locator('dl') });
+    await expect(findings.locator('h3')).toHaveText(['[Evidence 2] Sleep and Energy', '[Evidence 1] Walk and Focus']);
+    await expect(findings.first().locator('dt')).toHaveText(['Observations', 'Correlation', 'p-value']);
+    await expect(findings.locator('dd')).toHaveText(['18', '0.610', '0.00719', '180', '0.600', '5.54e-19']);
+    await expect(page.getByText(/does not prove that one caused the other/)).toBeVisible();
+    await expect(findings.getByRole('link')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Change Walk, measure Focus' })).toHaveAttribute('href', '/lab/new?independent=habit-walk&dependent=habit-focus');
     includePlan = false;
     await page.getByRole('button', { name: 'Explain my evidence' }).click();

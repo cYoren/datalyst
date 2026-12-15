@@ -6,7 +6,7 @@ import { HOMEPAGE_FAQ } from '@/lib/faq';
  * /.well-known/ai.txt and the /ai/*.json endpoints all render from here so the
  * facts cannot drift between them. Change facts in BRAND when possible.
  */
-export const AI_LAST_UPDATED = '2026-11-11';
+export const AI_LAST_UPDATED = '2026-12-05';
 
 export function aiTxt(): string {
     return `# ai.txt for ${siteOrigin()}
@@ -67,8 +67,12 @@ export function summaryJson() {
         capabilities: [
             'Symptom logging with severity',
             'Habit, sleep, energy and mood logging',
+            'Medication and supplement records with schedules, dose history and supply tracking',
+            'Lab results stored as reported, with their source',
+            'A timeline of check-ins, doses and lab results',
             'Correlations (Pearson and Spearman) with p values',
             'Randomized single-person (N-of-1) experiments',
+            'Researcher studies: locked protocol, invited participants, pseudonymous evidence exports',
             'Remote MCP server and REST agent API',
         ],
         lastUpdated: AI_LAST_UPDATED,
@@ -104,6 +108,16 @@ export function serviceJson() {
                 name: 'N-of-1 experiments',
                 description: 'Randomized single-person trials that alternate a change and a baseline and compare the results.',
                 url: siteOrigin(),
+            },
+            {
+                name: 'Medication, lab result and timeline records',
+                description: 'Medications and supplements with schedules, dose history and supply counts, lab results with their source, and one timeline of check-ins, doses and lab results.',
+                url: siteOrigin(),
+            },
+            {
+                name: 'Researcher studies',
+                description: 'A research team locks a protocol with a frozen digest, participants join by invitation, assignment to two conditions is random, and the team exports pseudonymous evidence. No pilot study has run yet.',
+                url: canonicalUrl('/lab/studies'),
             },
             {
                 name: 'Agent access',

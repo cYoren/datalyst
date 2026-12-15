@@ -20,7 +20,7 @@ const selectionSchema = z.object({
 }).strict();
 
 export const EXPLANATIONS = {
-  association: 'These measurements move together in your recorded data. An association does not establish cause and effect.',
+  association: 'Your records show a pattern between these two measurements.',
   replication: 'Repeat this comparison with new observations to check whether the pattern persists.',
   confounding: 'Other factors or changes over time could explain this association. A planned comparison can help investigate it.',
 };
@@ -33,7 +33,7 @@ export function buildEvidence(rows: Omit<EvidenceFact, 'id'>[]): EvidenceFact[] 
 
 export function evidenceHash(facts: EvidenceFact[], history: Record<string, number[]>, modelId: string) {
   // Must match the result payload version: a cached v2 payload has no nextExperiment.directions.
-  return createHash('sha256').update(JSON.stringify({ version: 3, modelId, facts, history })).digest('hex');
+  return createHash('sha256').update(JSON.stringify({ version: 4, modelId, facts, history })).digest('hex');
 }
 
 const canPlanExperiment = (fact: EvidenceFact) => Boolean(fact.variable1.habitId && fact.variable2.habitId && fact.variable1.habitId !== fact.variable2.habitId);
@@ -68,8 +68,8 @@ export async function explainEvidence(policy: AiExecutionPolicy, facts: Evidence
       power: rawPower && Number.isFinite(rawPower.requiredDays) ? rawPower : null };
   };
   return {
-    version: 3,
-    findings: selection.findings.map(f => ({ evidence: byId.get(f.evidenceId)!, explanation: EXPLANATIONS[f.interpretation] })),
+    version: 4,
+    findings: selection.findings.map(f => ({ evidence: byId.get(f.evidenceId)!, interpretation: f.interpretation, explanation: EXPLANATIONS[f.interpretation] })),
     nextExperiment: chosen ? {
       evidenceId: chosen.id,
       directions: [direction(chosen.variable1, chosen.variable2), direction(chosen.variable2, chosen.variable1)],

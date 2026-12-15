@@ -1,5 +1,7 @@
 import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
+import { clientLocale } from '@/i18n/client-locale';
+import { makeTranslate } from '@/i18n/translate';
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { SignInWithApple } from "@capacitor-community/apple-sign-in";
 import { createClient } from "@/lib/supabase/client";
@@ -31,8 +33,9 @@ async function sha256(value: string) {
 }
 
 export async function signInWithNativeApple() {
+    const t = makeTranslate(clientLocale());
     if (!isNativeIOS()) {
-        throw new Error("Native Apple sign-in is only available on iOS.");
+        throw new Error(t('auth.errors.appleIosOnly'));
     }
 
     const rawNonce = createNonce();
@@ -48,7 +51,7 @@ export async function signInWithNativeApple() {
 
     const identityToken = result.response?.identityToken?.trim();
     if (!identityToken) {
-        throw new Error("Apple did not return an identity token.");
+        throw new Error(t('auth.errors.appleNoToken'));
     }
 
     const supabase = createClient();
@@ -59,10 +62,10 @@ export async function signInWithNativeApple() {
     });
 
     if (error) {
-        throw new Error(`Apple authentication was rejected by Datalyst: ${error.message}`);
+        throw new Error(t('auth.errors.appleRejected', { message: error.message }));
     }
     if (!data.session?.access_token || !data.session.refresh_token) {
-        throw new Error("Apple sign-in completed without a usable Datalyst session.");
+        throw new Error(t('auth.errors.appleNoSession'));
     }
 
     const syncResponse = await fetch("/api/auth/native-session", {
@@ -75,7 +78,7 @@ export async function signInWithNativeApple() {
     });
 
     if (!syncResponse.ok) {
-        let detail = "the Datalyst session could not be synchronized.";
+        let detail = t('auth.errors.sessionSync');
         try {
             const payload = await syncResponse.json() as { error?: unknown };
             if (typeof payload.error === "string" && payload.error.trim()) {
@@ -84,13 +87,14 @@ export async function signInWithNativeApple() {
         } catch {
             // Keep the stable user-facing message when the server returns no JSON.
         }
-        throw new Error(`Apple sign-in succeeded, but ${detail}`);
+        throw new Error(t('auth.errors.appleSucceededBut', { detail }));
     }
 
     return result.response;
 }
 
 export async function startOAuth(provider: "google" | "apple") {
+    const t = makeTranslate(clientLocale());
     const supabase = createClient();
     const isNative = Capacitor.isNativePlatform();
     const redirectTo = isNative
@@ -109,7 +113,7 @@ export async function startOAuth(provider: "google" | "apple") {
     });
 
     if (error) throw error;
-    if (!data.url) throw new Error(`Unable to start ${provider} sign-in.`);
+    if (!data.url) throw new Error(t('auth.errors.oauthStart', { provider }));
 
     if (isNative) {
         await Browser.open({ url: data.url });
@@ -119,9 +123,10 @@ export async function startOAuth(provider: "google" | "apple") {
 }
 
 export async function finishNativeAuth(router: AppRouterInstance) {
+    const t = makeTranslate(clientLocale());
     const response = await fetch("/api/user", { cache: "no-store" });
     if (!response.ok) {
-        throw new Error("Authentication succeeded, but the Datalyst profile could not be loaded.");
+        throw new Error(t('auth.errors.profile'));
     }
 
     const user = await response.json();

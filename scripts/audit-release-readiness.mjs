@@ -17,6 +17,24 @@ const required = ['DATABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPAB
 const present = key => Boolean(env[key]?.trim());
 const missing = required.filter(key => !present(key));
 const issues = [];
+
+// Prisma 7 dropped the schema DMMF, so read the models from schema.prisma and compare the columns
+// the app expects with the ones PostgreSQL reports.
+function expectedTables() {
+  const schema = readFileSync(new URL('../prisma/schema.prisma', import.meta.url), 'utf8');
+  const models = [...schema.matchAll(/^model\s+(\w+)\s*\{([\s\S]*?)^\}/gm)].map(([, name, body]) => ({ name, body }));
+  const modelNames = new Set(models.map(model => model.name));
+  return models.map(({ name, body }) => {
+    const fields = body.split('\n').map(line => line.trim()).filter(line => !line.startsWith('//')).map(line => {
+      const match = line.match(/^([A-Za-z_]\w*)\s+([A-Za-z_]\w*)(?:\[\])?\??/);
+      if (!match) return null;
+      const [, field, type] = match;
+      if (modelNames.has(type)) return null; // relation, not a column
+      return line.match(/@map\("([^"]+)"\)/)?.[1] ?? field;
+    }).filter(Boolean);
+    return { name: body.match(/@@map\("([^"]+)"\)/)?.[1] ?? name, fields };
+  });
+}
 const validUrl = key => {
   try { return new URL(env[key]); } catch { return null; }
 };
@@ -73,8 +91,9 @@ if (args.includes('--database')) {
   } else {
     let db;
     try {
-      const { PrismaClient, Prisma } = await import('@prisma/client');
-      db = new PrismaClient({ log: [] });
+      const { PrismaClient } = await import('@prisma/client');
+      const { PrismaPg } = await import('@prisma/adapter-pg');
+      db = new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }), log: [] });
       const metadata = await db.$transaction(async tx => {
         await tx.$executeRawUnsafe('SET TRANSACTION READ ONLY');
         await tx.$executeRawUnsafe("SET LOCAL statement_timeout = '10s'");
@@ -86,10 +105,9 @@ if (args.includes('--database')) {
         const policies = await tx.$queryRawUnsafe("SELECT tablename, policyname, cmd FROM pg_policies WHERE schemaname = 'public'");
         return { columns, tables, grants, policies };
       }, { timeout: 20_000, maxWait: 5_000 });
-      const missingFields = Prisma.dmmf.datamodel.models.map(model => {
-        const table = model.dbName || model.name;
-        const columns = metadata.columns.filter(column => column.table_name === table);
-        return { table, exists: columns.length > 0, missing: model.fields.filter(field => field.kind !== 'object' && !columns.some(column => column.column_name === (field.dbName || field.name))).map(field => field.dbName || field.name) };
+      const missingFields = expectedTables().map(table => {
+        const columns = metadata.columns.filter(column => column.table_name === table.name);
+        return { table: table.name, exists: columns.length > 0, missing: table.fields.filter(field => !columns.some(column => column.column_name === field)) };
       }).filter(table => table.missing.length > 0);
       // These are deliberately server-only tables in 1.1. Legacy app tables have separate ownership policies.
       const serverOnly = ['ApiKey', 'Assignment', 'Protocol', 'InsightsCache', 'HealthImportConnection', 'AiDailyUsage', 'ExperimentAttestation', 'Study', 'StudyMember', 'StudyParticipant', 'StudyConsent'];

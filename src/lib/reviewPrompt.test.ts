@@ -99,6 +99,18 @@ describe('review prompt gate', () => {
         };
         await expect(recordPositiveMoment('peak')).resolves.toBe(false);
     });
+
+    it('does not ask on a platform without a store review dialog', async () => {
+        // @capacitor-community/in-app-review is iOS-only: on Android its method
+        // returns a rejected promise, which is an unhandled rejection and was
+        // Sentry DATALYST-1. The plugin must not be reached there at all.
+        reviewPromptTestUtils.reviewApi = undefined;
+        vi.doMock('@capacitor/core', () => ({
+            Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
+        }));
+        await expect(recordPositiveMoment('peak')).resolves.toBe(false);
+        vi.doUnmock('@capacitor/core');
+    });
 });
 
 describe('clearReviewPromptState', () => {

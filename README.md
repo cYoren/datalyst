@@ -32,6 +32,22 @@ Reachable from other devices? Set a password first:
 DATALYST_PASSWORD=choose-something-long docker compose up -d
 ```
 
+The password covers the app and your data. These stay reachable without it, and each has a reason:
+
+- `/api/mcp` and `/api/v1/*`: an agent client sends its API key instead, and a single
+  `Authorization` header cannot also carry the password. Those routes answer only for the account
+  the key names; `/api/v1/protocols` sits in there and serves only the shipped template catalogue,
+  filtered to the public ones.
+- `/.well-known`, `/ai/*` and the discovery documents (`/agent.md`, `/api/openapi.json`, and the
+  rest): static files that exist to be read by machines.
+- Four routes that authenticate themselves: `/api/health` reports only its own status, version and
+  time, `/api/connect/token` takes a one-time code plus a PKCE verifier, `/api/widget/log` reads a
+  device key from a header, and `/api/admin/retention` takes a bearer secret and only answers POST
+  requests.
+
+None of them returns a protocol, entry or record without the credential that owns it: the catalogue
+is the shipped one, and the agent routes answer for the key in the request.
+
 Optional AI explanations, with **any LLM**:
 
 ```bash
@@ -48,7 +64,7 @@ Update: `git pull && docker compose up -d --build`. Your data volume (`datalyst-
 
 [**Datalyst Cloud**](https://www.datalyst.one) is the same app, hosted, with the parts a home server can't do:
 iPhone and Android apps with widgets and reminders, Apple Health and Health Connect import, AI insights with
-no key, and automatic backups. Free to start. Move your data over any time from Settings → Export and import.
+no key, and automatic backups. It is free. Move your data over any time from Settings → Export and import.
 
 ## Develop
 
@@ -92,6 +108,32 @@ share your changes under the same license.
 ## Licence and name
 
 AGPL-3.0, see [LICENSE](LICENSE). A hosted or modified copy has to publish its source to the people
-who use it, which is why self-hosting stays free and the hosted service is the paid layer.
+who use it. The hosted consumer app is free like this self-hosted build; the paid layer is
+research hosting for research teams, whose server-side workspace is proprietary and not part of
+this repository (the record spec and verifier in [`verifier/`](verifier/) are MIT).
 
 The name, the logo and the site are not part of the grant: a fork ships under its own name.
+
+## Open source and the hosted layer
+
+This repository is the public snapshot of the Datalyst consumer app and the participant side of
+studies: check-ins, trackers, statistics, Lab and N-of-1 experiments, medications, labs, timeline
+sharing, AI with your own key, health import, the REST API and MCP server, v1 pilot studies, and
+joining, consenting to and withdrawing from studies. The consumer app is free everywhere; there
+is no tracker limit and no paid consumer plan.
+
+The researcher-side hosting workspace (study setup and approvals, the publication signer, report
+and disclosure control, reviewer export, registry connectors) runs on Datalyst Cloud and stays
+proprietary. What is meant to be independently checkable is open: the record spec, the verifier
+and its test vectors are MIT. [`docs/OSS-RELEASE.md`](docs/OSS-RELEASE.md) lists what is in the
+snapshot, what stays out, and how it is exported.
+
+## Contributing
+
+Issues and pull requests are welcome; see [`CONTRIBUTING.md`](CONTRIBUTING.md). Pull requests are
+mirrored into the maintainer's tree and republished in the next snapshot. There is no automated
+CI: run `npm test`, `npx tsc --noEmit` and `npm run lint` locally before pushing.
+
+Android and iOS: the open-source build is intended to reach F-Droid and other free-software stores
+later. The Android shell in this repository still loads the hosted site and is not F-Droid-ready
+yet; the checklist is in [`docs/OSS-RELEASE.md`](docs/OSS-RELEASE.md#android-and-f-droid-later).

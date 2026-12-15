@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "Gustavo Marcelino",
+    "url": "https://www.datalyst.one"
+  },
+  "description": "Track symptoms, sleep and mood, find patterns, and run personal n-of-1 experiments \u2014 log by talking.",
+  "documentation": "https://www.datalyst.one/docs/agent-api",
+  "homepage": "https://www.datalyst.one",
+  "icon": "https://www.datalyst.one/icon-512.png",
+  "keywords": [
+    "symptom",
+    "sleep",
+    "mood",
+    "habit",
+    "tracker",
+    "experiment",
+    "health"
+  ],
+  "license": "AGPL-3.0-only",
+  "name": "datalyst",
+  "repository": "https://github.com/cYoren/datalyst",
+  "version": "1.0.0"
+}

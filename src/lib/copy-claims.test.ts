@@ -6,8 +6,9 @@ import path from 'node:path';
  * Two promises the product makes in user-facing words, checked as text so they
  * cannot come back quietly.
  *
- * 1. There is no paid plan. When milestone 5 ships one, this test is replaced by
- *    the one that M4 asks for (the plan is described everywhere at once).
+ * 1. There is no paid consumer plan. The consumer app is free everywhere
+ *    (`PRODUCT.md` → Money, decided 2026-12-15); only research hosting is paid,
+ *    and that is sold to research teams, not described in the consumer copy.
  * 2. An N-of-1 experiment supports a conclusion about one person on those days.
  *    It does not prove cause. Only `src/app/verify/page.tsx` may say "prove",
  *    because a signature proving integrity is a different claim.

@@ -2,9 +2,8 @@ import { NextResponse } from 'next/server';
 import { HabitService } from '@/services/habit.service';
 import { createHabitSchema, createSubvariableSchema } from '@/lib/validations';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
-import { TrackerLimitError } from '@/services/habit.service';
-import { RevenueCatUnavailableError } from '@/services/revenuecat.service';
 import { z } from 'zod';
+import { internalApiErrorResponse } from '@/lib/apiErrors';
 
 const createHabitBodySchema = createHabitSchema.extend({
     subvariables: z.array(createSubvariableSchema.omit({ habitId: true })).optional(),
@@ -25,8 +24,7 @@ export async function GET() {
         const habits = await HabitService.getUserHabits(user.id);
         return NextResponse.json(habits);
     } catch (error) {
-        console.error('Error fetching habits:', error);
-        return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+        return internalApiErrorResponse(error, 'fetch trackers');
     }
 }
 
@@ -52,13 +50,6 @@ export async function POST(request: Request) {
         if (error instanceof z.ZodError) {
             return NextResponse.json({ error: error.issues }, { status: 400 });
         }
-        if (error instanceof TrackerLimitError) {
-            return NextResponse.json({ error: error.message, code: 'TRACKER_LIMIT_REACHED' }, { status: 409 });
-        }
-        if (error instanceof RevenueCatUnavailableError) {
-            return NextResponse.json({ error: 'Subscription status is temporarily unavailable. Try again.' }, { status: 503 });
-        }
-        console.error('Error creating habit:', error);
-        return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+        return internalApiErrorResponse(error, 'create tracker');
     }
 }

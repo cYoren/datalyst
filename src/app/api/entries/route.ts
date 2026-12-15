@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server';
 import { EntryService } from '@/services/entry.service';
 import { createEntrySchema } from '@/lib/validations';
 import { createClient } from '@/lib/supabase/server';
-import { z } from 'zod';
+import { getErrorStatus } from '@/lib/error-utils';
+import { entriesQuerySchema } from '@/lib/api-schemas';
+import { invalidInputResponse, parseJsonBody, parseQuery } from '@/lib/api-validation';
 
 export async function GET(request: Request) {
     try {
@@ -13,13 +15,9 @@ export async function GET(request: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { searchParams } = new URL(request.url);
-        const startDate = searchParams.get('startDate');
-        const endDate = searchParams.get('endDate');
-
-        if (!startDate || !endDate) {
-            return NextResponse.json({ error: 'Missing date range' }, { status: 400 });
-        }
+        const parsedQuery = parseQuery(request, entriesQuerySchema);
+        if (!parsedQuery.success) return invalidInputResponse(parsedQuery.error);
+        const { startDate, endDate } = parsedQuery.data;
 
         const entries = await EntryService.getEntries(
             user.id,
@@ -42,14 +40,16 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const json = await request.json();
-        const body = createEntrySchema.parse(json);
+        const parsedBody = await parseJsonBody(request, createEntrySchema);
+        if (!parsedBody.success) return invalidInputResponse(parsedBody.error);
+        const body = parsedBody.data;
 
         const entry = await EntryService.createEntry(user.id, body);
         return NextResponse.json(entry, { status: 201 });
     } catch (error) {
-        if (error instanceof z.ZodError) {
-            return NextResponse.json({ error: error.issues }, { status: 400 });
+        const status = getErrorStatus(error);
+        if (status) {
+            return NextResponse.json({ error: error instanceof Error ? error.message : 'Invalid entry' }, { status });
         }
         console.error(error);
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });

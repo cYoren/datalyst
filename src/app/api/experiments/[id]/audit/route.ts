@@ -9,6 +9,8 @@ import {
     performMultiArmAnalysis,
     AuditReport,
 } from '@/stats/analysis';
+import { idParamsSchema } from '@/lib/api-schemas';
+import { invalidInputResponse, parseRouteParams } from '@/lib/api-validation';
 
 interface RouteParams {
     params: Promise<{ id: string }>;
@@ -25,7 +27,9 @@ export async function GET(request: Request, { params }: RouteParams) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { id } = await params;
+        const parsedParams = await parseRouteParams(params, idParamsSchema);
+        if (!parsedParams.success) return invalidInputResponse(parsedParams.error);
+        const { id } = parsedParams.data;
 
         // Fetch experiment with full details
         const experiment = await prisma.experiment.findFirst({

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { completeExperiment, ExperimentLifecycleError } from '@/services/attestation.service';
+import { logComplianceSchema } from '@/lib/api-schemas';
+import { invalidInputResponse, parseJsonBody } from '@/lib/api-validation';
 
 /**
  * POST /api/experiments/log-compliance
@@ -16,15 +18,9 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const body = await request.json();
-        const { experimentId, followedAssignment, numericValue, date } = body;
-
-        if (!experimentId || typeof followedAssignment !== 'boolean' || typeof numericValue !== 'number') {
-            return NextResponse.json(
-                { error: 'Missing required fields: experimentId, followedAssignment, numericValue' },
-                { status: 400 }
-            );
-        }
+        const parsedBody = await parseJsonBody(request, logComplianceSchema);
+        if (!parsedBody.success) return invalidInputResponse(parsedBody.error);
+        const { experimentId, followedAssignment, numericValue, date } = parsedBody.data;
 
         // Verify the experiment exists and belongs to this user
         const experiment = await prisma.experiment.findFirst({

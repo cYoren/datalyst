@@ -13,6 +13,14 @@ vi.mock('@/lib/prisma', () => ({
     },
 }));
 
+const worker = vi.hoisted(() => ({ metadata: null as null | { id?: string; tag?: string }, throws: false }));
+vi.mock('@opennextjs/cloudflare', () => ({
+    getCloudflareContext: () => {
+        if (worker.throws) throw new Error('no Cloudflare context outside a Worker');
+        return { env: { CF_VERSION_METADATA: worker.metadata } };
+    },
+}));
+
 import { GET } from './route';
 
 describe('GET /api/health', () => {
@@ -50,5 +58,36 @@ describe('GET /api/health', () => {
         const response = await GET();
         expect(response.status).toBe(503);
         expect(await response.json()).toMatchObject({ ok: false, checks: { database: false } });
+    });
+});
+
+describe('which build is answering', () => {
+    it('reads the version from the Workers binding, not from globalThis', async () => {
+        // The binding only exists on the Cloudflare context; a monitor needs the tag to confirm a
+        // rollback, and this answered `null` in production until it read the right place.
+        worker.throws = false;
+        worker.metadata = { id: 'version-uuid', tag: 'b15519c' };
+        expect((await (await GET()).json()).version).toBe('b15519c');
+    });
+
+    it('treats an empty tag as absence and uses the version id', async () => {
+        // `wrangler deploy` without a tag reports tag: "" — returning that would answer "which
+        // build is live" with an empty string, which is how this looked in production.
+        worker.throws = false;
+        worker.metadata = { id: 'version-uuid', tag: '' };
+        expect((await (await GET()).json()).version).toBe('version-uuid');
+    });
+
+    it('falls back to the version id when a deployment has no tag', async () => {
+        worker.throws = false;
+        worker.metadata = { id: 'version-uuid' };
+        expect((await (await GET()).json()).version).toBe('version-uuid');
+    });
+
+    it('says nothing rather than guessing outside a Worker', async () => {
+        // `next dev` and this test suite have no Cloudflare context; a made-up version is worse
+        // than none.
+        worker.throws = true;
+        expect((await (await GET()).json()).version).toBeNull();
     });
 });

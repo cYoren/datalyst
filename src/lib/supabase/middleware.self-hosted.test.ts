@@ -28,4 +28,24 @@ describe('self-hosted middleware', () => {
         expect((await updateSession(req('/dashboard', 'Basic ' + btoa('me:wrong')))).status).toBe(401);
         expect((await updateSession(req('/dashboard', 'Basic ' + btoa('me:s3cret:x')))).status).toBe(200);
     });
+    it('treats a malformed Basic credential as unauthenticated, not a crash', async () => {
+        const updateSession = await load({ DATALYST_PASSWORD: 's3cret' });
+        // `atob` throws on this input; unguarded, the request became a 500 instead of a 401.
+        const response = await updateSession(req('/dashboard', 'Basic !!!not-base64!!!'));
+        expect(response.status).toBe(401);
+        expect(response.headers.get('www-authenticate')).toContain('Basic');
+    });
+    it('refuses a cross-origin write even with the browser-cached Basic credential', async () => {
+        const updateSession = await load({ DATALYST_PASSWORD: 's3cret' });
+        const crossOrigin = new NextRequest('http://localhost/api/habits', {
+            method: 'POST',
+            headers: { origin: 'http://127.0.0.1:9999', authorization: 'Basic ' + btoa('me:s3cret') },
+        });
+        expect((await updateSession(crossOrigin)).status).toBe(403);
+        const sameOrigin = new NextRequest('http://localhost/api/habits', {
+            method: 'POST',
+            headers: { origin: 'http://localhost', authorization: 'Basic ' + btoa('me:s3cret') },
+        });
+        expect((await updateSession(sameOrigin)).status).toBe(200);
+    });
 });

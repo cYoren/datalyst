@@ -88,7 +88,7 @@ describe('MCP transport', () => {
     it('lists all tools with JSON schemas', async () => {
         const body = await (await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' })).json();
         const names = body.result.tools.map((t: { name: string }) => t.name);
-        expect(names).toEqual(['get_study_protocol_schema', 'list_studies', 'create_study_draft', 'get_study_evidence', 'list_trackers', 'create_tracker', 'get_today', 'parse_log', 'log_checkin', 'get_entries', 'get_correlations', 'list_experiments', 'create_experiment', 'get_experiment_results', 'export_data']);
+        expect(names).toEqual(['get_study_protocol_schema', 'list_studies', 'create_study_draft', 'get_study_evidence', 'list_trackers', 'create_tracker', 'create_tracker_from_template', 'update_tracker', 'archive_tracker', 'save_template_from_tracker', 'list_templates', 'get_today', 'parse_log', 'log_checkin', 'log_checkins', 'update_entry', 'get_entries', 'get_correlations', 'get_insights', 'list_experiments', 'create_experiment', 'complete_experiment', 'archive_experiment', 'get_experiment_results', 'export_data']);
         for (const t of body.result.tools) {
             expect(t.inputSchema.type).toBe('object');
             expect(t.inputSchema.$schema).toBeUndefined();
@@ -116,20 +116,13 @@ describe('MCP transport', () => {
         expect((await res.json()).error.code).toBe(-32600);
     });
 
-    it('limits a key carried in the URL to read access', async () => {
-        const path = { 'x-api-key-transport': 'path' };
-        // A URL ends up in request logs, so a write key arriving that way is refused
-        // before any tool runs.
-        const write = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, 'dl_write', path);
-        expect(write.status).toBe(403);
-        const body = await write.json();
-        expect(body.error.code).toBe(-32003);
-        expect(body.error.message).toContain('read');
-
-        // A read-only key in the URL still works: that is the connector case.
-        expect((await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, 'dl_read', path)).status).toBe(200);
-        // The same write key over the header transport keeps its scopes.
-        expect((await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, 'dl_write')).status).toBe(200);
+    it('authenticates a key over the header transport', async () => {
+        // The URL form that used to be an alternative for connectors is gone
+        // (app/api/mcp/[key]/route.ts refuses it), so the header is the only transport.
+        const ok = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, 'dl_write');
+        expect(ok.status).toBe(200);
+        const anonymous = await post({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, null);
+        expect(anonymous.status).toBe(401);
     });
 });
 

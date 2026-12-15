@@ -56,12 +56,17 @@ export function NativeCheckinLink() {
         let listener: { remove: () => Promise<void> } | undefined;
 
         const setup = async () => {
-            listener = await App.addListener("appUrlOpen", ({ url }) => {
-                if (!disposed) handleLink(url, goToCheckin);
-            });
+            try {
+                listener = await App.addListener("appUrlOpen", ({ url }) => {
+                    if (!disposed) handleLink(url, goToCheckin);
+                });
 
-            const launch = await App.getLaunchUrl();
-            if (!disposed && launch?.url) handleLink(launch.url, goToCheckin);
+                const launch = await App.getLaunchUrl();
+                if (!disposed && launch?.url) handleLink(launch.url, goToCheckin);
+            } catch {
+                // Same as the auth callback: a plugin rejection must not surface as an
+                // unhandled rejection (Sentry DATALYST-1); the widget link just does not open.
+            }
         };
 
         void setup();

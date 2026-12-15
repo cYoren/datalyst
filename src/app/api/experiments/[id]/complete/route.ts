@@ -1,12 +1,16 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { completeExperiment, ExperimentLifecycleError } from '@/services/attestation.service';
+import { idParamsSchema } from '@/lib/api-schemas';
+import { invalidInputResponse, parseRouteParams } from '@/lib/api-validation';
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }) {
     try {
         const user = await getAuthenticatedUser();
         if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-        const { id } = await params;
+        const parsedParams = await parseRouteParams(params, idParamsSchema);
+        if (!parsedParams.success) return invalidInputResponse(parsedParams.error);
+        const { id } = parsedParams.data;
         const { experiment, attestation } = await completeExperiment(id, user.id);
         return NextResponse.json({ success: true, experiment: { id, status: experiment.status, isPublic: experiment.isPublic },
             attestation: { uid: attestation?.uid ?? null, mode: attestation?.mode,

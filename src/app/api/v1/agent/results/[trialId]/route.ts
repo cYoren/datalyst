@@ -7,6 +7,8 @@ import { appendRateLimitHeaders, checkAgentRateLimit, rateLimitedResponse } from
 import { getExperimentResults } from '@/services/experiment.service';
 import { ServiceError } from '@/lib/error-utils';
 import { logApiKeyEvent } from '@/lib/app-api';
+import { trialIdParamsSchema } from '@/lib/api-schemas';
+import { parseRouteParams } from '@/lib/api-validation';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ trialId: string }> }) {
     const agent = await authenticateAccountAgent(request);
@@ -16,7 +18,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (!hasScope(agent, 'read')) return appendRateLimitHeaders(forbiddenScopeResponse('read'), limit);
     const respond = (body: unknown, status = 200) => appendRateLimitHeaders(NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } }), limit);
     try {
-        const { trialId } = await params;
+        const parsedParams = await parseRouteParams(params, trialIdParamsSchema);
+        if (!parsedParams.success) return respond({ success: false, error: 'Invalid trial id' }, 400);
+        const { trialId } = parsedParams.data;
         const analysis = await getExperimentResults(agent.userId, trialId);
         await logApiKeyEvent({ apiKeyId: agent.apiKeyId, appId: null, action: 'read' });
         if ('gated' in analysis && analysis.gated) return respond({ success: true, ...analysis });

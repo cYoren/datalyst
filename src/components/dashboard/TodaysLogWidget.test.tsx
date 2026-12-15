@@ -56,7 +56,7 @@ describe("TodaysLogWidget", () => {
         const user = userEvent.setup();
         render(<TodaysLogWidget />);
 
-        const advancedButton = screen.getByRole("button", { name: /advanced actions/i });
+        const advancedButton = screen.getByRole("button", { name: /more options/i });
         expect(screen.queryByLabelText("Date")).not.toBeInTheDocument();
 
         await user.click(advancedButton);
@@ -70,7 +70,7 @@ describe("TodaysLogWidget", () => {
         const user = userEvent.setup();
         render(<TodaysLogWidget />);
 
-        await user.click(screen.getByRole("button", { name: /advanced actions/i }));
+        await user.click(screen.getByRole("button", { name: /more options/i }));
 
         fireEvent.change(screen.getByLabelText("Date"), {
             target: { value: "2026-03-01" },

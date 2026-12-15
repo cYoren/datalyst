@@ -5,6 +5,7 @@ import { clearPendingCheckIns } from './offlineQueue';
 import { clearPersistedCache } from '@/providers/SWRProvider';
 import { clearReviewPromptState } from './reviewPrompt';
 import { forgetReminder } from './reminders';
+import { redactPendingDoses, signalPendingDoseRedaction } from './pending-dose-storage';
 
 /**
  * Best-effort cleanup of this device after the server confirms an account is
@@ -26,6 +27,8 @@ export async function clearLocalAccountData(accountId: string | null | undefined
     clearPendingCheckIns(accountId);
     clearHealthSettingForAccount(accountId);
     clearReviewPromptState();
+    try { redactPendingDoses(window.sessionStorage, accountId); } catch { /* best-effort local cleanup */ }
+    signalPendingDoseRedaction(accountId);
 
     // Dashboard-only counters that describe the deleted account's insights.
     try {

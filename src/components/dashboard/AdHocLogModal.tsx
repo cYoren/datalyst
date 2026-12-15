@@ -7,9 +7,11 @@ import { Modal } from '@/components/ui/Modal';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
-import { Search, X, Loader2, AlertCircle } from 'lucide-react';
+import { Search, X, LoaderCircle, CircleAlert } from 'lucide-react';
 import { fetcher } from '@/lib/hooks';
 import { formatLocalDateKey } from '@/lib/dateUtils';
+import { entryKindForType, trackEntryLogged } from '@/lib/posthog';
+import { useT } from '@/i18n/client';
 
 interface AdHocHabit {
     id: string;
@@ -32,6 +34,7 @@ interface AdHocLogModalProps {
 
 
 export default function AdHocLogModal({ isOpen, onClose, onLogComplete }: AdHocLogModalProps) {
+    const t = useT();
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedHabit, setSelectedHabit] = useState<AdHocHabit | null>(null);
     const [values, setValues] = useState<Record<string, number>>({});
@@ -82,6 +85,7 @@ export default function AdHocLogModal({ isOpen, onClose, onLogComplete }: AdHocL
             });
 
             if (res.ok) {
+                trackEntryLogged(entryKindForType(selectedHabit.subvariables[0]?.type));
                 onLogComplete?.();
                 handleClose();
             }
@@ -110,7 +114,7 @@ export default function AdHocLogModal({ isOpen, onClose, onLogComplete }: AdHocL
     };
 
     return (
-        <Modal isOpen={isOpen} onClose={handleClose} title="Ad-hoc Check-in">
+        <Modal isOpen={isOpen} onClose={handleClose} title={t('dashboard.adhoc.title')}>
             <div className="space-y-4">
                 {!selectedHabit ? (
                     <>
@@ -120,7 +124,7 @@ export default function AdHocLogModal({ isOpen, onClose, onLogComplete }: AdHocL
                             <Input
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search ad-hoc items..."
+                                placeholder={t('dashboard.adhoc.search')}
                                 className="pl-10"
                                 autoFocus
                             />
@@ -130,25 +134,25 @@ export default function AdHocLogModal({ isOpen, onClose, onLogComplete }: AdHocL
                         <div className="max-h-[300px] overflow-y-auto space-y-2">
                             {isLoading && !habits ? (
                                 <div className="flex items-center justify-center py-8">
-                                    <Loader2 className="h-6 w-6 animate-spin text-[var(--color-violet)]" />
+                                    <LoaderCircle className="h-6 w-6 animate-spin text-[var(--color-violet)]" />
                                 </div>
                             ) : error ? (
                                 <div className="text-center py-8 text-[var(--color-coral)]">
-                                    <AlertCircle className="h-8 w-8 mx-auto mb-2 text-[var(--color-coral)]" />
-                                    <p className="font-medium text-sm">Failed to load items</p>
-                                    <p className="text-xs mt-1 opacity-80">Please try again later</p>
+                                    <CircleAlert className="h-8 w-8 mx-auto mb-2 text-[var(--color-coral)]" />
+                                    <p className="font-medium text-sm">{t('dashboard.adhoc.loadFailed')}</p>
+                                    <p className="text-xs mt-1 opacity-80">{t('dashboard.adhoc.tryAgain')}</p>
                                 </div>
                             ) : filteredHabits.length === 0 ? (
                                 <div className="text-center py-8 text-[var(--color-text-secondary)]">
-                                    <p className="mb-2">No ad-hoc items found</p>
-                                    <p className="text-sm">Create a tracker with the ad-hoc schedule type</p>
+                                    <p className="mb-2">{t('dashboard.adhoc.empty')}</p>
+                                    <p className="text-sm">{t('dashboard.adhoc.emptyHint')}</p>
                                 </div>
                             ) : (
                                 filteredHabits.map(habit => (
                                     <button
                                         key={habit.id}
                                         onClick={() => handleSelectHabit(habit)}
-                                        className="w-full p-3 rounded-[var(--radius-card)] border border-[var(--color-border)] hover:border-[var(--color-violet)]/40 hover:bg-[var(--color-violet)]/10 transition-all text-left flex items-center gap-3"
+                                        className="w-full p-3 rounded-[var(--radius-card)] border border-[var(--color-control-border)] hover:border-[var(--color-violet)] hover:bg-[var(--color-violet)]/10 pressable text-left flex items-center gap-3"
                                     >
                                         <TrackerIcon value={habit.icon} className="h-5 w-5 shrink-0" />
                                         <div>
@@ -158,7 +162,7 @@ export default function AdHocLogModal({ isOpen, onClose, onLogComplete }: AdHocL
                                             </div>
                                         </div>
                                         <span className="ml-auto text-xs bg-[var(--color-violet)]/15 text-[var(--color-violet)] px-2 py-0.5 rounded-full">
-                                            Ad-hoc
+                                            {t('dashboard.adhoc.badge')}
                                         </span>
                                     </button>
                                 ))
@@ -187,27 +191,29 @@ export default function AdHocLogModal({ isOpen, onClose, onLogComplete }: AdHocL
                                         <div className="flex gap-2">
                                             <button
                                                 type="button"
+                                                aria-pressed={values[sub.id] === 0}
                                                 onClick={() => handleValueChange(sub.id, 0)}
                                                 className={cn(
-                                                    "flex-1 py-2 rounded-[var(--radius-card)] border transition-all",
+                                                    "flex-1 py-2 rounded-[var(--radius-card)] border pressable",
                                                     values[sub.id] === 0
-                                                        ? "bg-[var(--color-coral)]/15 border-[var(--color-coral)]/40 text-[var(--color-coral)]"
-                                                        : "bg-[var(--color-bg-subtle)] border-[var(--color-border)] text-[var(--color-text-secondary)]"
+                                                        ? "bg-[var(--color-coral)]/15 border-[var(--color-coral)] text-[var(--color-coral)]"
+                                                        : "bg-[var(--color-bg-subtle)] border-[var(--color-control-border)] text-[var(--color-text-secondary)]"
                                                 )}
                                             >
-                                                No
+                                                {t('common.states.no')}
                                             </button>
                                             <button
                                                 type="button"
+                                                aria-pressed={values[sub.id] === 1}
                                                 onClick={() => handleValueChange(sub.id, 1)}
                                                 className={cn(
-                                                    "flex-1 py-2 rounded-[var(--radius-card)] border transition-all",
+                                                    "flex-1 py-2 rounded-[var(--radius-card)] border pressable",
                                                     values[sub.id] === 1
-                                                        ? "bg-[var(--color-teal)]/15 border-[var(--color-teal)]/40 text-[var(--color-teal)]"
-                                                        : "bg-[var(--color-bg-subtle)] border-[var(--color-border)] text-[var(--color-text-secondary)]"
+                                                        ? "bg-[var(--color-teal)]/15 border-[var(--color-teal)] text-[var(--color-teal)]"
+                                                        : "bg-[var(--color-bg-subtle)] border-[var(--color-control-border)] text-[var(--color-text-secondary)]"
                                                 )}
                                             >
-                                                Yes
+                                                {t('common.states.yes')}
                                             </button>
                                         </div>
                                     ) : sub.type === 'SCALE_0_10' ? (
@@ -218,7 +224,7 @@ export default function AdHocLogModal({ isOpen, onClose, onLogComplete }: AdHocL
                                                     type="button"
                                                     onClick={() => handleValueChange(sub.id, i)}
                                                     className={cn(
-                                                        "flex-1 py-2 rounded text-sm transition-all",
+                                                        "flex-1 py-2 rounded text-sm pressable",
                                                         values[sub.id] === i
                                                             ? "bg-[var(--color-violet)] text-[var(--color-on-accent)]"
                                                             : "bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)]"
@@ -233,7 +239,7 @@ export default function AdHocLogModal({ isOpen, onClose, onLogComplete }: AdHocL
                                             type="number"
                                             value={values[sub.id] || ''}
                                             onChange={(e) => handleValueChange(sub.id, parseFloat(e.target.value) || 0)}
-                                            placeholder="Enter value..."
+                                            placeholder={t('dashboard.adhoc.enterValue')}
                                         />
                                     )}
                                 </div>
@@ -247,7 +253,7 @@ export default function AdHocLogModal({ isOpen, onClose, onLogComplete }: AdHocL
                             className="w-full"
                             isLoading={isSubmitting}
                         >
-                            Save Check-in
+                            {t('dashboard.adhoc.save')}
                         </Button>
                     </>
                 )}

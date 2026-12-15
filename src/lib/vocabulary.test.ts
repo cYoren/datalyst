@@ -66,6 +66,26 @@ describe('product vocabulary', () => {
         expect(offenders).toEqual([]);
     });
 
+    it('keeps navigation destinations on the four-place contract', () => {
+        const source = readFileSync(path.join(ROOT, 'src/app/(app)/layout.tsx'), 'utf8');
+        const desktop = source.match(/const navItems = \[([\s\S]*?)\n\s*\];/)?.[1] ?? '';
+        const mobile = source.match(/const mobileNavItems = \[([\s\S]*?)\n\s*\];/)?.[1] ?? '';
+
+        expect(desktop).toContain("href: '/dashboard'");
+        expect(desktop).toContain("href: '/data'");
+        expect(desktop).toContain("href: '/lab'");
+        expect(desktop).toContain("href: '/habits/new'");
+        expect(mobile).toContain("href: '/dashboard'");
+        expect(mobile).toContain("href: '/data'");
+        expect(mobile).toContain("href: '/lab'");
+        expect(mobile).toContain("href: '/habits/new'");
+        expect(source).not.toContain("href: '/experiments'");
+        expect(desktop.match(/href:/g)).toHaveLength(4);
+        expect(mobile.match(/href:/g)).toHaveLength(4);
+        expect(mobile).toContain("label: t('app.nav.lab')");
+        expect(source).toContain('<UserMenu user={user} variant="mobile" />');
+    });
+
     it('extracts the words a person sees and not the identifiers around them', () => {
         const source = `
             <p>Test correlations between your protocols</p>

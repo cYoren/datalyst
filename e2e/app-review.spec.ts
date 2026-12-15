@@ -55,21 +55,45 @@ for (const width of [360, 390, 412]) {
   });
 }
 
-test('saving dark-only settings preserves the stored theme preference', async ({ page }) => {
+test('saved theme overrides system and System follows the device', async ({ page }) => {
   await setup(page, 390);
+  await page.route('**/api/connected-apps', route => route.fulfill({ json: { apps: [] } }));
+  await page.route('**/api/user/api-keys', route => route.fulfill({ json: { keys: [] } }));
+  await page.route('**/api/insights/ai/consent', route => route.fulfill({ json: { configured: false, consent: false, provider: null } }));
   let saved: Record<string, unknown> | null = null;
   await page.unroute('**/api/user');
   await page.route('**/api/user', async route => {
-    const profile = { name: 'Synthetic', timezone: 'UTC', locale: 'en-US', theme: 'LIGHT', healthDataConsent: false };
-    if (route.request().method() === 'PATCH') { saved = route.request().postDataJSON(); return route.fulfill({ json: profile }); }
+    const profile = { name: 'Synthetic', timezone: 'UTC', locale: 'en-US', theme: String(saved?.theme ?? 'LIGHT'), healthDataConsent: false };
+    if (route.request().method() === 'PATCH') { saved = route.request().postDataJSON(); return route.fulfill({ json: { ...profile, ...saved } }); }
     return route.fulfill({ json: { email: 'synthetic@example.invalid', name: 'Synthetic', profile } });
   });
   await page.goto('/settings');
+  const theme = page.getByRole('combobox', { name: 'Theme', exact: true });
+  await expect(theme).toHaveValue('LIGHT');
+  await page.emulateMedia({ colorScheme: 'dark' });
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByText('Profile updated.')).toBeVisible();
-  expect(saved).not.toHaveProperty('theme');
-  expect(await page.locator('html').getAttribute('class')).toContain('dark');
-  await expect(page.getByRole('combobox', { name: /theme/i })).toHaveCount(0);
+  expect(saved).toHaveProperty('theme', 'LIGHT');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(246, 247, 249)');
+  await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.id = 'theme-variant-probe';
+    probe.className = 'bg-white dark:bg-gray-800';
+    document.body.append(probe);
+  });
+  const variant = page.locator('#theme-variant-probe');
+  await expect(variant).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await theme.selectOption('DARK');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 19, 22)');
+  await expect(variant).not.toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await theme.selectOption('SYSTEM');
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(246, 247, 249)');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(18, 19, 22)');
+  await expect(variant).not.toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });
 
 test('public sharing requires confirmation and uses a public results URL', async ({ page }) => {

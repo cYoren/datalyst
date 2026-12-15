@@ -4,12 +4,14 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { TrackerIcon } from '@/components/ui/TrackerIcon';
 import { Search, Tag, TrendingUp } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { HABIT_TEMPLATES } from '@/lib/templates';
+import { HABIT_TEMPLATES, localizeTemplate } from '@/lib/templates';
 import { Skeleton } from '@/components/ui/Skeleton';
 import type { HabitSchedule, HabitSubvariable } from '@/types';
+import { useI18n } from '@/i18n/client';
 
 export interface Template {
     id: string;
+    templateOrigin?: string;
     name: string;
     icon: string;
     color: string;
@@ -24,32 +26,41 @@ interface TemplateSelectorProps {
     selectedTemplate: Template | null;
 }
 
-// Convert static templates to the Template shape
-const STARTER_TEMPLATES: Template[] = HABIT_TEMPLATES.map((t) => ({
-    id: `starter-${t.id}`,
-    name: t.name,
-    icon: t.icon,
-    color: t.color,
-    description: t.description,
-    useCount: 0,
-    subvariableTemplate: t.subvariables,
-}));
+// Convert static templates to the Template shape, in the reader's language.
+function starterTemplates(locale: 'en' | 'pt-BR'): Template[] {
+    return HABIT_TEMPLATES.map((template) => {
+        const localized = localizeTemplate(template, locale);
+        return {
+            id: `starter-${localized.id}`,
+            templateOrigin: localized.id,
+            name: localized.name,
+            icon: localized.icon,
+            color: localized.color,
+            description: localized.description,
+            useCount: 0,
+            subvariableTemplate: localized.subvariables,
+        };
+    });
+}
 
 export const TemplateSelector = ({ onSelect, selectedTemplate }: TemplateSelectorProps) => {
+    const { t, locale } = useI18n();
     const [query, setQuery] = useState('');
     const [dbTemplates, setDbTemplates] = useState<Template[]>([]);
     const [isOpen, setIsOpen] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const wrapperRef = useRef<HTMLDivElement>(null);
 
+    const templates = useMemo(() => starterTemplates(locale), [locale]);
+
     // Filter static templates by query
     const filteredStarter = useMemo(() => {
-        if (!query) return STARTER_TEMPLATES;
+        if (!query) return templates;
         const q = query.toLowerCase();
-        return STARTER_TEMPLATES.filter(
-            (t) => t.name.toLowerCase().includes(q) || t.description?.toLowerCase().includes(q)
+        return templates.filter(
+            (template) => template.name.toLowerCase().includes(q) || template.description?.toLowerCase().includes(q)
         );
-    }, [query]);
+    }, [query, templates]);
 
     useEffect(() => {
         const fetchTemplates = async () => {
@@ -136,12 +147,12 @@ export const TemplateSelector = ({ onSelect, selectedTemplate }: TemplateSelecto
                 <div className="flex items-center gap-3 mt-1 text-xs text-[var(--text-tertiary)]">
                     <span className="flex items-center gap-1">
                         <Tag className="h-3 w-3" suppressHydrationWarning />
-                        {template.subvariableTemplate.length} variables
+                        {t('habits.selector.variables', { count: template.subvariableTemplate.length })}
                     </span>
                     {template.useCount > 0 && (
                         <span className="flex items-center gap-1">
                             <TrendingUp className="h-3 w-3" suppressHydrationWarning />
-                            Used {template.useCount}x
+                            {t('habits.selector.used', { count: template.useCount })}
                         </span>
                     )}
                 </div>
@@ -156,7 +167,7 @@ export const TemplateSelector = ({ onSelect, selectedTemplate }: TemplateSelecto
     return (
         <div ref={wrapperRef} className="relative">
             <label className="label-mono mb-2 block">
-                Use existing template (optional)
+                {t('habits.selector.label')}
             </label>
 
             <div className="relative">
@@ -169,13 +180,13 @@ export const TemplateSelector = ({ onSelect, selectedTemplate }: TemplateSelecto
                         setIsOpen(true);
                     }}
                     onFocus={() => setIsOpen(true)}
-                    placeholder="Search template or create new..."
+                    placeholder={t('habits.selector.placeholder')}
                     className={cn(
                         "w-full h-12 pl-10 pr-4 rounded-[var(--radius-card)] border bg-[var(--color-control-bg)] text-[var(--text-primary)] focus:bg-[var(--color-control-bg-focus)]",
                         "focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]",
                         selectedTemplate
                             ? "border-[var(--color-accent)] bg-[var(--color-accent-light)]"
-                            : "border-[var(--color-border)]"
+                            : "border-[var(--color-control-border)]"
                     )}
                 />
                 {selectedTemplate && (
@@ -184,13 +195,13 @@ export const TemplateSelector = ({ onSelect, selectedTemplate }: TemplateSelecto
                         onClick={handleClear}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-tertiary)] hover:text-[var(--text-primary)] text-sm font-medium"
                     >
-                        Clear
+                        {t('habits.selector.clear')}
                     </button>
                 )}
             </div>
 
             {isOpen && (
-                <div className="absolute z-50 w-full mt-2 bg-[var(--color-bg-card)] border-[var(--color-border)]  max-h-80 overflow-auto">
+                <div className="absolute z-50 w-full mt-2 bg-[var(--color-bg-card)] border border-[var(--color-control-border)] max-h-80 overflow-auto">
                     {isLoading && !hasStarter ? (
                         <div className="p-4 space-y-3">
                             <Skeleton className="h-12 w-full rounded-[var(--radius-card)]" />
@@ -201,11 +212,11 @@ export const TemplateSelector = ({ onSelect, selectedTemplate }: TemplateSelecto
                         <div className="p-4 text-center text-[var(--text-secondary)]">
                             {query ? (
                                 <>
-                                    <p className="mb-2">No templates found.</p>
-                                    <p className="text-sm">Keep typing to create a new habit.</p>
+                                    <p className="mb-2">{t('habits.selector.noneFound')}</p>
+                                    <p className="text-sm">{t('habits.selector.keepTyping')}</p>
                                 </>
                             ) : (
-                                <p>No templates available.</p>
+                                <p>{t('habits.selector.noneAvailable')}</p>
                             )}
                         </div>
                     ) : (
@@ -213,7 +224,7 @@ export const TemplateSelector = ({ onSelect, selectedTemplate }: TemplateSelecto
                             {hasStarter && (
                                 <>
                                     <div className="px-4 py-2 text-xs font-semibold text-[var(--text-tertiary)]">
-                                        Starter Templates
+                                        {t('habits.selector.starter')}
                                     </div>
                                     {filteredStarter.map(renderTemplateRow)}
                                 </>
@@ -224,7 +235,7 @@ export const TemplateSelector = ({ onSelect, selectedTemplate }: TemplateSelecto
                                         "px-4 py-2 text-xs font-semibold text-[var(--text-tertiary)]",
                                         hasStarter && "border-t border-[var(--color-border)] mt-1 pt-3"
                                     )}>
-                                        My Templates
+                                        {t('habits.selector.mine')}
                                     </div>
                                     {dbTemplates.map(renderTemplateRow)}
                                 </>
@@ -239,12 +250,14 @@ export const TemplateSelector = ({ onSelect, selectedTemplate }: TemplateSelecto
                     <div className="flex items-center gap-2 text-sm">
                         <Tag className="h-4 w-4 text-[var(--color-accent)]" suppressHydrationWarning />
                         <span className="font-medium text-[var(--text-primary)]">
-                            Using template: {selectedTemplate.name}
+                            {t('habits.selector.using', { name: selectedTemplate.name })}
                         </span>
                     </div>
                     {selectedTemplate.subvariableTemplate.length > 0 && (
                         <div className="mt-2 text-xs text-[var(--text-secondary)]">
-                            Includes: {selectedTemplate.subvariableTemplate.map((s) => s.name).join(', ')}
+                            {t('habits.selector.includes', {
+                                names: selectedTemplate.subvariableTemplate.map((s) => s.name).join(', '),
+                            })}
                         </div>
                     )}
                 </div>

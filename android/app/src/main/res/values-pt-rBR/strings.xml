@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Datalyst</string>
+    <string name="title_activity_main">Datalyst</string>
+    <string name="widget_title">Check-in de hoje</string>
+    <string name="widget_description">Quanto do dia já foi registrado e o que vem a seguir.</string>
+    <string name="widget_not_started">Ainda não registrado</string>
+    <string name="widget_in_progress">Continue</string>
+    <string name="widget_done">Concluído por hoje</string>
+    <string name="widget_nothing_today">Nada para registrar hoje</string>
+    <string name="widget_open_app">Abra o Datalyst para configurar seu check-in</string>
+    <string name="widget_next">Próximo: %1$s</string>
+    <string name="widget_log">Registrar</string>
+    <string name="widget_log_failed">Não foi possível registrar, toque para abrir</string>
+</resources>

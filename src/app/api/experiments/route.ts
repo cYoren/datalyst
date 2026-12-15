@@ -4,6 +4,8 @@ import { experimentFormSchema } from '@/lib/validations';
 import { ServiceError } from '@/lib/error-utils';
 import { createExperiment, listExperiments } from '@/services/experiment.service';
 import type { ExperimentStatus } from '@prisma/client';
+import { experimentListQuerySchema } from '@/lib/api-schemas';
+import { invalidInputResponse, parseJsonBody, parseQuery } from '@/lib/api-validation';
 
 /**
  * GET /api/experiments
@@ -17,8 +19,9 @@ export async function GET(request: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { searchParams } = new URL(request.url);
-        const status = searchParams.get('status');
+        const parsedQuery = parseQuery(request, experimentListQuerySchema);
+        if (!parsedQuery.success) return invalidInputResponse(parsedQuery.error);
+        const status = parsedQuery.data.status ?? null;
 
         const experiments = await listExperiments(user.id, status as ExperimentStatus | null);
         return NextResponse.json(experiments);
@@ -39,13 +42,17 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const body = await request.json();
-        const validation = experimentFormSchema.safeParse(body);
+        const validation = await parseJsonBody(request, experimentFormSchema);
 
         if (!validation.success) {
             return NextResponse.json(
-                { error: 'Validation failed', details: validation.error.flatten() },
-                { status: 400 }
+                {
+                    error: 'Validation failed',
+                    code: 'invalid_input',
+                    details: validation.error.flatten(),
+                    issues: validation.error.issues,
+                },
+                { status: 400 },
             );
         }
 

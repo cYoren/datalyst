@@ -1,12 +1,14 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { HabitForm, type HabitFormData } from '@/components/forms/HabitForm';
-import { BookOpen } from 'lucide-react';
+import { useOptionalToast } from '@/components/ui/Toast';
+import { useT } from '@/i18n/client';
 
 export default function NewHabitPage() {
+    const t = useT();
+    const toast = useOptionalToast();
     const router = useRouter();
     const [isSubmitting, setIsSubmitting] = React.useState(false);
 
@@ -24,11 +26,11 @@ export default function NewHabitPage() {
                 const contentType = res.headers.get('content-type');
                 if (contentType && contentType.includes('application/json')) {
                     const json = await res.json();
-                    const errorMessage = json.error ? JSON.stringify(json.error) : 'Error creating tracker';
-                    alert(errorMessage);
+                    const errorMessage = typeof json.error === 'string' ? json.error : t('habits.new.errorCreate');
+                    toast?.error(errorMessage);
                     throw new Error(errorMessage);
                 } else {
-                    alert('Error creating tracker: Server returned unexpected error');
+                    toast?.error(t('habits.new.errorCreateServer'));
                     throw new Error('Server returned non-JSON error');
                 }
             }
@@ -42,18 +44,11 @@ export default function NewHabitPage() {
 
     return (
         <div className="space-y-6">
-            <header className="flex items-center justify-between">
+            <header>
                 <div>
-                    <h1 className="text-2xl font-bold text-[var(--text-primary)]">New Tracker</h1>
-                    <p className="text-[var(--text-secondary)]">Configure what you want to track and measure.</p>
+                    <h1 className="text-2xl font-bold text-[var(--text-primary)]">{t('habits.new.title')}</h1>
+                    <p className="text-[var(--text-secondary)]">{t('habits.new.subtitle')}</p>
                 </div>
-                <Link
-                    href="/habits/templates"
-                    className="flex items-center gap-1.5 text-sm font-medium text-[var(--color-accent)] hover:underline"
-                >
-                    <BookOpen className="h-4 w-4" />
-                    Browse Templates
-                </Link>
             </header>
 
             <HabitForm onSubmit={handleSubmit} isSubmitting={isSubmitting} />

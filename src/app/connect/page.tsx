@@ -5,6 +5,7 @@ import { ServiceError } from '@/lib/error-utils';
 import { resolveConnectRequest } from '@/lib/connect';
 import { SELF_HOSTED } from '@/lib/self-hosted';
 import { ConnectScreen } from './ConnectScreen';
+import { getI18n } from '@/i18n/server';
 
 /**
  * `/connect` — the one screen a person sees before an app gets access
@@ -19,6 +20,7 @@ export default async function ConnectPage({
     searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
     const params = await searchParams;
+    const { t } = await getI18n();
     const single = (key: string) => {
         const value = params[key];
         return typeof value === 'string' ? value : Array.isArray(value) ? value[0] ?? null : null;
@@ -33,13 +35,13 @@ export default async function ConnectPage({
             state: single('state'),
         });
     } catch (error) {
-        const message = error instanceof ServiceError ? error.message : 'This connection link is not valid.';
+        const message = error instanceof ServiceError ? error.message : t('connect.invalid.default');
         return (
-            <main className="mx-auto max-w-lg px-5 py-16">
-                <h1 className="font-display text-2xl font-semibold text-[var(--text-primary)]">This link cannot be used</h1>
+            <main className="mx-auto min-h-dvh max-w-lg pt-[calc(4rem+env(safe-area-inset-top))] pb-[calc(4rem+env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))]">
+                <h1 className="font-display text-2xl font-semibold text-[var(--text-primary)]">{t('connect.invalid.title')}</h1>
                 <p className="mt-2 text-[var(--text-secondary)]">{message}</p>
                 <p className="mt-4 text-sm text-[var(--text-tertiary)]">
-                    Ask the app for a new connect link, or start again from its settings.
+                    {t('connect.invalid.help')}
                 </p>
             </main>
         );
@@ -64,7 +66,7 @@ export default async function ConnectPage({
     });
 
     return (
-        <main className="mx-auto max-w-lg px-5 py-10">
+        <main className="mx-auto min-h-dvh max-w-lg pt-[calc(2.5rem+env(safe-area-inset-top))] pb-[calc(2.5rem+env(safe-area-inset-bottom))] pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))]">
             <ConnectScreen
                 app={{
                     id: request.app.id,

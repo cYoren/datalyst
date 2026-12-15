@@ -1,23 +1,22 @@
-// Literal colours for recharts: SVG presentation attributes can't resolve CSS variables.
-// Mirrors the palette in globals.css.
+// SVG presentation attributes inherit the shared theme tokens.
 export const chart = {
-    grid: 'rgba(242, 241, 238, 0.08)',
-    axis: '#8e8d8b',
-    teal: '#5ed3b5',
+    grid: 'var(--color-border)',
+    axis: 'var(--color-text-tertiary)',
+    teal: 'var(--color-teal)',
     /** Same colour as an `r, g, b` triple, for the canvas dot charts. */
     tealRgb: '94, 211, 181',
-    violet: '#9d9fff',
-    amber: '#f5b54a',
-    coral: '#ff8a6b',
-    surface: '#17181c',
-    tick: { fontSize: 11, fill: '#8e8d8b', fontFamily: 'var(--font-geist-mono), ui-monospace, monospace' },
+    violet: 'var(--color-violet)',
+    amber: 'var(--color-amber)',
+    coral: 'var(--color-coral)',
+    surface: 'var(--color-bg-card)',
+    tick: { fontSize: 11, fill: 'var(--color-text-tertiary)', fontFamily: 'var(--font-geist-mono), ui-monospace, monospace' },
     tooltip: {
-        backgroundColor: '#1d1f24',
-        border: '1px solid rgba(242, 241, 238, 0.2)',
+        backgroundColor: 'var(--color-bg-card)',
+        border: '1px solid var(--color-border-hover)',
         borderRadius: 2,
         boxShadow: 'none',
-        color: '#f2f1ee',
+        color: 'var(--color-text-primary)',
         fontSize: 12,
     },
-    tooltipCursor: { fill: 'rgba(242, 241, 238, 0.06)' },
+    tooltipCursor: { fill: 'var(--color-text-primary)', fillOpacity: 0.08 },
 } as const;

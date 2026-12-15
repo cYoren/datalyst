@@ -1,16 +1,17 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
-const handle = vi.hoisted(() => vi.fn(async (_req: Request) => new Response('ok')));
-vi.mock('@/lib/mcp', () => ({ handleMcpPost: handle }));
-import { POST } from './route';
+import { describe, expect, it } from 'vitest';
+import { GET, POST } from './route';
 
 describe('MCP with key in the path', () => {
-    it('uses the path key, never a stray Authorization header', async () => {
-        const req = new Request('http://x/api/mcp/dl_abc', { method: 'POST', headers: { authorization: 'Bearer other' }, body: '{"jsonrpc":"2.0"}' });
-        await POST(req, { params: Promise.resolve({ key: 'dl_abc' }) });
-        const forwarded = handle.mock.calls[0][0];
-        expect(forwarded.headers.get('x-api-key')).toBe('dl_abc');
-        expect(forwarded.headers.get('authorization')).toBeNull();
-        expect(await forwarded.text()).toBe('{"jsonrpc":"2.0"}');
+    it('refuses the URL transport instead of serving it', async () => {
+        const response = await POST();
+        expect(response.status).toBe(401);
+        expect(await response.json()).toEqual({ error: 'key_in_url' });
+        expect(response.headers.get('Cache-Control')).toBe('no-store');
+    });
+
+    it('answers every method on the old URL form the same way', async () => {
+        expect((await GET()).status).toBe(401);
+        expect(await (await GET()).json()).toEqual({ error: 'key_in_url' });
     });
 });

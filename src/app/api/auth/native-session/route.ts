@@ -1,29 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-
-interface NativeSessionPayload {
-    accessToken?: unknown;
-    refreshToken?: unknown;
-}
+import { nativeSessionSchema } from "@/lib/api-schemas";
+import { invalidInputResponse, parseJsonBody } from "@/lib/api-validation";
 
 export async function POST(request: NextRequest) {
-    let payload: NativeSessionPayload;
-
-    try {
-        payload = await request.json();
-    } catch {
-        return NextResponse.json({ error: "Invalid session payload" }, { status: 400 });
-    }
-
-    const accessToken = typeof payload.accessToken === "string" ? payload.accessToken : "";
-    const refreshToken = typeof payload.refreshToken === "string" ? payload.refreshToken : "";
-
-    if (!accessToken || !refreshToken) {
-        return NextResponse.json({ error: "A complete Supabase session is required" }, { status: 400 });
-    }
+    const parsed = await parseJsonBody(request, nativeSessionSchema);
+    if (!parsed.success) return invalidInputResponse(parsed.error);
+    const { accessToken, refreshToken } = parsed.data;
 
     try {
         const supabase = await createClient();
+        // The token is verified with the provider before it becomes a session: a string
+        // that Supabase does not recognise is not a credential, whatever shape it has.
+        const { data: verified, error: verifyError } = await supabase.auth.getUser(accessToken);
+        if (verifyError || !verified.user) {
+            return NextResponse.json({ error: "Invalid Supabase session" }, { status: 401 });
+        }
+
         const { data, error } = await supabase.auth.setSession({
             access_token: accessToken,
             refresh_token: refreshToken,

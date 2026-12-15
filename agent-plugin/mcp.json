@@ -1,0 +1,1 @@
+{"$schema":"https://agent-plugins.org/schemas/1.0.0/mcp.schema.json","mcpServers":{"datalyst":{"headers":{"Authorization":"Bearer ${DATALYST_API_KEY}"},"type":"streamable-http","url":"https://www.datalyst.one/api/mcp"}}}

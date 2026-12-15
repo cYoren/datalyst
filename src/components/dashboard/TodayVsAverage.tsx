@@ -6,6 +6,7 @@ import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { useDataPage } from '@/lib/hooks';
 import { formatLocalDateKey } from '@/lib/dateUtils';
+import { useT } from '@/i18n/client';
 
 interface DataHabit {
     id: string;
@@ -79,6 +80,7 @@ export function compareTodayToAverage(habits: DataHabit[], entries: DataEntry[],
 const fmt = (n: number) => (Math.round(n * 10) / 10).toString();
 
 export function TodayVsAverage() {
+    const t = useT();
     const { habits, entries, isLoading } = useDataPage();
     if (isLoading || !habits?.length) return null;
 
@@ -87,7 +89,7 @@ export function TodayVsAverage() {
 
     return (
         <Card className="p-4 animate-fade-in">
-            <h2 className="label-mono">Today vs your average</h2>
+            <h2 className="label-mono">{t('dashboard.vsAverage.title')}</h2>
             <ul className="mt-3 divide-y divide-[var(--color-border)]">
                 {rows.map((row) => {
                     const delta = row.today - row.average;
@@ -99,15 +101,15 @@ export function TodayVsAverage() {
                             <span className="min-w-0 flex-1 truncate text-sm text-[var(--text-primary)]">{row.name}</span>
                             <span className="text-right text-sm tabular-nums">
                                 <span className="font-semibold text-[var(--text-primary)]">{fmt(row.today)}{row.unit ? ` ${row.unit}` : ''}</span>
-                                <span className="block text-xs text-[var(--text-tertiary)]">avg {fmt(row.average)} · {row.days}d</span>
+                                <span className="block text-xs text-[var(--text-tertiary)]">{t('dashboard.vsAverage.avg', { value: fmt(row.average), days: row.days })}</span>
                             </span>
-                            <Icon className="h-4 w-4 shrink-0 text-[var(--text-tertiary)]" aria-label={flat ? 'about average' : delta > 0 ? 'above average' : 'below average'} />
+                            <Icon className="h-4 w-4 shrink-0 text-[var(--text-tertiary)]" aria-label={flat ? t('dashboard.vsAverage.aboutAria') : delta > 0 ? t('dashboard.vsAverage.aboveAria') : t('dashboard.vsAverage.belowAria')} />
                         </li>
                     );
                 })}
             </ul>
             <Link href="/data" className="mt-2 inline-flex min-h-[44px] items-center gap-1 text-sm font-medium text-[var(--color-accent)]">
-                Open your charts <ArrowRight className="h-4 w-4" />
+                {t('dashboard.vsAverage.openCharts')} <ArrowRight className="h-4 w-4" />
             </Link>
         </Card>
     );

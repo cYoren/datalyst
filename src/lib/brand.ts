@@ -23,7 +23,8 @@ export const BRAND = {
         'Track symptoms, habits, sleep and energy. Find patterns and run personal experiments with Datalyst, a biohacking and health tracker.',
     ogDescription:
         'Track symptoms and habits, explore correlations, and run personal experiments. Built for self-tracking and biohacking.',
-    shortPitch: 'A symptom, habit and biohacking tracker for finding patterns and running personal experiments.',
+    shortPitch:
+        'A symptom, habit and medication tracker that also records supplements, lab results and doses in one timeline, finds patterns across tracked symptoms and habits and runs personal experiments.',
 } as const;
 
 const CANONICAL_HOST = 'www.datalyst.one';

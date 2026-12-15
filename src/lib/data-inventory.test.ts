@@ -34,8 +34,8 @@ describe('the data inventory in Settings', () => {
     });
 
     it('says a person’s own history is kept until they delete it', () => {
-        const own = dataInventory().filter((thing) => ['Your account', 'Your trackers and check-ins', 'Your experiments'].includes(thing.name));
-        expect(own).toHaveLength(3);
+        const own = dataInventory().filter((thing) => ['Your account', 'Your trackers and check-ins', 'Your medication records', 'Your experiments'].includes(thing.name));
+        expect(own).toHaveLength(4);
         for (const thing of own) expect(thing.retentionDays, thing.name).toBeNull();
     });
 

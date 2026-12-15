@@ -1,55 +1,58 @@
+import type { Metadata } from 'next';
 import { withCanonical } from '@/lib/brand';
+import { getI18n } from '@/i18n/server';
 
-export const metadata = withCanonical('/terms', {
-    title: 'Terms of Service | Datalyst',
-    description: 'Terms for using Datalyst, a symptom and habit tracker.',
-});
+export async function generateMetadata(): Promise<Metadata> {
+    const { t } = await getI18n();
+    return withCanonical('/terms', {
+        title: t('legal.terms.meta.title'),
+        description: t('legal.terms.meta.description'),
+    });
+}
 
-export default function TermsPage() {
+export default async function TermsPage() {
+    const { t } = await getI18n();
+
     return (
-        <div className="min-h-screen bg-[var(--color-bg-page)]">
+        <div className="min-h-dvh safe-area-page bg-[var(--color-bg-page)]">
             <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
                 <header className="space-y-2">
-                    <h1 className="text-3xl font-bold text-[var(--text-primary)]">Terms of Service</h1>
-                    <p className="text-sm text-[var(--text-tertiary)]">Effective date: 2026-01-23</p>
+                    <h1 className="text-3xl font-bold text-[var(--text-primary)]">{t('legal.terms.title')}</h1>
+                    <p className="text-sm text-[var(--text-tertiary)]">{t('legal.terms.effective')}</p>
                 </header>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Provider</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.terms.provider.title')}</h2>
                     <p>
-                        Datalyst is a project by Medhub, based in Brazil. Contact us at contato@medicinahub.com.br.
+                        {t('legal.terms.provider.body')}
                     </p>
                 </section>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Use of the service</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.terms.use.title')}</h2>
                     <p>
-                        Datalyst provides tools for symptom and habit tracking, and for personal experiments. You are responsible for
-                        the accuracy of the data you submit and for keeping your account credentials secure.
+                        {t('legal.terms.use.body')}
                     </p>
                 </section>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Health and wellness disclaimer</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.terms.disclaimer.title')}</h2>
                     <p>
-                        Datalyst is not a medical device and does not provide medical advice. Consult a qualified
-                        professional for medical guidance. Any insights provided are informational only.
+                        {t('legal.terms.disclaimer.body')}
                     </p>
                 </section>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Availability</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.terms.availability.title')}</h2>
                     <p>
-                        We may update, suspend, or discontinue features at any time. We will try to provide notice for
-                        material changes that affect your use of the service.
+                        {t('legal.terms.availability.body')}
                     </p>
                 </section>
 
                 <section className="space-y-3 text-[var(--text-secondary)]">
-                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">Account termination</h2>
+                    <h2 className="text-xl font-semibold text-[var(--text-primary)]">{t('legal.terms.termination.title')}</h2>
                     <p>
-                        You can delete your account at any time from Settings. We may suspend accounts that violate
-                        these terms or applicable laws.
+                        {t('legal.terms.termination.body')}
                     </p>
                 </section>
             </div>

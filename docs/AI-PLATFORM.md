@@ -627,15 +627,15 @@ deferred until the WebView has local assets), the widget inventory and the next-
 
 ### Adjacent track: hosted research studies
 
-"Multi-user collaboration" above means teams working inside the consumer product. It does **not** exclude
-researcher studies, which already ship: a preregistered protocol with a frozen hash, a consent link, an
-immutable randomized assignment snapshot, a pseudonymous evidence packet and EAS attestations
-([`docs/researcher-studies.md`](docs/researcher-studies.md)).
+"Multi-user collaboration" above means teams working inside the consumer product. The existing
+[Studies pilot](researcher-studies.md) includes frozen protocols, consent links, immutable randomized
+assignments, and pseudonymous evidence exports. The existing [EAS attestations](VERIFIABLE_RESEARCH.md)
+apply to individual Lab experiments.
 
-This roadmap does not plan them and they do not depend on any AI capability here. The work that stands
-between "shipped" and "easy to host" is tracked separately: a validated protocol editor, a power hint
-and a one-page study report in [`docs/studies-roadmap.md`](docs/studies-roadmap.md); the key, scope and
-MCP surface an app or an agent uses is in [`docs/INTEGRATIONS.md`](docs/INTEGRATIONS.md).
+Research hosting does not depend on this AI roadmap. The [DR1 studies roadmap](studies-roadmap.md)
+sets the order: partner-led protocol setup, study-level Base receipts and enrollment, independent
+report verification, then a pilot. A generalized power calculator is deferred. The
+[integration guide](INTEGRATIONS.md) covers API key scopes and MCP.
 
 ## 14. First implementation sequence
 

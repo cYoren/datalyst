@@ -1,5 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
+import { idParamsSchema } from '@/lib/api-schemas';
+import { invalidInputResponse, parseRouteParams } from '@/lib/api-validation';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 
@@ -11,7 +13,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const parsed = z.object({ isPublic: z.boolean(), confirm: z.boolean().optional() }).strict().safeParse(await request.json().catch(() => null));
     if (!parsed.success) return Response.json({ error: 'Invalid sharing request' }, { status: 400, headers });
     if (parsed.data.isPublic && parsed.data.confirm !== true) return Response.json({ error: 'Explicit public sharing confirmation required' }, { status: 400, headers });
-    const { id } = await params;
+    const parsedParams = await parseRouteParams(params, idParamsSchema);
+    if (!parsedParams.success) return invalidInputResponse(parsedParams.error);
+    const { id } = parsedParams.data;
     const experiment = await prisma.experiment.findFirst({ where: { id, userId: user.id }, select: { slug: true, status: true } });
     if (!experiment) return Response.json({ error: 'Experiment not found' }, { status: 404, headers });
     if (parsed.data.isPublic && experiment.status !== 'COMPLETED') return Response.json({ error: 'Complete the experiment before publishing results' }, { status: 409, headers });

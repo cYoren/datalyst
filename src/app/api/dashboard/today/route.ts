@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { getTodayLog } from '@/services/today.service';
+import { todayQuerySchema } from '@/lib/api-schemas';
+import { invalidInputResponse, parseQuery } from '@/lib/api-validation';
 
 /**
  * GET /api/dashboard/today
@@ -15,7 +17,9 @@ export async function GET(request: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const requested = new URL(request.url).searchParams.get('date');
+        const parsedQuery = parseQuery(request, todayQuerySchema);
+        if (!parsedQuery.success) return invalidInputResponse(parsedQuery.error);
+        const requested = parsedQuery.data.date ?? null;
         return NextResponse.json(await getTodayLog(user.id, requested));
     } catch (error) {
         console.error('Error fetching today\'s log:', error);

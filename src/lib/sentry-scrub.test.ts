@@ -80,6 +80,8 @@ describe('what an error report may contain', () => {
     it('redacts long quoted runs only, so short identifiers stay readable', () => {
         expect(redactQuoted('value "short" kept')).toBe('value "short" kept');
         expect(redactQuoted('note "a much longer piece of free text here" gone')).toBe('note [removed] gone');
+        expect(redactQuoted('"LocalNotifications.then()" is not implemented on ios')).toBe('"LocalNotifications.then()" is not implemented on ios');
+        expect(redactQuoted('"Felt.awful after the coffee()" x')).toBe('[removed] x');
     });
 });
 

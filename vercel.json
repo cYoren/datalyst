@@ -5,11 +5,5 @@
     "deploymentEnabled": {
       "main": true
     }
-  },
-  "crons": [
-    {
-      "path": "/api/admin/retention",
-      "schedule": "0 3 * * *"
-    }
-  ]
+  }
 }

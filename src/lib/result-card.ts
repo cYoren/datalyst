@@ -12,6 +12,7 @@
  */
 
 import { experimentVerdict, type Verdict, type VerdictInput } from '@/lib/verdict';
+import type { Translate } from '@/i18n/translate';
 
 /** 95% two-sided normal quantile, the approximation's multiplier. */
 const Z_95 = 1.96;
@@ -53,21 +54,42 @@ export function effectInterval(effectSize: number, daysA: number, daysB: number)
 
 const signed = (value: number) => `${value >= 0 ? '+' : ''}${value.toFixed(2)}`;
 
-function formatDays(startDate: string, endDate: string, daysA: number, daysB: number): string {
+function formatDays(
+    startDate: string,
+    endDate: string,
+    daysA: number,
+    daysB: number,
+    t?: Translate,
+    locale: string = 'en-GB',
+): string {
     const compared = daysA + daysB;
     const start = new Date(`${startDate}T00:00:00Z`);
     const end = new Date(`${endDate}T00:00:00Z`);
     if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
         // A share with unusable dates still shows what was compared; it does not fail.
-        return compared > 0 ? `${compared} ${compared === 1 ? 'day' : 'days'} logged` : '';
+        if (compared <= 0) return '';
+        return t
+            ? t('cards.days.noDates', { count: compared })
+            : `${compared} ${compared === 1 ? 'day' : 'days'} logged`;
     }
     const length = Math.max(1, Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1);
-    const fmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
-    return `${length} ${length === 1 ? 'day' : 'days'} · ${fmt.format(start)} – ${fmt.format(end)}${compared > 0 ? ` · ${compared} logged` : ''}`;
+    const fmt = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    if (!t) {
+        return `${length} ${length === 1 ? 'day' : 'days'} · ${fmt.format(start)} – ${fmt.format(end)}${compared > 0 ? ` · ${compared} logged` : ''}`;
+    }
+    const count = t('cards.days.count', { count: length });
+    const suffix = compared > 0 ? t('cards.days.loggedSuffix', { count: compared }) : '';
+    return `${count} · ${fmt.format(start)} – ${fmt.format(end)}${suffix}`;
 }
 
-export function resultCard(input: ResultCardInput): ResultCard {
-    const verdict = experimentVerdict(input);
+export interface ResultCardOptions {
+    t?: Translate;
+    locale?: string;
+}
+
+export function resultCard(input: ResultCardInput, options: ResultCardOptions = {}): ResultCard {
+    const { t, locale = 'en-GB' } = options;
+    const verdict = experimentVerdict(input, t);
     // An effect of zero with no test behind it means "no spread", not "no difference", and it
     // deserves no interval at all (`src/lib/verdict.ts`).
     const noSpread = input.effectSize === 0 && input.pValue == null;
@@ -75,18 +97,29 @@ export function resultCard(input: ResultCardInput): ResultCard {
 
     let number: string;
     if (input.effectSize == null) {
-        number = 'No effect size to read: the two conditions did not both have enough logged days with variation.';
-    } else if (verdict.headline === 'No spread to compare') {
-        number = 'Every day looked the same, so there is no spread to put an interval around.';
+        number = t
+            ? t('cards.number.noEffect')
+            : 'No effect size to read: the two conditions did not both have enough logged days with variation.';
+    } else if (noSpread) {
+        number = t
+            ? t('cards.number.noSpread')
+            : 'Every day looked the same, so there is no spread to put an interval around.';
     } else if (interval) {
-        number = `${signed(input.effectSize)} (95% CI ${signed(interval.low)} to ${signed(interval.high)}, approximate)`;
+        const parts = {
+            effect: signed(input.effectSize),
+            low: signed(interval.low),
+            high: signed(interval.high),
+        };
+        number = t
+            ? t('cards.number.interval', parts)
+            : `${parts.effect} (95% CI ${parts.low} to ${parts.high}, approximate)`;
     } else {
         number = signed(input.effectSize);
     }
 
     return {
         title: input.title,
-        days: formatDays(input.startDate, input.endDate, input.daysA, input.daysB),
+        days: formatDays(input.startDate, input.endDate, input.daysA, input.daysB, t, locale),
         verdict,
         effectSize: input.effectSize ?? null,
         interval,
@@ -95,6 +128,13 @@ export function resultCard(input: ResultCardInput): ResultCard {
 }
 
 /** The share text, so the button and the page cannot disagree. */
-export function shareText(card: ResultCard): string {
+export function shareText(card: ResultCard, t?: Translate): string {
+    if (t) {
+        return t('cards.share.text', {
+            title: card.title,
+            verdict: card.verdict.headline.toLowerCase(),
+            number: card.number,
+        });
+    }
     return `${card.title}: ${card.verdict.headline.toLowerCase()}. ${card.number}`;
 }

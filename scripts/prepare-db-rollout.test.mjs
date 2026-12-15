@@ -8,7 +8,7 @@ test('offline artifacts are deterministic, ordered, transactional and exclude en
   try {
     const first = prepare();
     assert.deepEqual(prepare(), first);
-    assert.equal(migrationPaths.length, 6);
+    assert.equal(migrationPaths.length, 36);
     assert.equal(first.manifest.productionTargetVerified, false);
     assert.doesNotMatch(JSON.stringify(first), /SYNTHETIC_SECRET_SENTINEL|unrelated\.invalid/);
     const apply = first.files['apply.sql'];
@@ -20,7 +20,7 @@ test('offline artifacts are deterministic, ordered, transactional and exclude en
     assert.match(metadata, /^BEGIN READ ONLY;/);
     assert.doesNotMatch(metadata, /ALTER |CREATE |DROP |INSERT |UPDATE |DELETE |pg_try_advisory|FROM public\."/);
     assert.match(first.files['preflight.sql'], /Duplicate imported days/);
-    assert.match(first.files['verify.sql'], /Required unique index|Unexpected policy|PUBLIC column privilege/);
+    assert.match(first.files['verify.sql'], /Required index|Unexpected policy|PUBLIC column privilege/);
   } finally {
     if (original === undefined) delete process.env.DATABASE_URL;
     else process.env.DATABASE_URL = original;
@@ -28,6 +28,6 @@ test('offline artifacts are deterministic, ordered, transactional and exclude en
 });
 
 test('catalog parser fails closed on unsupported scalar and mapped names', () => {
-  assert.throws(() => catalog('model Example {\n id BigInt @id\n}\n'), /Unsupported schema type/);
+  assert.throws(() => catalog('model Example {\n id Decimal @id\n}\n'), /Unsupported schema type/);
   assert.throws(() => catalog('model Example {\n id String @id @map("other")\n}\n'), /Mapped schema/);
 });

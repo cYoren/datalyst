@@ -3,22 +3,27 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { withCanonical } from '@/lib/brand';
 import { conditionPath, listConditions } from '@/lib/conditions';
+import { getI18n } from '@/i18n/server';
 
-export const metadata: Metadata = withCanonical('/conditions', {
-    title: 'Condition trackers: migraine, POTS, IBS, menopause | Datalyst',
-    description: 'What to log for migraine, POTS, IBS and menopause, and what a month of your own data can show you before an appointment.',
-});
+export async function generateMetadata(): Promise<Metadata> {
+    const { t } = await getI18n();
+    return withCanonical('/conditions', {
+        title: t('conditions.meta.indexTitle'),
+        description: t('conditions.meta.indexDescription'),
+    });
+}
 
-export default function ConditionsIndexPage() {
-    const conditions = listConditions();
+export default async function ConditionsIndexPage() {
+    const { locale, t } = await getI18n();
+    const conditions = listConditions(locale);
 
     return (
-        <div className="min-h-screen bg-[var(--color-bg-subtle)]">
+        <div className="min-h-dvh safe-area-page bg-[var(--color-bg-subtle)]">
             <div className="mx-auto max-w-4xl px-4 py-16">
-                <p className="text-sm font-semibold uppercase tracking-wide text-[var(--color-violet)]">Conditions</p>
-                <h1 className="mt-3 text-4xl font-bold text-[var(--color-text-primary)]">Track a condition you already have a name for</h1>
+                <p className="text-sm font-semibold uppercase tracking-wide text-[var(--color-violet)]">{t('conditions.index.eyebrow')}</p>
+                <h1 className="mt-3 text-4xl font-bold text-[var(--color-text-primary)]">{t('conditions.index.title')}</h1>
                 <p className="mt-4 text-xl leading-relaxed text-[var(--color-text-secondary)]">
-                    Datalyst does not diagnose anything. It records how you feel and what you do, then compares the two, which is the part memory handles badly.
+                    {t('conditions.index.lede')}
                 </p>
 
                 <ul className="mt-10 space-y-4">
@@ -40,12 +45,12 @@ export default function ConditionsIndexPage() {
                 </ul>
 
                 <div className="mt-12 rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-bg-card)] p-6">
-                    <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">If your condition is not here</h2>
+                    <h2 className="text-lg font-semibold text-[var(--color-text-primary)]">{t('conditions.index.notListedTitle')}</h2>
                     <p className="mt-2 leading-relaxed text-[var(--color-text-secondary)]">
-                        The log is the same for anything you can describe as a symptom and a habit. Create the fields that match your case and the comparison works the same way.
+                        {t('conditions.index.notListedBody')}
                     </p>
                     <Link href="/register" className="mt-4 inline-flex items-center gap-2 font-medium text-[var(--color-violet)] hover:underline">
-                        Start a log <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                        {t('conditions.index.start')} <ArrowRight className="h-4 w-4" aria-hidden="true" />
                     </Link>
                 </div>
             </div>

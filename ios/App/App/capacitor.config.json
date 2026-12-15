@@ -4,10 +4,17 @@
 	"webDir": "www",
 	"server": {
 		"url": "https://www.datalyst.one/dashboard",
+		"allowNavigation": [
+			"www.datalyst.one",
+			"datalyst.one"
+		],
 		"cleartext": false,
 		"androidScheme": "https"
 	},
 	"plugins": {
+		"SystemBars": {
+			"insetsHandling": "disable"
+		},
 		"LocalNotifications": {
 			"smallIcon": "ic_stat_datalyst"
 		}

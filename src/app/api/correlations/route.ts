@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { subDays } from 'date-fns';
+import { getT } from '@/i18n/server';
+import { medicationDailyValues, medicationVariableId, medicationVariableInfo, isMedicationOnlyPair } from '@/lib/medication-variables';
 
 /**
  * GET /api/correlations
@@ -14,6 +16,7 @@ export async function GET() {
         if (!user) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
+        const t = await getT();
 
         // Get date range (last 30 days)
         const endDate = new Date();
@@ -87,6 +90,49 @@ export async function GET() {
             }
         }
 
+        // Medication doses join the matrix the same way they join the dashboard pivot: one
+        // variable per active medication, counting doses recorded as taken that day. A day counts
+        // as zero only when there is a check-in that day, so a day the app was not opened stays
+        // missing. Lab results stay out: a few values a year cannot carry a correlation.
+        const [medications, doses, owner] = await Promise.all([
+            prisma.medication.findMany({
+                where: { userId: user.id, archived: false },
+                select: { id: true, substance: true, createdAt: true },
+            }),
+            prisma.medicationDose.findMany({
+                where: { userId: user.id, occurredAt: { gte: subDays(startDate, 1) } },
+                select: { medicationId: true, status: true, occurredAt: true, timeZone: true },
+            }),
+            prisma.user.findUnique({ where: { id: user.id }, select: { timezone: true } }),
+        ]);
+
+        const loggedDays = new Set<string>();
+        for (const habit of habits) {
+            for (const entry of habit.entries) loggedDays.add(entry.logicalDate.toISOString().split('T')[0]);
+        }
+
+        const doseValues = medicationDailyValues({
+            medications,
+            doses,
+            loggedDays,
+            timeZone: owner?.timezone,
+            sinceDay: startDate.toISOString().slice(0, 10),
+        });
+
+        for (const medication of medications) {
+            const id = medicationVariableId(medication.id);
+            const dateValueMap = doseValues.get(id);
+            if (!dateValueMap || dateValueMap.size < 3) continue;
+            const info = medicationVariableInfo(medication, t);
+            variables.push({
+                id,
+                name: info.name,
+                habitName: info.habitName,
+                habitIcon: 'pill',
+            });
+            dataByVariable.set(id, dateValueMap);
+        }
+
         // Calculate correlation matrix
         const n = variables.length;
         const matrix: (number | null)[][] = [];
@@ -96,6 +142,11 @@ export async function GET() {
             for (let j = 0; j < n; j++) {
                 if (i === j) {
                     row.push(1); // Self-correlation is 1
+                } else if (isMedicationOnlyPair(variables[i].id, variables[j].id)) {
+                    // Two dose counts move together by construction, so there is nothing to
+                    // correlate. A null cell renders as an empty one, the same as thin data,
+                    // instead of showing a coefficient the engine refuses to report.
+                    row.push(null);
                 } else {
                     const var1Data = dataByVariable.get(variables[i].id)!;
                     const var2Data = dataByVariable.get(variables[j].id)!;

@@ -13,6 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
     return [
         page('/', 'weekly', 1.0),
+        page('/extension', 'monthly', 0.85),
         page('/docs/agent-api', 'monthly', 0.6),
         page('/conditions', 'monthly', 0.8),
         ...CONDITIONS.map((condition) => page(conditionPath(condition), 'monthly', 0.75)),

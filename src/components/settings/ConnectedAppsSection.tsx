@@ -2,10 +2,12 @@
 
 import React from 'react';
 import useSWR from 'swr';
-import { Loader2, ShieldCheck, Unplug } from 'lucide-react';
+import { LoaderCircle, ShieldCheck, Unplug } from 'lucide-react';
 import { fetcher } from '@/lib/hooks';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
+import { useT } from '@/i18n/client';
+import type { Translate } from '@/i18n/translate';
 
 interface ConnectedAppView {
     id: string;
@@ -23,12 +25,32 @@ interface ConnectedAppView {
 }
 
 const ACTION_WORDS: Record<string, string> = {
-    read: 'read your values',
-    write: 'wrote a value',
-    delete: 'removed a value it wrote',
-    connect: 'connected',
-    disconnect: 'disconnected',
+    read: 'settings.connectedApps.action.read',
+    write: 'settings.connectedApps.action.write',
+    delete: 'settings.connectedApps.action.delete',
+    connect: 'settings.connectedApps.action.connect',
+    disconnect: 'settings.connectedApps.action.disconnect',
 };
+
+/** Copy that belongs to the registry rather than to the person's own data. */
+const APP_DESCRIPTION_KEYS: Record<string, string> = {
+    'advanced-dual-n-back': 'settings.connectedApps.app.advanced-dual-n-back.description',
+};
+const WRITE_LABELS: Record<string, string> = {
+    'Working memory (Advanced Dual N-Back)':
+        'settings.connectedApps.app.advanced-dual-n-back.tracker',
+};
+const VARIABLE_LABELS: Record<string, string> = {
+    Sensitivity: 'settings.connectedApps.app.advanced-dual-n-back.variable.dprime',
+    Level: 'settings.connectedApps.app.advanced-dual-n-back.variable.level',
+    Span: 'settings.connectedApps.app.advanced-dual-n-back.variable.span',
+};
+
+function translated(t: Translate, key: string | undefined, fallback: string) {
+    if (!key) return fallback;
+    const value = t(key);
+    return value === key ? fallback : value;
+}
 
 /**
  * Settings → Connected apps (`docs/CONNECTED-APPS.md`, "In the product").
@@ -37,22 +59,23 @@ const ACTION_WORDS: Record<string, string> = {
  * did — and can be disconnected in one tap, which revokes the key immediately.
  */
 export function ConnectedAppsSection() {
+    const t = useT();
     const { data, isLoading, mutate } = useSWR<{ apps: ConnectedAppView[] }>('/api/connected-apps', fetcher);
     const [busy, setBusy] = React.useState<string | null>(null);
     const [message, setMessage] = React.useState<string | null>(null);
 
     const disconnect = async (app: ConnectedAppView) => {
         if (!app.connection) return;
-        if (!confirm(`Disconnect ${app.name}? It stops reading and writing immediately. The trackers it wrote stay in your record.`)) return;
+        if (!confirm(t('settings.connectedApps.disconnectConfirm', { name: app.name }))) return;
         setBusy(app.id);
         setMessage(null);
         try {
             const response = await fetch(`/api/user/api-keys/${app.connection.keyId}`, { method: 'DELETE' });
             if (!response.ok) throw new Error();
-            setMessage(`${app.name} is disconnected.`);
+            setMessage(t('settings.connectedApps.disconnected', { name: app.name }));
             await mutate();
         } catch {
-            setMessage(`Could not disconnect ${app.name}. Try again.`);
+            setMessage(t('settings.connectedApps.disconnectError', { name: app.name }));
         } finally {
             setBusy(null);
         }
@@ -61,7 +84,7 @@ export function ConnectedAppsSection() {
     if (isLoading) {
         return (
             <div className="flex justify-center py-8">
-                <Loader2 className="h-5 w-5 animate-spin text-[var(--text-tertiary)]" />
+                <LoaderCircle className="h-5 w-5 animate-spin text-[var(--text-tertiary)]" />
             </div>
         );
     }
@@ -76,39 +99,41 @@ export function ConnectedAppsSection() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                             <h3 className="font-semibold text-[var(--text-primary)]">{app.name}</h3>
-                            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">{app.description}</p>
+                            <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
+                                {translated(t, APP_DESCRIPTION_KEYS[app.id], app.description)}
+                            </p>
                         </div>
                         <span
                             className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${app.connection
                                 ? 'bg-[var(--color-accent)]/15 text-[var(--color-accent)]'
                                 : 'bg-[var(--color-bg-subtle)] text-[var(--text-tertiary)]'}`}
                         >
-                            {app.connection ? 'Connected' : 'Not connected'}
+                            {app.connection ? t('settings.connectedApps.connected') : t('settings.connectedApps.notConnected')}
                         </span>
                     </div>
 
                     <div className="grid gap-3 text-sm sm:grid-cols-2">
                         <div>
-                            <p className="label-mono text-[var(--text-tertiary)]">Writes</p>
+                            <p className="label-mono text-[var(--text-tertiary)]">{t('settings.connectedApps.writes')}</p>
                             {app.writes.map((tracker) => (
                                 <p key={tracker.name} className="text-[var(--text-primary)]">
-                                    {tracker.name}
-                                    <span className="block text-xs text-[var(--text-tertiary)]">{tracker.variables.join(', ')}</span>
+                                    {translated(t, WRITE_LABELS[tracker.name], tracker.name)}
+                                    <span className="block text-xs text-[var(--text-tertiary)]">{tracker.variables.map((variable) => translated(t, VARIABLE_LABELS[variable], variable)).join(', ')}</span>
                                 </p>
                             ))}
                         </div>
                         <div>
-                            <p className="label-mono text-[var(--text-tertiary)]">May read</p>
+                            <p className="label-mono text-[var(--text-tertiary)]">{t('settings.connectedApps.mayRead')}</p>
                             {app.connection ? (
                                 app.connection.readable.length > 0 ? (
                                     <ul className="text-[var(--text-primary)]">
                                         {app.connection.readable.map((name) => <li key={name}>{name}</li>)}
                                     </ul>
                                 ) : (
-                                    <p className="text-[var(--text-secondary)]">Nothing — you shared no variables.</p>
+                                    <p className="text-[var(--text-secondary)]">{t('settings.connectedApps.nothingShared')}</p>
                                 )
                             ) : (
-                                <p className="text-[var(--text-secondary)]">You choose when you connect.</p>
+                                <p className="text-[var(--text-secondary)]">{t('settings.connectedApps.chooseWhenConnect')}</p>
                             )}
                         </div>
                     </div>
@@ -117,14 +142,14 @@ export function ConnectedAppsSection() {
                         <div className="space-y-1 border-t border-[var(--color-border)] pt-3">
                             <p className="text-xs text-[var(--text-tertiary)]">
                                 {app.connection.lastUsedAt
-                                    ? `Last synced ${new Date(app.connection.lastUsedAt).toLocaleString()}`
-                                    : 'Connected, nothing synced yet'}
+                                    ? t('settings.connectedApps.lastSynced', { date: new Date(app.connection.lastUsedAt).toLocaleString() })
+                                    : t('settings.connectedApps.connectedNothingSynced')}
                             </p>
                             {app.connection.events.length > 0 && (
                                 <ul className="space-y-0.5 text-xs text-[var(--text-secondary)]">
                                     {app.connection.events.slice(0, 5).map((event, index) => (
                                         <li key={index}>
-                                            {new Date(event.at).toLocaleDateString()} · {ACTION_WORDS[event.action] ?? event.action}
+                                            {new Date(event.at).toLocaleDateString()} · {ACTION_WORDS[event.action] ? t(ACTION_WORDS[event.action]) : event.action}
                                             {event.tracker ? ` · ${event.tracker}` : ''}
                                             {event.date ? ` · ${event.date}` : ''}
                                         </li>
@@ -137,12 +162,12 @@ export function ConnectedAppsSection() {
                     <div className="flex flex-wrap items-center gap-2">
                         {app.connection ? (
                             <Button variant="secondary" size="sm" onClick={() => disconnect(app)} disabled={busy === app.id}>
-                                {busy === app.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Unplug className="mr-2 h-4 w-4" />}
-                                Disconnect
+                                {busy === app.id ? <LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> : <Unplug className="mr-2 h-4 w-4" />}
+                                {t('settings.connectedApps.disconnect')}
                             </Button>
                         ) : (
                             <p className="text-xs text-[var(--text-tertiary)]">
-                                Connect from the app: it opens Datalyst and asks what it may read.
+                                {t('settings.connectedApps.connectHint')}
                             </p>
                         )}
                         {app.storeLinks?.ios && (
@@ -157,8 +182,7 @@ export function ConnectedAppsSection() {
             {message && <p role="status" className="text-sm text-[var(--text-secondary)]">{message}</p>}
             <p className="flex items-start gap-2 px-1 text-xs text-[var(--text-tertiary)]">
                 <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                An app key reaches only the app&apos;s own trackers and the variables you ticked. Disconnecting revokes it
-                immediately; nothing it wrote is deleted unless you remove it.
+                {t('settings.connectedApps.footer')}
             </p>
         </div>
     );

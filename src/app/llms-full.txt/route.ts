@@ -3,7 +3,7 @@ import { CONDITIONS, conditionPath } from '@/lib/conditions';
 
 // The condition guides in one file, for assistants that want the whole public
 // text rather than a map of links. Every page here is already public.
-const LAST_UPDATED = '2026-11-11';
+const LAST_UPDATED = '2026-12-05';
 
 function body() {
     const guides = CONDITIONS.map((condition) => {
@@ -45,7 +45,17 @@ ${guides}
 
 ---
 
-Datalyst is a symptom and habit tracker for web, iOS and Android, published by MedHub (Brazil). A correlation in a personal log is a question for a clinician, not a diagnosis. Contact: support@datalyst.one.
+## Records beyond symptom check-ins
+
+Medications and supplements keep their own records: product, dose, a structured schedule, a dose history and a supply count, with a low-supply warning. Recording a taken dose takes the dose out of the count, correcting that dose puts it back, and adding a refill raises the count. Lab results are stored as reported, with the test name, value, unit, reference range, collection time and the source of the result: recorded by the person, imported, or modeled. The timeline shows tracker entries, medication doses and lab results together for the period the person picks.
+
+## Researcher studies
+
+The studies area at /lab/studies serves a research team that runs a two-condition study with many participants. A team imports or writes a protocol, the team's sponsor reviews and approves it, and Datalyst locks it with a frozen SHA-256 digest before any enrollment, a receipt of that lock is published on Base through EAS, participants join by invitation and log the outcome on their normal check-ins, assignment to one of the two conditions is random, and withdrawal is permanent and available at any time. The team exports pseudonymous evidence as CSV with a codebook or as JSON, and a reviewer checks the protocol and report chain offline with a standalone verifier, without a Datalyst account. No pilot study has run yet.
+
+---
+
+Datalyst is a symptom, habit and medication tracker for web, iOS and Android, published by MedHub (Brazil). A correlation in a personal log is a question for a clinician, not a diagnosis. Contact: support@datalyst.one.
 `;
 }
 

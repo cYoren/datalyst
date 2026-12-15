@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { TemplateService } from '@/services/template.service';
 import { createClient } from '@/lib/supabase/server';
 import { z } from 'zod';
+import { searchQuerySchema } from '@/lib/api-schemas';
+import { invalidInputResponse, parseJsonBody, parseQuery } from '@/lib/api-validation';
 
 const createTemplateSchema = z.object({
     name: z.string().min(1),
@@ -21,8 +23,9 @@ export async function GET(request: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const { searchParams } = new URL(request.url);
-        const query = searchParams.get('q');
+        const parsedQuery = parseQuery(request, searchQuerySchema);
+        if (!parsedQuery.success) return invalidInputResponse(parsedQuery.error);
+        const query = parsedQuery.data.q ?? null;
 
         let templates;
         if (query) {
@@ -49,17 +52,14 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const json = await request.json();
-        const body = createTemplateSchema.parse(json);
+        const parsedBody = await parseJsonBody(request, createTemplateSchema);
+        if (!parsedBody.success) return invalidInputResponse(parsedBody.error);
+        const body = parsedBody.data;
 
         const template = await TemplateService.createTemplate(user.id, body);
         return NextResponse.json(template, { status: 201 });
     } catch (error) {
-        if (error instanceof z.ZodError) {
-            return NextResponse.json({ error: error.issues }, { status: 400 });
-        }
         console.error('Error creating template:', error);
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
 }
-

@@ -1,3 +1,4 @@
+import type { Locale } from '@/i18n/config';
 import { SubvariableType } from '@/lib/subvariable-types';
 
 // ── Individual Templates ──────────────────────────────────────────
@@ -624,4 +625,322 @@ export function moreQuestionsFor(habits: TrackedHabit[]): MoreQuestions[] {
         if (missing.length > 0) results.push({ habitId: habit.id, habitName: habit.name, missing });
     }
     return results;
+}
+
+// ── Brazilian Portuguese display copy ─────────────────────────────
+// The templates above are the source of truth: ids, types, units, steps and
+// numbers never change. These maps only carry the strings a person reads, and
+// `localizeTemplate` / `localizeBundle` swap them in at render time so English
+// stays available for the rest of the world.
+
+interface TemplateTranslation {
+    name: string;
+    description: string;
+    /** Subvariable names, in the same order as `HABIT_TEMPLATES[].subvariables`. */
+    subvariables: string[];
+}
+
+export const HABIT_TEMPLATE_PT: Record<string, TemplateTranslation> = {
+    gym: {
+        name: 'Academia',
+        description: 'Treino de força ou cardio',
+        subvariables: ['Duração', 'Esforço', 'Satisfação'],
+    },
+    meditation: {
+        name: 'Meditação',
+        description: 'Prática de atenção plena',
+        subvariables: ['Tempo', 'Foco', 'Calma depois'],
+    },
+    sleep: {
+        name: 'Sono',
+        description: 'Qualidade e duração do sono',
+        subvariables: ['Horas', 'Qualidade', 'Acordou descansado?'],
+    },
+    reading: {
+        name: 'Leitura',
+        description: 'Livros ou artigos',
+        subvariables: ['Páginas', 'Tempo', 'Interesse'],
+    },
+    caffeine: {
+        name: 'Cafeína',
+        description: 'Um toque por café, chá ou energético, para o horário também aparecer',
+        subvariables: ['Cafeína', 'Agitação'],
+    },
+    'screen-time': {
+        name: 'Tempo de tela',
+        description: 'Acompanhe o uso diário de tela',
+        subvariables: ['Horas', 'Antes de dormir?'],
+    },
+    'deep-work': {
+        name: 'Trabalho profundo',
+        description: 'Sessões de trabalho focado sem distrações',
+        subvariables: ['Horas', 'Qualidade do foco', 'Tarefas concluídas'],
+    },
+    mood: {
+        name: 'Humor',
+        description: 'Humor e estado emocional do dia',
+        subvariables: ['Humor', 'Ansiedade', 'Energia'],
+    },
+    exercise: {
+        name: 'Exercício',
+        description: 'Qualquer atividade física',
+        subvariables: ['Duração', 'Intensidade', 'Prazer'],
+    },
+    social: {
+        name: 'Interação social',
+        description: 'Conexões e interações sociais',
+        subvariables: ['Horas sociais', 'Qualidade'],
+    },
+    nutrition: {
+        name: 'Nutrição',
+        description: 'Refeições e hábitos alimentares',
+        subvariables: ['Refeições', 'Água', 'Quão saudável?'],
+    },
+    energy: {
+        name: 'Nível de energia',
+        description: 'Acompanhe a energia ao longo do dia',
+        subvariables: ['Energia pela manhã', 'Energia à tarde', 'Teve queda?'],
+    },
+    soreness: {
+        name: 'Dor muscular / Recuperação',
+        description: 'Recuperação depois do treino',
+        subvariables: ['Dor muscular', 'Sensação de recuperação'],
+    },
+    learning: {
+        name: 'Sessão de aprendizado',
+        description: 'Estudo ou desenvolvimento de habilidades',
+        subvariables: ['Duração', 'Retenção', 'Dificuldade'],
+    },
+    spending: {
+        name: 'Gastos do dia',
+        description: 'Acompanhe as despesas diárias',
+        subvariables: ['Valor', 'Necessário?', 'Arrependimento'],
+    },
+    headache: {
+        name: 'Dor de cabeça / Enxaqueca',
+        description: 'Dor, duração e o que veio antes',
+        subvariables: ['Dor', 'Duração', 'Tomou medicação?'],
+    },
+    gut: {
+        name: 'Intestino e digestão',
+        description: 'Inchaço, desconforto e mudanças no intestino',
+        subvariables: ['Desconforto', 'Inchaço', 'Intestino funcionou normal?'],
+    },
+    pain: {
+        name: 'Dor no corpo',
+        description: 'Dor nas juntas, nas costas ou crônica',
+        subvariables: ['Dor', 'Rigidez'],
+    },
+    stress: {
+        name: 'Estresse',
+        description: 'O quanto você se sentiu tenso ou sobrecarregado',
+        subvariables: ['Estresse', 'Grande estressor hoje?'],
+    },
+    medication: {
+        name: 'Medicamentos e suplementos',
+        description: 'Você tomou o que planejou',
+        subvariables: ['Tomou na hora certa?', 'Doses'],
+    },
+    water: {
+        name: 'Água',
+        description: 'Hidratação do dia',
+        subvariables: ['Copos'],
+    },
+    alcohol: {
+        name: 'Álcool',
+        description: 'Bebidas e como você se sentiu depois',
+        subvariables: ['Bebidas', 'Ressaca no dia seguinte'],
+    },
+    weight: {
+        name: 'Peso corporal',
+        description: 'Peso pela manhã',
+        subvariables: ['Peso'],
+    },
+    steps: {
+        name: 'Passos e caminhada',
+        description: 'Movimento no dia, fora dos treinos',
+        subvariables: ['Passos', 'Caminhou ao ar livre?'],
+    },
+    sunlight: {
+        name: 'Sol e ar livre',
+        description: 'Tempo fora de casa, especialmente pela manhã',
+        subvariables: ['Tempo fora', 'Luz pela manhã?'],
+    },
+    cycle: {
+        name: 'Ciclo menstrual',
+        description: 'Dias de menstruação, fluxo e cólicas',
+        subvariables: ['Menstruação hoje?', 'Fluxo', 'Cólicas'],
+    },
+    journal: {
+        name: 'Diário e gratidão',
+        description: 'Uma linha sobre o seu dia',
+        subvariables: ['Escreveu hoje?', 'Nota do dia'],
+    },
+    family: {
+        name: 'Família e parceiro',
+        description: 'Tempo de qualidade com quem está mais perto de você',
+        subvariables: ['Tempo de qualidade', 'Conexão'],
+    },
+    chores: {
+        name: 'Casa e tarefas',
+        description: 'Mantendo a casa em ordem',
+        subvariables: ['Fez a arrumação do dia?', 'Tempo'],
+    },
+    'work-hours': {
+        name: 'Horas de trabalho e renda',
+        description: 'Horas trabalhadas e o que renderam',
+        subvariables: ['Horas trabalhadas', 'Ganhos'],
+    },
+    hobby: {
+        name: 'Hobby e tempo criativo',
+        description: 'Música, arte, projetos pessoais, jogos',
+        subvariables: ['Tempo', 'Prazer'],
+    },
+};
+
+interface BundleTranslation {
+    name: string;
+    description: string;
+    whyItCorrelates: string;
+}
+
+export const PROTOCOL_BUNDLE_PT: Record<string, BundleTranslation> = {
+    'sleep-optimization': {
+        name: 'Otimizar o sono',
+        description: 'Entenda o que afeta a qualidade do seu sono',
+        whyItCorrelates:
+            'O horário da cafeína e a exposição a telas são os 2 maiores disruptores do sono',
+    },
+    'workout-recovery': {
+        name: 'Recuperação do treino',
+        description: 'Otimize os ciclos de treino e recuperação',
+        whyItCorrelates:
+            'A qualidade do sono prevê diretamente a recuperação e o desempenho do dia seguinte',
+    },
+    'focus-productivity': {
+        name: 'Foco e produtividade',
+        description: 'Descubra o que impulsiona suas melhores sessões de trabalho profundo',
+        whyItCorrelates:
+            'Exercício, sono e cafeína formam o triângulo do desempenho cognitivo',
+    },
+    'mood-baseline': {
+        name: 'Base do humor',
+        description: 'Descubra o que move o seu humor',
+        whyItCorrelates:
+            'Exercício e convivência social são os impulsionadores de humor com mais evidência',
+    },
+    'energy-management': {
+        name: 'Gestão de energia',
+        description: 'Evite as quedas da tarde e sinta energia o dia todo',
+        whyItCorrelates:
+            'Os níveis de energia se correlacionam com o horário das refeições, o sono e os padrões de cafeína',
+    },
+    'learning-performance': {
+        name: 'Desempenho no aprendizado',
+        description: 'Aprenda mais rápido otimizando as condições',
+        whyItCorrelates: 'Sono e qualidade do foco afetam diretamente a retenção de memória',
+    },
+    'reading-habit': {
+        name: 'Hábito de leitura',
+        description: 'Construa uma rotina de leitura consistente',
+        whyItCorrelates:
+            'O tempo de tela compete com a leitura; a energia prevê a qualidade da leitura',
+    },
+    'mindful-wellness': {
+        name: 'Bem-estar consciente',
+        description: 'Acompanhe meditação, humor e sono juntos',
+        whyItCorrelates: 'A meditação melhora a qualidade do sono e o humor. Veja isso nos seus dados',
+    },
+    'spending-awareness': {
+        name: 'Consciência dos gastos',
+        description: 'Encontre padrões no seu comportamento de gastos',
+        whyItCorrelates: 'Humor e níveis de energia preveem gastos por impulso',
+    },
+    'migraine-triggers': {
+        name: 'Gatilhos de enxaqueca',
+        description: 'Descubra o que dispara suas dores de cabeça',
+        whyItCorrelates:
+            'Sono, cafeína, álcool, estresse e hidratação são os gatilhos de enxaqueca mais relatados',
+    },
+    'gut-triggers': {
+        name: 'Gatilhos do intestino',
+        description: 'Ligue o que você come e como vive a como seu intestino se sente',
+        whyItCorrelates:
+            'Refeições, estresse, álcool e sono mexem com os sintomas intestinais, muitas vezes um dia depois',
+    },
+    'pain-flares': {
+        name: 'Crises de dor',
+        description: 'Veja o que melhora ou piora a dor crônica',
+        whyItCorrelates:
+            'Movimento, sono e estresse preveem a dor do dia seguinte para muita gente',
+    },
+    'cycle-symptoms': {
+        name: 'Ciclo e sintomas',
+        description: 'Mapeie humor, energia e dor ao longo do ciclo',
+        whyItCorrelates:
+            'A fase do ciclo muda humor, energia e cólicas em um padrão que você pode prever',
+    },
+    'daily-basics': {
+        name: 'O básico do dia',
+        description: 'As pequenas coisas diárias que sustentam sua vida',
+        whyItCorrelates:
+            'Água, sol, passos e medicação na hora certa movem a energia e o humor sem alarde',
+    },
+    relationships: {
+        name: 'Relacionamentos',
+        description: 'Perceba como as suas pessoas moldam os seus dias',
+        whyItCorrelates:
+            'Tempo com família e amigos é um dos maiores previsores de humor',
+    },
+    'life-balance': {
+        name: 'Equilíbrio de vida',
+        description: 'Trabalho, casa e lazer em uma visão só',
+        whyItCorrelates:
+            'Dias longos de trabalho espremem hobbies e casa, e o estresse vem junto',
+    },
+    'body-composition': {
+        name: 'Corpo e peso',
+        description: 'Tendências de peso com os hábitos por trás',
+        whyItCorrelates:
+            'Álcool, sono e passos diários explicam a maior parte da variação de peso de um dia para o outro',
+    },
+    reflection: {
+        name: 'Reflexão',
+        description: 'Um diário de uma linha que vira percepção',
+        whyItCorrelates:
+            'A nota do seu dia ao lado de sono e estresse mostra o que os bons dias têm em comum',
+    },
+};
+
+/** A template with its display strings in `locale`; ids, types and units untouched. */
+export function localizeTemplate<
+    T extends { id: string; name: string; description: string; subvariables: Array<{ name: string }> },
+>(template: T, locale: Locale): T {
+    const translation = HABIT_TEMPLATE_PT[template.id];
+    if (locale !== 'pt-BR' || !translation) return template;
+
+    return {
+        ...template,
+        name: translation.name,
+        description: translation.description,
+        subvariables: template.subvariables.map((subvariable, index) => ({
+            ...subvariable,
+            name: translation.subvariables[index] ?? subvariable.name,
+        })),
+    } as T;
+}
+
+/** A protocol bundle with its display strings in `locale`; ids and protocol list untouched. */
+export function localizeBundle<
+    T extends { id: string; name: string; description: string; whyItCorrelates: string },
+>(bundle: T, locale: Locale): T {
+    const translation = PROTOCOL_BUNDLE_PT[bundle.id];
+    if (locale !== 'pt-BR' || !translation) return bundle;
+
+    return {
+        ...bundle,
+        name: translation.name,
+        description: translation.description,
+        whyItCorrelates: translation.whyItCorrelates,
+    } as T;
 }

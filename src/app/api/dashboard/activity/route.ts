@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { startOfDay, subDays } from 'date-fns';
-import { buildActivityDayRows, parseActivityDays } from '@/lib/activityUtils';
+import { buildActivityDayRows } from '@/lib/activityUtils';
+import { activityQuerySchema } from '@/lib/api-schemas';
+import { invalidInputResponse, parseQuery } from '@/lib/api-validation';
 
 export async function GET(request: NextRequest) {
     try {
@@ -12,7 +14,9 @@ export async function GET(request: NextRequest) {
             return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
         }
 
-        const days = parseActivityDays(request.nextUrl.searchParams.get('days'));
+        const parsedQuery = parseQuery(request, activityQuerySchema);
+        if (!parsedQuery.success) return invalidInputResponse(parsedQuery.error);
+        const { days } = parsedQuery.data;
         const today = startOfDay(new Date());
         const startDate = startOfDay(subDays(today, days - 1));
 

@@ -38,6 +38,10 @@ for (const path of ['ios/App/App/App.entitlements', 'ios/App/TodayWidget/TodayWi
     assert.ok(read(path).includes('group.com.datalyst.app'), `${path}: missing App Group`);
 }
 assert.ok(read('ios/App/App/Info.plist').includes('NSHealthShareUsageDescription'));
+// HealthKit ships with the entitlement, so App Store Connect rejects the binary at upload
+// (error 90683) unless the update purpose string is present too, even when nothing writes.
+assert.ok(read('ios/App/App/Info.plist').includes('NSHealthUpdateUsageDescription'),
+    'ios/App/App/Info.plist: missing NSHealthUpdateUsageDescription (App Store upload 90683)');
 const urls = ['android/app/src/main/assets/capacitor.config.json', 'ios/App/App/capacitor.config.json'].map(path => {
     const config = JSON.parse(read(path));
     assert.equal(config.appId, 'com.datalyst.app');

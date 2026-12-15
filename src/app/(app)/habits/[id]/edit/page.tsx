@@ -6,9 +6,13 @@ import { HabitForm, type HabitFormData } from '@/components/forms/HabitForm';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { FormPageSkeleton } from '@/components/ui/Skeleton';
+import { useOptionalToast } from '@/components/ui/Toast';
 import { ArrowLeft, Save } from 'lucide-react';
+import { useT } from '@/i18n/client';
 
 export default function EditHabitPage({ params }: { params: Promise<{ id: string }> }) {
+    const t = useT();
+    const toast = useOptionalToast();
     const router = useRouter();
     const [habit, setHabit] = useState<(Partial<HabitFormData> & { id: string }) | null>(null);
     const [loading, setLoading] = useState(true);
@@ -46,7 +50,7 @@ export default function EditHabitPage({ params }: { params: Promise<{ id: string
                 setHabit(data);
             } catch (error) {
                 console.error('Failed to fetch habit:', error);
-                alert('Tracker not found');
+                toast?.error(t('habits.edit.notFound'));
                 router.push('/dashboard');
             } finally {
                 setLoading(false);
@@ -54,7 +58,7 @@ export default function EditHabitPage({ params }: { params: Promise<{ id: string
         };
 
         fetchHabit();
-    }, [habitId, router]);
+    }, [habitId, router, t, toast]);
 
     const handleSubmit = async (data: HabitFormData) => {
         if (!habitId) return;
@@ -72,11 +76,11 @@ export default function EditHabitPage({ params }: { params: Promise<{ id: string
                 const contentType = res.headers.get('content-type');
                 if (contentType && contentType.includes('application/json')) {
                     const json = await res.json();
-                    const errorMessage = json.error ? JSON.stringify(json.error) : 'Error updating tracker';
-                    alert(errorMessage);
+                    const errorMessage = typeof json.error === 'string' ? json.error : t('habits.edit.errorUpdate');
+                    toast?.error(errorMessage);
                     throw new Error(errorMessage);
                 } else {
-                    alert('Error updating tracker: Server returned unexpected error');
+                    toast?.error(t('habits.edit.errorUpdateServer'));
                     throw new Error('Server returned non-JSON error');
                 }
             }
@@ -104,7 +108,7 @@ export default function EditHabitPage({ params }: { params: Promise<{ id: string
             router.push('/dashboard');
         } catch (error) {
             console.error(error);
-            alert('Error archiving tracker');
+            toast?.error(t('habits.edit.errorArchive'));
         }
     };
 
@@ -128,7 +132,7 @@ export default function EditHabitPage({ params }: { params: Promise<{ id: string
             setTimeout(() => setTemplateSaved(false), 2000);
         } catch (error) {
             console.error(error);
-            alert('Error saving template');
+            toast?.error(t('habits.edit.errorSaveTemplate'));
         } finally {
             setIsSavingTemplate(false);
         }
@@ -153,11 +157,11 @@ export default function EditHabitPage({ params }: { params: Promise<{ id: string
                         className="flex items-center gap-2"
                     >
                         <ArrowLeft className="h-4 w-4" />
-                        Back
+                        {t('common.actions.back')}
                     </Button>
                     <div>
-                        <h1 className="text-2xl font-bold text-[var(--text-primary)]">Edit Tracker</h1>
-                        <p className="text-[var(--text-secondary)]">Modify your tracker settings.</p>
+                        <h1 className="text-2xl font-bold text-[var(--text-primary)]">{t('habits.edit.title')}</h1>
+                        <p className="text-[var(--text-secondary)]">{t('habits.edit.subtitle')}</p>
                     </div>
                 </div>
 
@@ -170,7 +174,11 @@ export default function EditHabitPage({ params }: { params: Promise<{ id: string
                         className="flex items-center gap-2"
                     >
                         <Save className="h-4 w-4" />
-                        {templateSaved ? 'Saved!' : isSavingTemplate ? 'Saving...' : 'Save as Template'}
+                        {templateSaved
+                            ? t('habits.edit.templateSaved')
+                            : isSavingTemplate
+                                ? t('habits.edit.templateSaving')
+                                : t('habits.edit.saveAsTemplate')}
                     </Button>
                     <Button
                         variant="ghost"
@@ -178,7 +186,7 @@ export default function EditHabitPage({ params }: { params: Promise<{ id: string
                         onClick={() => setShowArchiveConfirm(true)}
                         className="text-[var(--color-coral)] hover:text-[var(--color-coral)] hover:bg-[var(--color-coral)]/10"
                     >
-                        Archive Tracker
+                        {t('habits.edit.archiveTracker')}
                     </Button>
                 </div>
             </header>
@@ -193,21 +201,21 @@ export default function EditHabitPage({ params }: { params: Promise<{ id: string
             <Modal
                 isOpen={showArchiveConfirm}
                 onClose={() => setShowArchiveConfirm(false)}
-                title="Archive tracker?"
+                title={t('habits.edit.archiveTitle')}
             >
                 <div className="space-y-4">
                     <p className="text-[var(--text-secondary)]">
-                        Are you sure you want to archive this tracker? It will no longer appear on the dashboard.
+                        {t('habits.edit.archiveBody')}
                     </p>
                     <div className="flex gap-3 justify-end">
                         <Button variant="ghost" onClick={() => setShowArchiveConfirm(false)}>
-                            Cancel
+                            {t('common.actions.cancel')}
                         </Button>
                         <Button
                             onClick={handleDelete}
                             className="bg-[var(--color-coral)] hover:bg-[var(--color-coral)] text-[var(--color-on-accent)]"
                         >
-                            Archive
+                            {t('habits.edit.archive')}
                         </Button>
                     </div>
                 </div>

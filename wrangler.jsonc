@@ -20,7 +20,7 @@
   // A request runs many queries, so run it next to the database in us-east-1.
   "placement": { "mode": "smart" },
   // Same schedule as the old vercel.json cron (UTC).
-  "triggers": { "crons": ["0 3 * * *"] },
+  "triggers": { "crons": ["0 3 * * *", "*/5 * * * *"] },
   "observability": { "enabled": true },
   "routes": [
     { "pattern": "datalyst.one/*", "zone_name": "datalyst.one" },

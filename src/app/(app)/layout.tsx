@@ -3,19 +3,35 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Calendar, Plus, PlusCircle, BarChart3, FlaskConical } from 'lucide-react';
+import { Activity, ChartColumn, BookOpen, Calendar, FlaskConical, Plus, CirclePlus, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { UserMenu } from '@/components/ui/UserMenu';
 import { ToastProvider } from '@/components/ui/Toast';
 import { SWRProvider } from '@/providers/SWRProvider';
 import { triggerSelectionHaptic } from '@/lib/haptics';
 import { syncHealth } from '@/lib/health';
+import { useT } from '@/i18n/client';
 import Image from 'next/image';
+import { pendingDoseRedactionSignal, redactPendingDoses } from '@/lib/pending-dose-storage';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
+    const t = useT();
     const pathname = usePathname();
     const [user, setUser] = useState<{ id?: string; email?: string; name?: string } | null>(null);
     const [currentHash, setCurrentHash] = useState('');
+
+    useEffect(() => {
+        const onStorage = (event: StorageEvent) => {
+            if (event.key !== pendingDoseRedactionSignal || !event.newValue) return;
+            try {
+                const message = JSON.parse(event.newValue);
+                if (typeof message.ownerId !== 'string' || !message.ownerId) return;
+                if (redactPendingDoses(sessionStorage, message.ownerId) > 0) window.location.reload();
+            } catch { /* The tab cannot safely modify unavailable storage. */ }
+        };
+        window.addEventListener('storage', onStorage);
+        return () => window.removeEventListener('storage', onStorage);
+    }, []);
 
     useEffect(() => {
         const loadUser = async () => {
@@ -79,17 +95,23 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     // Four destinations, in the product's own vocabulary (AGENTS.md, ROADMAP.md A1):
     // Today, Data, Lab and the profile menu, with Create kept as the centre action.
     const navItems = [
-        { href: '/dashboard', icon: Calendar, label: 'Today' },
-        { href: '/data', icon: BarChart3, label: 'Data' },
-        { href: '/lab', icon: FlaskConical, label: 'Lab (Advanced)', title: 'Test what works for you' },
-        { href: '/habits/new', icon: PlusCircle, label: 'Create tracker' },
+        { href: '/dashboard', icon: Calendar, label: t('app.nav.today') },
+        { href: '/data', icon: ChartColumn, label: t('app.nav.data') },
+        { href: '/lab', icon: FlaskConical, label: t('app.nav.lab'), title: t('app.nav.labTitle') },
+        { href: '/habits/new', icon: CirclePlus, label: t('app.nav.createTracker') },
+    ];
+
+    const secondaryNavItems = [
+        { href: '/levels', icon: Activity, label: t('app.nav.levels') },
+        { href: '/habits/templates', icon: BookOpen, label: t('app.nav.templates') },
+        { href: '/settings', icon: Settings, label: t('app.nav.settings') },
     ];
 
     const mobileNavItems = [
-        { href: '/dashboard', icon: Calendar, label: 'Today' },
-        { href: '/habits/new', icon: Plus, label: 'Create', isCreate: true },
-        { href: '/data', icon: BarChart3, label: 'Data' },
-        { href: '/lab', icon: FlaskConical, label: 'Lab' },
+        { href: '/dashboard', icon: Calendar, label: t('app.nav.today') },
+        { href: '/data', icon: ChartColumn, label: t('app.nav.data') },
+        { href: '/habits/new', icon: Plus, label: t('app.nav.create'), isCreate: true },
+        { href: '/lab', icon: FlaskConical, label: t('app.nav.lab') },
     ];
 
     const isItemActive = (href: string) => {
@@ -99,37 +121,50 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             : pathname === href && currentHash !== '#daily-checkin';
     };
 
+    const renderDesktopItem = (item: typeof navItems[number]) => {
+        const isActive = isItemActive(item.href);
+        return (
+            <Link
+                key={item.href}
+                href={item.href}
+                suppressHydrationWarning
+                aria-current={isActive ? 'page' : undefined}
+                title={item.title}
+                className={cn(
+                    'mx-3 flex items-center gap-3 rounded-[var(--radius-button)] px-3 py-2.5 text-sm font-medium transition-colors',
+                    isActive
+                        ? 'bg-[var(--color-bg-card)] text-[var(--color-text-primary)]'
+                        : 'text-[var(--text-secondary)] hover:bg-[var(--color-bg-card)] hover:text-[var(--text-primary)]'
+                )}
+            >
+                <item.icon className={cn('h-4 w-4 shrink-0', isActive && 'text-[var(--color-accent)]')} suppressHydrationWarning />
+                {item.label}
+            </Link>
+        );
+    };
+
     return (
-        <div data-app-shell className="min-h-screen bg-[var(--bg-app)] pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] sm:pb-0 sm:pt-0 sm:pl-64">
+        <div
+            data-app-shell
+            className="min-h-dvh bg-[var(--bg-app)] pb-[calc(6rem+env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] sm:pb-[env(safe-area-inset-bottom)] sm:pt-[env(safe-area-inset-top)] sm:pl-[calc(16rem+env(safe-area-inset-left))] sm:pr-[env(safe-area-inset-right)]"
+        >
+            {/* Top Safe-Area Shield keeps scrolled content clear of the translucent mobile status bar / notch */}
+            <div
+                aria-hidden="true"
+                data-safe-area-top-shield
+                className="pointer-events-none fixed inset-x-0 top-0 z-40 h-[env(safe-area-inset-top)] bg-[var(--bg-app)]/90 backdrop-blur-md"
+            />
+
             {/* Desktop Sidebar */}
-            <aside className="hidden sm:flex fixed inset-y-0 left-0 w-64 flex-col bg-[var(--color-bg-app)] border-r border-[var(--color-border)]">
+            <aside className="hidden sm:flex fixed inset-y-0 left-0 w-[calc(16rem+env(safe-area-inset-left))] flex-col bg-[var(--color-bg-app)] border-r border-[var(--color-border)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
                 <Link href="/dashboard" className="flex h-[60px] items-center gap-2.5 border-b border-[var(--color-border)] px-5 font-display text-[1.05rem] font-semibold tracking-[-0.02em] text-[var(--color-text-primary)]">
                     <Image src="/assets/logo.png" alt="" width={28} height={28} className="rounded-[7px]" />
                     Datalyst
                 </Link>
 
-                <nav className="flex-1 py-3" aria-label="Main">
-                    {navItems.map((item) => {
-                        const isActive = isItemActive(item.href);
-                        return (
-                            <Link
-                                key={item.href}
-                                href={item.href}
-                                suppressHydrationWarning
-                                aria-current={isActive ? 'page' : undefined}
-                                {...('title' in item && item.title ? { title: item.title } : {})}
-                                className={cn(
-                                    "mx-3 flex items-center gap-3 rounded-[var(--radius-button)] px-3 py-2.5 text-sm font-medium transition-colors",
-                                    isActive
-                                        ? "bg-[var(--color-bg-card)] text-[var(--color-text-primary)]"
-                                        : "text-[var(--text-secondary)] hover:bg-[var(--color-bg-card)] hover:text-[var(--text-primary)]"
-                                )}
-                            >
-                                <item.icon className={cn("h-4 w-4 shrink-0", isActive && "text-[var(--color-accent)]")} suppressHydrationWarning />
-                                {item.label}
-                            </Link>
-                        );
-                    })}
+                <nav className="min-h-0 flex-1 overflow-y-auto py-3" aria-label={t('app.nav.main')}>
+                    {navItems.map(renderDesktopItem)}
+                    {secondaryNavItems.map(renderDesktopItem)}
                 </nav>
 
                 {/* User Menu for Desktop */}
@@ -137,7 +172,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             </aside>
 
             {/* Mobile Bottom Nav */}
-            <nav aria-label="Main" className="sm:hidden fixed bottom-0 inset-x-0 z-40 flex justify-around border-t border-[var(--color-border)] bg-[rgba(18,19,22,0.92)] px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-md">
+            <nav aria-label={t('app.nav.main')} className="sm:hidden fixed bottom-0 inset-x-0 z-40 flex justify-around border-t border-[var(--color-border)] bg-[var(--color-nav-bg)] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] backdrop-blur-md">
                 {mobileNavItems.map(item => {
                     const isActive = isItemActive(item.href);
                     const isCreate = 'isCreate' in item && item.isCreate;
@@ -147,7 +182,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             href={item.href}
                             suppressHydrationWarning
                             aria-current={isActive ? 'page' : undefined}
-                            aria-label={isCreate ? 'Create tracker' : undefined}
+                            aria-label={isCreate ? t('app.nav.createTracker') : undefined}
                             className={cn(
                                 "flex flex-col items-center justify-center p-2 transition-colors w-full min-h-[48px]",
                                 isActive

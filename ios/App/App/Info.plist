@@ -2,8 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
   <dict>
-    <key>CAPACITOR_DEBUG</key>
-    <string>$(CAPACITOR_DEBUG)</string>
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
@@ -39,16 +37,21 @@
     <false/>
     <key>NSHealthShareUsageDescription</key>
     <string>Datalyst reads your sleep, steps, heart rate, HRV, active energy, workouts, weight and mindful minutes so your correlations start without manual logging. Datalyst never writes to Apple Health.</string>
+    <key>NSHealthUpdateUsageDescription</key>
+    <string>Datalyst never writes to Apple Health. This string is required because Apple's health plugin links the HealthKit save API, which Datalyst does not call; read access is the only use.</string>
     <key>LSRequiresIPhoneOS</key>
     <true/>
     <key>UILaunchStoryboardName</key>
     <string>LaunchScreen</string>
-    <key>UIMainStoryboardFile</key>
-    <string>Main</string>
     <key>UIRequiredDeviceCapabilities</key>
     <array>
       <string>armv7</string>
     </array>
+    <key>UIApplicationSceneManifest</key>
+    <dict>
+      <key>UIApplicationSupportsMultipleScenes</key>
+      <false/>
+    </dict>
     <key>UISupportedInterfaceOrientations</key>
     <array>
       <string>UIInterfaceOrientationPortrait</string>

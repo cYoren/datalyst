@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import useSWR from 'swr';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -8,11 +8,12 @@ import { Card } from '@/components/ui/Card';
 import { Button, buttonVariants } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { cn } from '@/lib/utils';
-import { FlaskConical, ArrowLeft, Loader2, Plus, X, AlertTriangle } from 'lucide-react';
+import { FlaskConical, ArrowLeft, LoaderCircle, Plus, X, TriangleAlert } from 'lucide-react';
 import { InfoTooltip } from '@/components/ui/Tooltip';
 import { fetcher } from '@/lib/hooks';
 import { conditionLabel, experimentTemplateById } from '@/lib/experiment-templates';
 import { getTemplateById } from '@/lib/templates';
+import { useT } from '@/i18n/client';
 
 interface Habit {
     id: string;
@@ -24,6 +25,7 @@ interface Habit {
 
 
 export default function NewExperimentPage() {
+    const t = useT();
     const router = useRouter();
     const searchParams = useSearchParams();
     const { data: habits, isLoading } = useSWR<Habit[]>('/api/habits', fetcher);
@@ -66,20 +68,15 @@ export default function NewExperimentPage() {
             const indHabit = habits.find(h => h.id === indParam);
             const depHabit = habits.find(h => h.id === depParam);
             if (indHabit && depHabit) {
-                // eslint-disable-next-line react-hooks/set-state-in-effect
-                setName(`Does ${indHabit.name} affect ${depHabit.name}?`);
+                setName(t('lab.new.autoName', { independent: indHabit.name, dependent: depHabit.name }));
             }
         }
     }
 
     // Reset blockSize to nearest valid multiple when conditions change
-    useEffect(() => {
-        const n = conditions.length;
-        if (n > 0 && blockSize % n !== 0) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setBlockSize(n * 2);
-        }
-    }, [blockSize, conditions.length]);
+    if (conditions.length > 0 && blockSize % conditions.length !== 0) {
+        setBlockSize(conditions.length * 2);
+    }
 
     // Two ways in, one flow (ROADMAP.md A2, A4): a Lab template
     // (`?template=caffeine`) or a pattern's "Test it" (`?independent=…&dependent=…`).
@@ -115,12 +112,11 @@ export default function NewExperimentPage() {
         return {
             id: 'pattern',
             title: `${independent.name} \u2192 ${dependent.name}`,
-            question: `Does ${independent.name} change ${dependent.name}?`,
+            question: t('lab.new.patternQuestion', { independent: independent.name, dependent: dependent.name }),
             independent: { templateId: '', name: independent.name, id: independent.id },
             dependent: { templateId: '', name: dependent.name, id: dependent.id },
             days: 14,
-            explanation:
-                'Datalyst fills each six-day block with three change days and three baseline days in random order, so a run of good or bad days cannot pass for an effect.',
+            explanation: t('lab.new.patternExplanation'),
         };
     })();
 
@@ -138,7 +134,7 @@ export default function NewExperimentPage() {
                 const found = known.find((h: { name: string }) => h.name === ref.name);
                 if (found) return (found as { id: string }).id;
                 const definition = getTemplateById(ref.templateId);
-                if (!definition) throw new Error(`Unknown tracker template: ${ref.templateId}`);
+                if (!definition) throw new Error(t('lab.new.unknownTemplate', { id: ref.templateId }));
                 const res = await fetch('/api/habits', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -158,7 +154,7 @@ export default function NewExperimentPage() {
                 });
                 if (!res.ok) {
                     const data = await res.json().catch(() => ({}));
-                    throw new Error(data.error || `Could not create ${ref.name}`);
+                    throw new Error(data.error || t('lab.new.createTrackerError', { name: ref.name }));
                 }
                 const habit = await res.json();
                 createdNames.current.push({ id: habit.id, name: habit.name });
@@ -210,7 +206,7 @@ export default function NewExperimentPage() {
                     ?? data.details?.fieldErrors?.endDate?.[0];
                 throw new Error(typeof data.error === 'string' && data.error !== 'Validation failed'
                     ? data.error
-                    : detail || 'Could not start the experiment');
+                    : detail || t('lab.new.startError'));
             }
             const experiment = await res.json();
             router.push(`/lab/${experiment.id}`);
@@ -218,10 +214,10 @@ export default function NewExperimentPage() {
             // Be explicit about what exists now: the trackers may have been created before the
             // experiment failed, and a silent half-finished state is worse than a stated one.
             const added = createdNames.current.map((tracker) => tracker.name);
-            const message = err instanceof Error ? err.message : 'Could not start the experiment';
+            const message = err instanceof Error ? err.message : t('lab.new.startError');
             setTemplateError(
                 added.length > 0
-                    ? `${message} (${added.join(' and ')} ${added.length === 1 ? 'is' : 'are'} now in your trackers.)`
+                    ? `${message} (${t('lab.new.trackersCreated', { names: added.join(` ${t('lab.shared.and')} `), count: added.length })})`
                     : message
             );
         } finally {
@@ -238,7 +234,7 @@ export default function NewExperimentPage() {
         if (type !== 'OBSERVATIONAL') {
             const emptyLabels = conditions.some(c => !c.label.trim());
             if (emptyLabels) {
-                setError('All condition labels must be filled in.');
+                setError(t('lab.new.conditionLabelsRequired'));
                 setIsSubmitting(false);
                 return;
             }
@@ -267,12 +263,12 @@ export default function NewExperimentPage() {
 
             if (!res.ok) {
                 const data = await res.json();
-                throw new Error(data.error || 'Failed to create experiment');
+                throw new Error(data.error || t('lab.new.createError'));
             }
 
             router.push('/lab');
         } catch (err: unknown) {
-            setError(err instanceof Error ? err.message : 'Failed to create experiment');
+            setError(err instanceof Error ? err.message : t('lab.new.createError'));
         } finally {
             setIsSubmitting(false);
         }
@@ -284,22 +280,20 @@ export default function NewExperimentPage() {
         return (
             <div className="max-w-2xl mx-auto space-y-6">
                 <div className="flex items-center gap-4">
-                    <Button variant="ghost" size="sm" onClick={() => router.push('/lab')} aria-label="Back to Lab">
+                    <Button variant="ghost" size="sm" onClick={() => router.push('/lab')} aria-label={t('lab.common.backToLab')}>
                         <ArrowLeft className="h-4 w-4" />
                     </Button>
-                    <h1 className="text-xl font-bold text-[var(--text-primary)]">Test one thing against another</h1>
+                    <h1 className="text-xl font-bold text-[var(--text-primary)]">{t('lab.new.sameTracker.title')}</h1>
                 </div>
                 <Card className="p-5 space-y-3">
                     <p className="text-[var(--text-primary)]">
-                        Both variables are in {sameTrackerRequest.name}, so they always move together on the same
-                        check-in.
+                        {t('lab.new.sameTracker.body1', { name: sameTrackerRequest.name })}
                     </p>
                     <p className="text-sm text-[var(--text-secondary)]">
-                        An experiment changes one thing and measures another, so it needs two trackers. Log the thing you
-                        change in its own tracker and this becomes a test.
+                        {t('lab.new.sameTracker.body2')}
                     </p>
                     <Link href="/habits/new" className={cn(buttonVariants({ size: 'sm' }), 'inline-flex')}>
-                        <Plus className="mr-1.5 h-4 w-4" /> Create the tracker to change
+                        <Plus className="mr-1.5 h-4 w-4" /> {t('lab.new.sameTracker.create')}
                     </Link>
                 </Card>
             </div>
@@ -320,7 +314,7 @@ export default function NewExperimentPage() {
         return (
             <div className="max-w-2xl mx-auto space-y-6">
                 <div className="flex items-center gap-4">
-                    <Button variant="ghost" size="sm" onClick={() => router.push('/lab')} aria-label="Back to Lab">
+                    <Button variant="ghost" size="sm" onClick={() => router.push('/lab')} aria-label={t('lab.common.backToLab')}>
                         <ArrowLeft className="h-4 w-4" />
                     </Button>
                     <div className="flex items-center gap-3">
@@ -329,7 +323,7 @@ export default function NewExperimentPage() {
                         </div>
                         <div>
                             <h1 className="text-xl font-bold text-[var(--text-primary)]">{quickStart.title}</h1>
-                            <p className="text-sm text-[var(--text-secondary)]">{quickStart.days} days</p>
+                            <p className="text-sm text-[var(--text-secondary)]">{t('common.units.days', { count: quickStart.days })}</p>
                         </div>
                     </div>
                 </div>
@@ -339,23 +333,22 @@ export default function NewExperimentPage() {
                     <p className="text-sm text-[var(--text-secondary)]">{quickStart.explanation}</p>
                     <div className="space-y-2 border-t border-[var(--color-border)] pt-4">
                         <p className="label-mono text-[var(--text-tertiary)]">
-                            {willCreate.length > 0 ? 'Added for you' : 'Your trackers'}
+                            {willCreate.length > 0 ? t('lab.new.addedForYou') : t('lab.new.yourTrackers')}
                         </p>
                         <ul className="space-y-1 text-sm text-[var(--text-primary)]">
-                            <li>{quickStart.independent.name} — what you change</li>
-                            <li>{quickStart.dependent.name} — what you measure</li>
+                            <li>{quickStart.independent.name} {t('lab.new.whatYouChange')}</li>
+                            <li>{quickStart.dependent.name} {t('lab.new.whatYouMeasure')}</li>
                         </ul>
                         {willCreate.length > 0 && (
                             <p className="text-xs text-[var(--text-tertiary)]">
-                                {willCreate.map((ref) => ref.name).join(' and ')} {willCreate.length === 1 ? 'is not' : 'are not'} in your trackers yet, so
-                                {willCreate.length === 1 ? ' it is' : ' they are'} created with this experiment.
+                                {t('lab.new.willCreate', { names: willCreate.map((ref) => ref.name).join(` ${t('lab.shared.and')} `), count: willCreate.length })}
                             </p>
                         )}
                     </div>
                 </Card>
 
                 <Card className="p-5 space-y-3">
-                    <p className="label-mono text-[var(--text-tertiary)]">When to start</p>
+                    <p className="label-mono text-[var(--text-tertiary)]">{t('lab.new.whenToStart')}</p>
                     <div className="flex gap-2">
                         {(['tomorrow', 'today'] as const).map((choice) => (
                             <button
@@ -366,31 +359,30 @@ export default function NewExperimentPage() {
                                 className={cn(
                                     'min-h-11 px-4 rounded-[var(--radius-card)] text-sm transition-colors',
                                     templateStart === choice
-                                        ? 'bg-[var(--color-accent)] text-white'
+                                        ? 'bg-[var(--color-accent)] text-[var(--color-on-accent)]'
                                         : 'bg-[var(--color-bg-subtle)] text-[var(--text-primary)] hover:bg-[var(--color-bg-card)]'
                                 )}
                             >
-                                {choice === 'tomorrow' ? 'Tomorrow' : 'Today'}
+                                {choice === 'tomorrow' ? t('lab.new.tomorrow') : t('lab.new.today')}
                             </button>
                         ))}
                     </div>
                     <p className="text-xs text-[var(--text-tertiary)]">
-                        Each six-day block holds three change days and three baseline days, in random order. If you
-                        start today, log the rest of today as it happens.
+                        {t('lab.new.blockNote')}
                     </p>
                 </Card>
 
                 {templateError && <p role="alert" className="text-sm text-[var(--color-error)]">{templateError}</p>}
 
                 <Button onClick={handleStartTemplate} disabled={isSubmitting || isLoading} className="w-full" size="lg">
-                    {isSubmitting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Starting...</> : 'Start experiment'}
+                    {isSubmitting ? <><LoaderCircle className="mr-2 h-4 w-4 animate-spin" /> {t('lab.new.starting')}</> : t('lab.new.start')}
                 </Button>
                 <p className="text-center text-xs text-[var(--text-tertiary)]">
                     <Link
                         href={`/lab/new?${manualParams.toString()}`}
                         className="underline underline-offset-4 hover:text-[var(--text-secondary)]"
                     >
-                        Set one up manually instead
+                        {t('lab.new.manualInstead')}
                     </Link>
                 </p>
             </div>
@@ -409,8 +401,8 @@ export default function NewExperimentPage() {
                         <FlaskConical className="h-5 w-5 text-[var(--color-accent)]" />
                     </div>
                     <div>
-                        <h1 className="text-xl font-bold text-[var(--text-primary)]">New Experiment</h1>
-                        <p className="text-sm text-[var(--text-secondary)]">Test a correlation hypothesis</p>
+                        <h1 className="text-xl font-bold text-[var(--text-primary)]">{t('lab.new.title')}</h1>
+                        <p className="text-sm text-[var(--text-secondary)]">{t('lab.new.subtitle')}</p>
                     </div>
                 </div>
             </div>
@@ -418,28 +410,28 @@ export default function NewExperimentPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
                 {/* Experiment Name */}
                 <Card className="p-5 space-y-4">
-                    <h2 className="font-semibold text-[var(--text-primary)]">Experiment Details</h2>
+                    <h2 className="font-semibold text-[var(--text-primary)]">{t('lab.new.detailsTitle')}</h2>
 
                     <div className="space-y-2">
                         <label className="label-mono">
-                            Name <span className="text-[var(--color-coral)]">*</span>
+                            {t('lab.new.nameLabel')} <span className="text-[var(--color-coral)]">*</span>
                         </label>
                         <Input
                             value={name}
                             onChange={(e) => setName(e.target.value)}
-                            placeholder="e.g., Does Magnesium Improve Sleep?"
+                            placeholder={t('lab.new.namePlaceholder')}
                             required
                         />
                     </div>
 
                     <div className="space-y-2">
                         <label className="label-mono">
-                            Hypothesis (optional)
+                            {t('lab.new.hypothesisLabel')}
                         </label>
                         <textarea
                             value={hypothesis}
                             onChange={(e) => setHypothesis(e.target.value)}
-                            placeholder="e.g., I expect that taking magnesium before bed will increase my sleep quality score..."
+                            placeholder={t('lab.new.hypothesisPlaceholder')}
                             className="w-full px-3 py-2 rounded-[var(--radius-card)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] text-[var(--text-primary)] focus:bg-[var(--color-control-bg-focus)] resize-none"
                             rows={3}
                         />
@@ -449,23 +441,23 @@ export default function NewExperimentPage() {
                 {/* Variables */}
                 <Card className="p-5 space-y-4">
                     <h2 className="font-semibold text-[var(--text-primary)] flex items-center gap-1">
-                        Variables
-                        <InfoTooltip text="The independent variable is what you intentionally change (e.g. exercise). The dependent variable is what you expect to be affected (e.g. sleep quality)." />
+                        {t('lab.new.variablesTitle')}
+                        <InfoTooltip text={t('lab.new.variablesTooltip')} />
                     </h2>
                     <p className="text-sm text-[var(--text-secondary)]">
-                        Select the independent variable (what you&apos;re changing) and dependent variable (what you&apos;re measuring).
+                        {t('lab.new.variablesBody')}
                     </p>
 
                     {isLoading ? (
                         <div className="flex items-center justify-center py-8">
-                            <Loader2 className="h-6 w-6 animate-spin text-[var(--color-violet)]" />
+                            <LoaderCircle className="h-6 w-6 animate-spin text-[var(--color-violet)]" />
                         </div>
                     ) : (
                         <div className="grid md:grid-cols-2 gap-4">
                             {/* Independent */}
                             <div className="space-y-2">
                                 <label className="label-mono">
-                                    Daily Intervention (Cause) <span className="text-[var(--color-coral)]">*</span>
+                                    {t('lab.new.independentLabel')} <span className="text-[var(--color-coral)]">*</span>
                                 </label>
                                 <select
                                     value={independentId}
@@ -473,7 +465,7 @@ export default function NewExperimentPage() {
                                     className="w-full px-3 py-2.5 rounded-[var(--radius-card)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] text-[var(--text-primary)] focus:bg-[var(--color-control-bg-focus)]"
                                     required
                                 >
-                                    <option value="">Select a tracker...</option>
+                                    <option value="">{t('lab.new.selectTracker')}</option>
                                     {filteredHabits.map(habit => (
                                         <option key={habit.id} value={habit.id} disabled={habit.id === dependentId}>
                                             {habit.name}
@@ -481,14 +473,14 @@ export default function NewExperimentPage() {
                                     ))}
                                 </select>
                                 <p className="text-xs text-[var(--text-tertiary)]">
-                                    The variable you&apos;re manipulating
+                                    {t('lab.new.independentHint')}
                                 </p>
                             </div>
 
                             {/* Dependent */}
                             <div className="space-y-2">
                                 <label className="label-mono">
-                                    Outcome to Measure (Effect) <span className="text-[var(--color-coral)]">*</span>
+                                    {t('lab.new.dependentLabel')} <span className="text-[var(--color-coral)]">*</span>
                                 </label>
                                 <select
                                     value={dependentId}
@@ -496,7 +488,7 @@ export default function NewExperimentPage() {
                                     className="w-full px-3 py-2.5 rounded-[var(--radius-card)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] text-[var(--text-primary)] focus:bg-[var(--color-control-bg-focus)]"
                                     required
                                 >
-                                    <option value="">Select a tracker...</option>
+                                    <option value="">{t('lab.new.selectTracker')}</option>
                                     {filteredHabits.map(habit => (
                                         <option key={habit.id} value={habit.id} disabled={habit.id === independentId}>
                                             {habit.name}
@@ -504,7 +496,7 @@ export default function NewExperimentPage() {
                                     ))}
                                 </select>
                                 <p className="text-xs text-[var(--text-tertiary)]">
-                                    The outcome you&apos;re measuring
+                                    {t('lab.new.dependentHint')}
                                 </p>
                             </div>
                         </div>
@@ -514,8 +506,8 @@ export default function NewExperimentPage() {
                 {/* Methodology Selection */}
                 <Card className="p-5 space-y-4">
                     <h2 className="font-semibold text-[var(--text-primary)] flex items-center gap-1">
-                        Methodology
-                        <InfoTooltip text="Choose how rigorous you want your experiment to be." />
+                        {t('lab.new.methodologyTitle')}
+                        <InfoTooltip text={t('lab.new.methodologyTooltip')} />
                     </h2>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -526,14 +518,14 @@ export default function NewExperimentPage() {
                                 setIsBlind(false);
                             }}
                             className={cn(
-                                "p-4 rounded-[var(--radius-card)] border text-left transition-all relative overflow-hidden",
+                                "p-4 rounded-[var(--radius-card)] border text-left pressable relative overflow-hidden",
                                 type === 'OBSERVATIONAL'
                                     ? "border-[var(--color-accent)] bg-[var(--color-accent-light)] bg-opacity-20 ring-1 ring-[var(--color-accent)]"
-                                    : "border-[var(--color-border)] hover:border-[var(--text-tertiary)]"
+                                    : "border-[var(--color-control-border)] hover:border-[var(--text-tertiary)]"
                             )}
                         >
-                            <p className="font-bold text-[var(--text-primary)]">Observational</p>
-                            <p className="text-xs text-[var(--text-secondary)] mt-1">Just track daily habits and see what correlates naturally.</p>
+                            <p className="font-bold text-[var(--text-primary)]">{t('lab.new.observational')}</p>
+                            <p className="text-xs text-[var(--text-secondary)] mt-1">{t('lab.new.observationalBody')}</p>
                         </button>
 
                         <button
@@ -543,14 +535,14 @@ export default function NewExperimentPage() {
                                 setIsBlind(false);
                             }}
                             className={cn(
-                                "p-4 rounded-[var(--radius-card)] border text-left transition-all relative overflow-hidden",
+                                "p-4 rounded-[var(--radius-card)] border text-left pressable relative overflow-hidden",
                                 type === 'RANDOMIZED'
                                     ? "border-[var(--color-accent)] bg-[var(--color-accent-light)] bg-opacity-20 ring-1 ring-[var(--color-accent)]"
-                                    : "border-[var(--color-border)] hover:border-[var(--text-tertiary)]"
+                                    : "border-[var(--color-control-border)] hover:border-[var(--text-tertiary)]"
                             )}
                         >
-                            <p className="font-bold text-[var(--text-primary)]">Randomized</p>
-                            <p className="text-xs text-[var(--text-secondary)] mt-1">Datalyst tells you which condition ({conditions.map(c => c.label).join('/')}) to do each day.</p>
+                            <p className="font-bold text-[var(--text-primary)]">{t('lab.new.randomized')}</p>
+                            <p className="text-xs text-[var(--text-secondary)] mt-1">{t('lab.new.randomizedBody', { conditions: conditions.map(c => c.label).join('/') })}</p>
                         </button>
 
                         <button
@@ -560,14 +552,14 @@ export default function NewExperimentPage() {
                                 setIsBlind(true);
                             }}
                             className={cn(
-                                "p-4 rounded-[var(--radius-card)] border text-left transition-all relative overflow-hidden",
+                                "p-4 rounded-[var(--radius-card)] border text-left pressable relative overflow-hidden",
                                 type === 'BLIND_RCT'
                                     ? "border-[var(--color-accent)] bg-[var(--color-accent-light)] bg-opacity-20 ring-1 ring-[var(--color-accent)]"
-                                    : "border-[var(--color-border)] hover:border-[var(--text-tertiary)]"
+                                    : "border-[var(--color-control-border)] hover:border-[var(--text-tertiary)]"
                             )}
                         >
-                            <p className="font-bold text-[var(--text-primary)]">Label-Hidden</p>
-                            <p className="text-xs text-[var(--text-secondary)] mt-1">Condition names hidden during logging (shows &quot;Condition 1/2&quot;). Reduces expectation bias but not true double-blind.</p>
+                            <p className="font-bold text-[var(--text-primary)]">{t('lab.new.blind')}</p>
+                            <p className="text-xs text-[var(--text-secondary)] mt-1">{t('lab.new.blindBody')}</p>
                         </button>
                     </div>
 
@@ -576,8 +568,8 @@ export default function NewExperimentPage() {
                             {/* Conditions */}
                             <div className="space-y-3">
                                 <label className="label-mono flex items-center gap-1">
-                                    Conditions
-                                    <InfoTooltip text="Define the conditions to compare. Each condition will be randomly assigned across blocks." />
+                                    {t('lab.shared.conditions')}
+                                    <InfoTooltip text={t('lab.new.conditionsTooltip')} />
                                 </label>
                                 <div className="space-y-2">
                                     {conditions.map((cond, idx) => (
@@ -589,7 +581,7 @@ export default function NewExperimentPage() {
                                                     next[idx] = { ...next[idx], label: e.target.value };
                                                     setConditions(next);
                                                 }}
-                                                placeholder={`Condition ${idx + 1}`}
+                                                placeholder={t('lab.shared.condition', { count: idx + 1 })}
                                                 className="flex-1"
                                                 maxLength={20}
                                             />
@@ -601,7 +593,7 @@ export default function NewExperimentPage() {
                                                     next[idx] = { ...next[idx], dose: e.target.value ? Number(e.target.value) : undefined };
                                                     setConditions(next);
                                                 }}
-                                                placeholder="Dose (optional)"
+                                                placeholder={t('lab.new.dosePlaceholder')}
                                                 className="w-32"
                                             />
                                             {conditions.length > 2 && (
@@ -622,7 +614,7 @@ export default function NewExperimentPage() {
                                         onClick={() => setConditions([...conditions, { label: '' }])}
                                         className="flex items-center gap-1 text-sm text-[var(--color-accent)] hover:underline"
                                     >
-                                        <Plus className="h-3.5 w-3.5" /> Add Condition
+                                        <Plus className="h-3.5 w-3.5" /> {t('lab.new.addCondition')}
                                     </button>
                                 )}
                             </div>
@@ -635,8 +627,8 @@ export default function NewExperimentPage() {
                                 {/* Randomization Details */}
                                 <div className="space-y-3">
                                     <label className="label-mono flex items-center gap-1">
-                                        Adaptation Period (Washout)
-                                        <InfoTooltip text="Days allowed between condition switches to let the previous intervention leave your system." />
+                                        {t('lab.new.washoutLabel')}
+                                        <InfoTooltip text={t('lab.new.washoutTooltip')} />
                                     </label>
                                     <div className="flex items-center gap-4">
                                         <input
@@ -647,15 +639,15 @@ export default function NewExperimentPage() {
                                             className="flex-1 accent-[var(--color-accent)]"
                                         />
                                         <span className="text-sm font-bold w-12 text-center bg-[var(--color-bg-subtle)] py-1 rounded-md text-[var(--text-primary)]">
-                                            {washoutPeriod}d
+                                            {t('lab.new.washoutDaysSuffix', { count: washoutPeriod })}
                                         </span>
                                     </div>
                                 </div>
 
                                 <div className="space-y-3">
                                     <label className="label-mono flex items-center gap-1">
-                                        Block Size
-                                        <InfoTooltip text="Every block of X days will have an equal split of conditions. Prevents long streaks." />
+                                        {t('lab.new.blockSizeLabel')}
+                                        <InfoTooltip text={t('lab.new.blockSizeTooltip')} />
                                     </label>
                                     <select
                                         value={blockSize}
@@ -666,7 +658,7 @@ export default function NewExperimentPage() {
                                             const val = (i + 1) * conditions.length;
                                             return (
                                                 <option key={val} value={val}>
-                                                    {val} Days ({val / conditions.length} per condition)
+                                                    {t('lab.new.blockOption', { days: val, per: val / conditions.length })}
                                                 </option>
                                             );
                                         })}
@@ -679,15 +671,15 @@ export default function NewExperimentPage() {
 
                 {/* Date Range */}
                 <Card className="p-5 space-y-4">
-                    <h2 className="font-semibold text-[var(--text-primary)]">Duration</h2>
+                    <h2 className="font-semibold text-[var(--text-primary)]">{t('lab.new.durationTitle')}</h2>
                     <p className="text-sm text-[var(--text-secondary)]">
-                        Experiments need at least 7 days to calculate meaningful correlations.
+                        {t('lab.new.durationBody')}
                     </p>
 
                     <div className="grid md:grid-cols-2 gap-4">
                         <div className="space-y-2">
                             <label className="label-mono">
-                                Start Date <span className="text-[var(--color-coral)]">*</span>
+                                {t('lab.new.startDate')} <span className="text-[var(--color-coral)]">*</span>
                             </label>
                             <Input
                                 type="date"
@@ -699,7 +691,7 @@ export default function NewExperimentPage() {
                         </div>
                         <div className="space-y-2">
                             <label className="label-mono">
-                                End Date <span className="text-[var(--color-coral)]">*</span>
+                                {t('lab.new.endDate')} <span className="text-[var(--color-coral)]">*</span>
                             </label>
                             <Input
                                 type="date"
@@ -724,29 +716,29 @@ export default function NewExperimentPage() {
 
                     return (
                         <Card className="p-5 space-y-3">
-                            <h2 className="font-semibold text-[var(--text-primary)]">Trial Preview</h2>
+                            <h2 className="font-semibold text-[var(--text-primary)]">{t('lab.new.previewTitle')}</h2>
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                                 <div>
-                                    <div className="text-[var(--text-tertiary)] text-xs">Total Days</div>
+                                    <div className="text-[var(--text-tertiary)] text-xs">{t('lab.shared.totalDays')}</div>
                                     <div className="font-bold text-[var(--text-primary)]">{totalDays}</div>
                                 </div>
                                 <div>
-                                    <div className="text-[var(--text-tertiary)] text-xs">Treatment Days</div>
+                                    <div className="text-[var(--text-tertiary)] text-xs">{t('lab.new.treatmentDays')}</div>
                                     <div className="font-bold text-[var(--text-primary)]">~{Math.max(0, treatmentDays)}</div>
                                 </div>
                                 <div>
-                                    <div className="text-[var(--text-tertiary)] text-xs">Washout Days</div>
+                                    <div className="text-[var(--text-tertiary)] text-xs">{t('lab.new.washoutDaysStat')}</div>
                                     <div className="font-bold text-[var(--text-primary)]">~{washoutDays}</div>
                                 </div>
                                 <div>
-                                    <div className="text-[var(--text-tertiary)] text-xs">Conditions</div>
+                                    <div className="text-[var(--text-tertiary)] text-xs">{t('lab.shared.conditions')}</div>
                                     <div className="font-bold text-[var(--text-primary)]">{conditions.filter(c => c.label.trim()).map(c => c.label).join(' vs ')}</div>
                                 </div>
                             </div>
                             {washoutPct > 40 && (
                                 <div className="flex items-center gap-2 p-3 rounded-[var(--radius-card)] bg-[var(--color-amber)]/10 border border-[var(--color-amber)]/40 text-sm text-[var(--color-amber)]">
-                                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                                    <span>Washout consumes {Math.round(washoutPct)}% of the trial. Consider reducing the washout period or extending the trial duration.</span>
+                                    <TriangleAlert className="h-4 w-4 shrink-0" />
+                                    <span>{t('lab.new.washoutWarning', { pct: Math.round(washoutPct) })}</span>
                                 </div>
                             )}
                         </Card>
@@ -763,10 +755,10 @@ export default function NewExperimentPage() {
                 {/* Submit */}
                 <div className="flex gap-3">
                     <Button type="button" variant="secondary" onClick={() => router.back()} className="flex-1">
-                        Cancel
+                        {t('common.actions.cancel')}
                     </Button>
                     <Button type="submit" className="flex-1" isLoading={isSubmitting}>
-                        Create Experiment
+                        {t('lab.new.submit')}
                     </Button>
                 </div>
             </form>

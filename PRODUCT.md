@@ -17,8 +17,8 @@ It is three layers, and every piece of work belongs to exactly one:
 
 1. **Capture.** Getting a day into Datalyst with almost no effort.
 2. **Answers.** Turning that record into something a person can act on.
-3. **Service.** Accounts, the API, connected apps, the paid plan, and the
-   operations that make it something others can build on.
+3. **Service.** Accounts, the API, connected apps, research hosting for
+   research teams, and the operations that make it something others can build on.
 
 ## Who it is for
 
@@ -34,9 +34,13 @@ Two kinds of people have that job and use different words for it:
 
 Same product, same loop, two front doors. We do not build two apps.
 
-Researchers running multi-person studies are **not** the audience we build
-for next. What ships for them stays and is kept working. It gets new work
-when a real researcher is using it and asks.
+Hyperpersonalized medicine is Datalyst's moat: each person finds out what works
+for their own body, with the rigor a serious self-experimenter (Bryan Johnson
+is the reference user) expects. The consumer app stays free. Decentralized
+research is the paid product for research teams, built on the same check-ins:
+researchers invite Datalyst users into studies, and independent reviewers verify
+the records outside Datalyst. Start with a partner-led pilot while keeping the
+consumer check-in the default experience. The [studies roadmap](docs/studies-roadmap.md) sets the conditions for expanding.
 
 ## North star
 
@@ -103,7 +107,7 @@ map.
 | Browser extensions (Chrome, Firefox, Safari) | capture | live or built | Maintained. No new features. |
 | Levels (dose decay) | answers | live | Maintained. Fix what is wrong, add nothing. |
 | Self-hosted build (public AGPL snapshot) | service | live | Maintained. It is the trust story and a front door. |
-| Researcher studies, attestations | answers | live as a pilot | Maintained. New work needs a real study. |
+| Researcher studies, attestations | capture, answers | live as a pilot | Strategic. Validate with one research partner before expanding. |
 | Apple Watch app | capture | written, never compiled | Parked. |
 | Desktop app with a local database | service | planned | Parked. |
 
@@ -125,21 +129,31 @@ The rules for any connected app are in `docs/CONNECTED-APPS.md`.
 
 ## Money
 
-Datalyst Cloud needs a paid plan and does not have one. The live site says it
-does; that sentence comes out first (`ROADMAP.md`, T1).
+**The consumer app is free for everyone, everywhere** (decided 2026-11-28,
+reconfirmed 2026-12-15). Datalyst Cloud, the store apps and the self-hosted
+build from the public AGPL snapshot (`docs/OSS-RELEASE.md`) all get the same
+consumer product, with no tracker or history limit:
 
-The shape, with the price still to be set by Gus (`docs/OPEN-DECISIONS.md`):
+- unlimited trackers and check-ins, widgets, patterns, every experiment
+  (running several at once is not a paid feature);
+- AI quick log and explanations, Apple Health and Health Connect import,
+  assistant access, full export and connected first-party apps;
+- the self-hosted build with everything in it.
 
-- **Free, for good:** unlimited trackers and check-ins, widgets, patterns,
-  one experiment at a time, full export, connected first-party apps, and the
-  self-hosted build with everything in it.
-- **Plus, a subscription:** what costs us money to run or is power use.
-  AI quick log and explanations, Apple Health and Health Connect import,
-  several experiments at once, and assistant access beyond a small allowance.
+There is no consumer Plus tier. The old Plus plan, its `User.plan` gates and
+its RevenueCat packages were retired on 2026-12-15; the unused `User.plan`
+columns stay in the database for existing rows. We never charge for a
+person's own history, and we never take away something that was free.
 
-A subscription here, where Advanced Dual N-Back is one payment, because
-Datalyst has servers and that app does not. We never charge for a person's
-own history, and we never take away something that was free.
+**What people pay for is research hosting** (`docs/studies-design.md`):
+Datalyst Cloud runs decentralized studies for research teams — researcher
+setup, lifecycle and approvals, the publication engine and signer, report and
+disclosure control, reviewer export, and the OSF and Zenodo connectors. The
+record spec and verifier (`verifier/`) are MIT so a reviewer can check a study
+without trusting us; the hosted research side stays proprietary and out of
+the public snapshot. Pricing (per study, per enrolled participant or a sponsor
+plan) is set with the first research partners. Nothing is billed until the
+pilot has a partner (`docs/studies-roadmap.md`).
 
 ## What we are not building now
 

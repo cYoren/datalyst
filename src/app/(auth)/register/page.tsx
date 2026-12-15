@@ -6,10 +6,11 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { getErrorMessage } from '@/lib/error-utils';
+import { useT } from '@/i18n/client';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
-import { Loader2, Mail, Lock, User, AlertCircle, CheckCircle } from 'lucide-react';
+import { LoaderCircle, Mail, Lock, User, CircleAlert, CircleCheck } from 'lucide-react';
 import Link from 'next/link';
 import {
     finishNativeAuth,
@@ -19,6 +20,7 @@ import {
 } from '@/lib/native-auth';
 
 export default function RegisterPage() {
+    const t = useT();
     const router = useRouter();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -35,13 +37,13 @@ export default function RegisterPage() {
 
         // Validation
         if (password !== confirmPassword) {
-            setError('Passwords do not match');
+            setError(t('auth.register.mismatch'));
             setLoading(false);
             return;
         }
 
         if (password.length < 6) {
-            setError('Password must be at least 6 characters');
+            setError(t('auth.register.tooShort'));
             setLoading(false);
             return;
         }
@@ -63,7 +65,7 @@ export default function RegisterPage() {
 
             setSuccess(true);
         } catch (err: unknown) {
-            setError(getErrorMessage(err, 'Error creating account'));
+            setError(getErrorMessage(err, t('auth.register.error')));
         } finally {
             setLoading(false);
         }
@@ -76,7 +78,7 @@ export default function RegisterPage() {
         try {
             await startOAuth('google');
         } catch (err: unknown) {
-            setError(getErrorMessage(err, 'Error logging in with Google'));
+            setError(getErrorMessage(err, t('auth.login.googleError')));
             setLoading(false);
         }
     };
@@ -93,28 +95,28 @@ export default function RegisterPage() {
                 await startOAuth('apple');
             }
         } catch (err: unknown) {
-            setError(getErrorMessage(err, 'Error logging in with Apple'));
+            setError(getErrorMessage(err, t('auth.login.appleError')));
             setLoading(false);
         }
     };
 
     if (success) {
         return (
-            <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--color-bg-page)]">
+            <div className="min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex items-center justify-center p-4 bg-[var(--color-bg-page)]">
                 <Card className="w-full max-w-md p-8 text-center">
                     <div className="mb-6 flex justify-center">
                         <div className="h-16 w-16 rounded-full bg-[var(--color-teal)]/15 flex items-center justify-center">
-                            <CheckCircle className="h-8 w-8 text-[var(--color-teal)]" suppressHydrationWarning />
+                            <CircleCheck className="h-8 w-8 text-[var(--color-teal)]" suppressHydrationWarning />
                         </div>
                     </div>
                     <h2 className="text-2xl font-bold text-[var(--text-primary)] mb-2">
-                        Account created successfully!
+                        {t('auth.register.successTitle')}
                     </h2>
                     <p className="text-[var(--text-secondary)] mb-6">
-                        Your account is ready. You can now log in and start using Datalyst.
+                        {t('auth.register.successBody')}
                     </p>
                     <Button onClick={() => router.push('/login')} className="w-full">
-                        Go to login
+                        {t('auth.register.goToLogin')}
                     </Button>
                 </Card>
             </div>
@@ -122,7 +124,7 @@ export default function RegisterPage() {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--color-bg-page)]">
+        <div className="min-h-[calc(100dvh-3.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex items-center justify-center p-4 bg-[var(--color-bg-page)]">
             <Card className="w-full max-w-md p-8">
                 <div className="mb-8 text-center">
                     <Link href="/" className="label-mono mb-6 inline-flex items-center gap-2 text-[var(--text-primary)]">
@@ -130,16 +132,16 @@ export default function RegisterPage() {
                         Datalyst
                     </Link>
                     <h1 className="text-3xl font-bold text-[var(--text-primary)] mb-2">
-                        Create Account
+                        {t('auth.register.title')}
                     </h1>
                     <p className="text-[var(--text-secondary)]">
-                        Log symptoms and habits. See what affects your health.
+                        {t('auth.register.subtitle')}
                     </p>
                 </div>
 
                 {error && (
                     <div className="mb-6 p-4 bg-[var(--color-coral)]/10 border border-[var(--color-coral)]/40 rounded-[var(--radius-card)] flex items-start gap-3">
-                        <AlertCircle className="h-5 w-5 text-[var(--color-coral)] flex-shrink-0 mt-0.5" suppressHydrationWarning />
+                        <CircleAlert className="h-5 w-5 text-[var(--color-coral)] flex-shrink-0 mt-0.5" suppressHydrationWarning />
                         <p className="text-sm text-[var(--color-coral)]">{error}</p>
                     </div>
                 )}
@@ -147,7 +149,7 @@ export default function RegisterPage() {
                 <form onSubmit={handleRegister} className="space-y-4">
                     <div>
                         <label htmlFor="name" className="block text-sm font-medium text-[var(--text-primary)] mb-2">
-                            Name
+                            {t('auth.register.name')}
                         </label>
                         <div className="relative">
                             <User className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-[var(--text-tertiary)]" suppressHydrationWarning />
@@ -156,7 +158,7 @@ export default function RegisterPage() {
                                 type="text"
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
-                                placeholder="Your name"
+                                placeholder={t("auth.register.namePlaceholder")}
                                 required
                                 className="pl-10"
                             />
@@ -165,7 +167,7 @@ export default function RegisterPage() {
 
                     <div>
                         <label htmlFor="email" className="block text-sm font-medium text-[var(--text-primary)] mb-2">
-                            Email
+                            {t('auth.register.email')}
                         </label>
                         <div className="relative">
                             <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-[var(--text-tertiary)]" suppressHydrationWarning />
@@ -174,7 +176,7 @@ export default function RegisterPage() {
                                 type="email"
                                 value={email}
                                 onChange={(e) => setEmail(e.target.value)}
-                                placeholder="your@email.com"
+                                placeholder={t("auth.register.emailPlaceholder")}
                                 required
                                 className="pl-10"
                             />
@@ -183,7 +185,7 @@ export default function RegisterPage() {
 
                     <div>
                         <label htmlFor="password" className="block text-sm font-medium text-[var(--text-primary)] mb-2">
-                            Password
+                            {t('auth.register.password')}
                         </label>
                         <div className="relative">
                             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-[var(--text-tertiary)]" suppressHydrationWarning />
@@ -199,13 +201,13 @@ export default function RegisterPage() {
                             />
                         </div>
                         <p className="mt-1 text-xs text-[var(--text-tertiary)]">
-                            Minimum 6 characters
+                            {t('auth.register.passwordHint')}
                         </p>
                     </div>
 
                     <div>
                         <label htmlFor="confirmPassword" className="block text-sm font-medium text-[var(--text-primary)] mb-2">
-                            Confirm Password
+                            {t('auth.register.confirmPassword')}
                         </label>
                         <div className="relative">
                             <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-[var(--text-tertiary)]" suppressHydrationWarning />
@@ -224,17 +226,17 @@ export default function RegisterPage() {
                     <Button type="submit" disabled={loading} className="w-full">
                         {loading ? (
                             <>
-                                <Loader2 className="h-4 w-4 mr-2 animate-spin" suppressHydrationWarning />
-                                Creating account...
+                                <LoaderCircle className="h-4 w-4 mr-2 animate-spin" suppressHydrationWarning />
+                                {t('auth.register.loading')}
                             </>
                         ) : (
-                            'Create Account'
+                            t('auth.register.submit')
                         )}
                     </Button>
                 </form>
                 <p className="mt-3 text-center text-xs text-[var(--text-tertiary)]">
-                    By creating an account, you agree to our <Link href="/terms" className="underline">Terms</Link> and{' '}
-                    <Link href="/privacy" className="underline">Privacy Policy</Link>.
+                    {t('auth.register.termsBefore')} <Link href="/terms" className="underline">{t('auth.register.terms')}</Link> {t('auth.register.and')}{' '}
+                    <Link href="/privacy" className="underline">{t('auth.register.privacy')}</Link>.
                 </p>
 
                 <div className="mt-6 relative">
@@ -243,7 +245,7 @@ export default function RegisterPage() {
                     </div>
                     <div className="relative flex justify-center text-sm">
                         <span className="px-4 bg-[var(--color-bg-card)] text-[var(--text-tertiary)]">
-                            or sign up with
+                            {t('auth.register.orSignUp')}
                         </span>
                     </div>
                 </div>
@@ -273,7 +275,7 @@ export default function RegisterPage() {
                             fill="#EA4335"
                         />
                     </svg>
-                    Google
+                    {t('auth.oauth.google')}
                 </Button>
 
                 <Button
@@ -286,13 +288,13 @@ export default function RegisterPage() {
                     <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
                         <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
                     </svg>
-                    Sign up with Apple
+                    {t('auth.oauth.appleSignUp')}
                 </Button>
 
                 <p className="mt-8 text-center text-sm text-[var(--text-secondary)]">
-                    Already have an account?{' '}
+                    {t('auth.register.haveAccount')}{' '}
                     <Link href="/login" className="text-[var(--color-accent)] hover:underline font-medium">
-                        Log In
+                        {t('auth.register.signIn')}
                     </Link>
                 </p>
             </Card>

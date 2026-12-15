@@ -15,7 +15,8 @@
   --amber: #f5b54a;
   --coral: #ff8a6b;
 
-  min-height: 100vh;
+  min-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom);
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-inter), system-ui, sans-serif;
@@ -25,15 +26,22 @@
 /* Shared chrome rendered outside the page (cookie notice) follows the dark theme here. */
 :global(body):has(.page) {
   background: #121316;
+  --color-bg-app: #121316;
   --color-bg-card: #1d1f24;
   --color-border: rgba(242, 241, 238, 0.14);
   --text-secondary: rgba(242, 241, 238, 0.7);
+  --color-accent: #9d9fff;
+  --color-text-primary: #f2f1ee;
+  --color-on-accent: #121316;
+  --color-primary-button-hover: #ffffff;
   --shadow-elevated: none;
 }
 
 .frame {
   width: min(100%, 1200px);
   margin: 0 auto;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   border-left: 1px solid var(--line);
   border-right: 1px solid var(--line);
 }
@@ -43,6 +51,7 @@
   position: sticky;
   top: 0;
   z-index: 20;
+  padding-top: env(safe-area-inset-top);
   background: rgba(18, 19, 22, 0.86);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
@@ -204,7 +213,7 @@
 .feature { display: flex; flex-direction: column; gap: 8px; padding: 26px 24px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); }
 .feature:nth-child(2n) { border-right: 0; }
 .feature:nth-last-child(-n + 2) { border-bottom: 0; }
-.feature h4 { margin: 0; font-family: var(--font-archivo), sans-serif; font-size: 1.02rem; font-weight: 600; color: #fff; letter-spacing: -0.01em; }
+.feature h3 { margin: 0; font-family: var(--font-archivo), sans-serif; font-size: 1.02rem; font-weight: 600; color: #fff; letter-spacing: -0.01em; }
 .feature p { margin: 0; color: var(--muted); font-size: 0.9rem; line-height: 1.55; }
 .feature small { font-family: var(--font-geist-mono), monospace; font-size: 0.6rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--teal); }
 

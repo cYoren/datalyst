@@ -5,10 +5,11 @@ import { TrackerIcon } from '@/components/ui/TrackerIcon';
 import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/Card';
 
-import { Check, Plus, Edit2, Trash2 } from 'lucide-react';
+import { Check, Plus, Pen, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 import { Habit } from '@/types';
+import { useT } from '@/i18n/client';
 
 interface HabitCardProps {
     habit: Habit;
@@ -18,6 +19,7 @@ interface HabitCardProps {
 }
 
 export const HabitCard = ({ habit, onRegister, isCompleted = false, onArchive }: HabitCardProps) => {
+    const t = useT();
     const router = useRouter();
     const [showArchiveConfirm, setShowArchiveConfirm] = React.useState(false);
     const [isArchiving, setIsArchiving] = React.useState(false);
@@ -51,7 +53,7 @@ export const HabitCard = ({ habit, onRegister, isCompleted = false, onArchive }:
     return (
         <Card
             className={cn(
-                "relative overflow-hidden transition-all duration-300 group cursor-pointer border",
+                "relative overflow-hidden transition-[background-color,border-color] duration-200 group cursor-pointer border",
                 isCompleted
                     ? "bg-[var(--color-bg-subtle)] border-transparent shadow-none opacity-80"
                     : "bg-[var(--color-bg-card)] border-[var(--color-border)]  paper-lift"
@@ -82,7 +84,7 @@ export const HabitCard = ({ habit, onRegister, isCompleted = false, onArchive }:
                             {habit.name}
                         </h3>
                         <p className="text-sm text-[var(--text-secondary)] mt-0.5">
-                            {isCompleted ? 'Completed today' : habit.description || `${habit.subvariables?.length || 0} metrics`}
+                            {isCompleted ? t('habits.card.completedToday') : habit.description || t('habits.card.metrics', { count: habit.subvariables?.length || 0 })}
                         </p>
                     </div>
                 </div>
@@ -93,11 +95,11 @@ export const HabitCard = ({ habit, onRegister, isCompleted = false, onArchive }:
                     <button
                         onClick={handleArchive}
                         className={cn(
-                            "h-10 w-10 rounded-[var(--radius-button)] flex items-center justify-center transition-all",
+                            "h-10 w-10 rounded-[var(--radius-button)] flex items-center justify-center pressable",
                             "bg-[var(--color-bg-subtle)] text-[var(--text-secondary)] hover:bg-[var(--color-coral)]/10 hover:text-[var(--color-coral)]",
                             "opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                         )}
-                        title="Archive tracker"
+                        title={t('habits.card.archiveTitle')}
                     >
                         <Trash2 className="h-4 w-4" suppressHydrationWarning />
                     </button>
@@ -106,13 +108,13 @@ export const HabitCard = ({ habit, onRegister, isCompleted = false, onArchive }:
                     <button
                         onClick={handleEdit}
                         className={cn(
-                            "h-10 w-10 rounded-[var(--radius-button)] flex items-center justify-center transition-all",
+                            "h-10 w-10 rounded-[var(--radius-button)] flex items-center justify-center pressable",
                             "bg-[var(--color-bg-subtle)] text-[var(--text-secondary)] hover:bg-[var(--color-border)] hover:text-[var(--text-primary)]",
                             "opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                         )}
-                        title="Edit habit"
+                        title={t('habits.card.editTitle')}
                     >
-                        <Edit2 className="h-4 w-4" suppressHydrationWarning />
+                        <Pen className="h-4 w-4" suppressHydrationWarning />
                     </button>
 
                     {/* Completion Indicator */}
@@ -122,7 +124,7 @@ export const HabitCard = ({ habit, onRegister, isCompleted = false, onArchive }:
                         </div>
                     ) : (
                         <div className={cn(
-                            "h-10 w-10 rounded-[var(--radius-button)] flex items-center justify-center transition-all",
+                            "h-10 w-10 rounded-[var(--radius-button)] flex items-center justify-center pressable",
                             "bg-[var(--color-bg-subtle)] text-[var(--color-text-tertiary)]",
                             "sm:group-hover:bg-[var(--color-accent)] sm:group-hover:text-[var(--color-on-accent)]",
                             "group-active:bg-[var(--color-accent)] group-active:text-[var(--color-on-accent)]" // Feedback on tap
@@ -139,19 +141,19 @@ export const HabitCard = ({ habit, onRegister, isCompleted = false, onArchive }:
                     className="absolute inset-0 bg-[var(--color-bg-card)]/95 z-10 flex items-center justify-center gap-3 p-4 animate-fade-in"
                     onClick={(e) => e.stopPropagation()}
                 >
-                    <p className="text-sm text-[var(--text-secondary)]">Archive <strong>{habit.name}</strong>?</p>
+                    <p className="text-sm text-[var(--text-secondary)]">{t('habits.card.archivePrompt', { name: habit.name })}</p>
                     <button
                         onClick={confirmArchive}
                         disabled={isArchiving}
                         className="px-3 py-1.5 text-sm font-medium bg-[var(--color-coral)] text-[var(--color-on-accent)] rounded-[var(--radius-card)] hover:bg-[var(--color-coral)] transition-colors disabled:opacity-50"
                     >
-                        {isArchiving ? 'Archiving...' : 'Archive'}
+                        {isArchiving ? t('habits.card.archiving') : t('habits.card.archive')}
                     </button>
                     <button
                         onClick={(e) => { e.stopPropagation(); setShowArchiveConfirm(false); }}
                         className="px-3 py-1.5 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
                     >
-                        Cancel
+                        {t('common.actions.cancel')}
                     </button>
                 </div>
             )}

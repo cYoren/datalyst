@@ -10,6 +10,7 @@
  */
 
 import { NextResponse } from 'next/server';
+import { getCloudflareContext } from '@opennextjs/cloudflare';
 import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
@@ -19,9 +20,22 @@ const DB_TIMEOUT_MS = 2000;
 function buildVersion(): string | null {
     const fromEnv = process.env.NEXT_PUBLIC_APP_VERSION ?? process.env.CF_PAGES_COMMIT_SHA;
     if (fromEnv) return fromEnv;
-    // `CF_VERSION_METADATA` is the Workers binding; it is not in the type environment here.
-    const metadata = (globalThis as { __env__?: { CF_VERSION_METADATA?: { id?: string; tag?: string } } }).__env__?.CF_VERSION_METADATA;
-    return metadata?.tag ?? metadata?.id ?? null;
+
+    // The Workers binding lives on the Cloudflare context, not on `globalThis` — reading it the
+    // wrong way is why this answered `null` in production for a while, which made "which build is
+    // live" unanswerable exactly when a rollback needs it (`src/lib/prisma.ts` reads it the same
+    // way). Outside a Worker (`next dev`, tests) there is no context, and no version is honest.
+    try {
+        const { env } = getCloudflareContext();
+        const metadata = (env as { CF_VERSION_METADATA?: { id?: string; tag?: string } }).CF_VERSION_METADATA;
+        // A deployment without a tag still has an id; an empty tag is absence, not a version.
+        const tag = metadata?.tag?.trim();
+        if (tag) return tag;
+        const id = metadata?.id?.trim();
+        return id || null;
+    } catch {
+        return null;
+    }
 }
 
 async function databaseAnswers(): Promise<boolean> {

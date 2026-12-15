@@ -26,14 +26,19 @@ if (existsSync(applePluginPath)) {
 
 if (existsSync(applePackagePath)) {
   const source = readFileSync(applePackagePath, "utf8");
+  // Capacitor 9 compiles the iOS package from node_modules instead of the capacitor-swift-pm
+  // prebuilt binaries. `npx cap sync ios` writes the same link, but Xcode Cloud resolves
+  // packages before a sync runs, so the postinstall patch has to write it too.
   const packageDependency = '.package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "7.0.0")';
-  const capacitorEightDependency = '.package(url: "https://github.com/ionic-team/capacitor-swift-pm.git", from: "8.0.0")';
+  const localDependency = '.package(name: "capacitor-ios", path: "../../@capacitor/ios")';
 
   if (source.includes(packageDependency)) {
-    writeFileSync(applePackagePath, source.replace(packageDependency, capacitorEightDependency));
+    writeFileSync(applePackagePath, source
+      .replace(packageDependency, localDependency)
+      .replaceAll('package: "capacitor-swift-pm"', 'package: "capacitor-ios"'));
     console.log(`Patched ${applePackagePath}`);
     changed = true;
-  } else if (!source.includes(capacitorEightDependency)) {
+  } else if (!source.includes(localDependency)) {
     throw new Error(`Unexpected Apple Sign In package manifest: ${applePackagePath}`);
   }
 }

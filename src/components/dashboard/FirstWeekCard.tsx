@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { fetcher } from '@/lib/hooks';
 import { ReminderControl, useRemindersAvailable } from '@/components/ui/ReminderControl';
 import type { ReturnCard } from '@/lib/return-card';
+import { useT } from '@/i18n/client';
 
 /**
  * Something back on days one, three and seven (`ROADMAP.md` W4).
@@ -15,6 +16,7 @@ import type { ReturnCard } from '@/lib/return-card';
  * the number of days behind it.
  */
 export function FirstWeekCard() {
+    const t = useT();
     const remindersAvailable = useRemindersAvailable();
     const { data } = useSWR<{
         card: ReturnCard | null;
@@ -41,7 +43,7 @@ export function FirstWeekCard() {
             {data.card.kind === 'day-1' && remindersAvailable && (
                 <div className="pt-1">
                     <p className="mb-2 text-xs text-[var(--text-tertiary)]">
-                        One reminder a day, at the hour you checked in — that is the one you will keep.
+                        {t('dashboard.firstWeek.reminderNote')}
                     </p>
                     <ReminderControl suggestedTime={data.suggestedReminderTime ?? undefined} />
                 </div>

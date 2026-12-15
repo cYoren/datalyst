@@ -3,8 +3,12 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Input } from '@/components/ui/Input';
+import { useOptionalToast } from '@/components/ui/Toast';
 import { useOrigin } from '@/lib/useOrigin';
+import { useT } from '@/i18n/client';
+import type { Translate } from '@/i18n/translate';
 
 type KeyEvent = {
     id: string;
@@ -27,12 +31,19 @@ type ApiKey = {
 };
 
 const ACTION_LABELS: Record<string, string> = {
-    read: 'read your data',
-    write: 'logged a check-in',
-    delete: 'removed a value',
-    connect: 'connected',
-    disconnect: 'disconnected',
-    'start-trial': 'started an experiment',
+    read: 'settings.apiKeys.event.read',
+    write: 'settings.apiKeys.event.write',
+    delete: 'settings.apiKeys.event.delete',
+    connect: 'settings.apiKeys.event.connect',
+    disconnect: 'settings.apiKeys.event.disconnect',
+    'start-trial': 'settings.apiKeys.event.startTrial',
+    'complete-experiment': 'settings.apiKeys.event.completeExperiment',
+    'create-from-template': 'settings.apiKeys.event.createFromTemplate',
+    'update-tracker': 'settings.apiKeys.event.updateTracker',
+    'archive-tracker': 'settings.apiKeys.event.archiveTracker',
+    'save-template': 'settings.apiKeys.event.saveTemplate',
+    'update-entry': 'settings.apiKeys.event.updateEntry',
+    'archive-experiment': 'settings.apiKeys.event.archiveExperiment',
 };
 
 /**
@@ -45,31 +56,37 @@ function formatDay(iso: string) {
     return `${String(date.getUTCDate()).padStart(2, '0')}/${String(date.getUTCMonth() + 1).padStart(2, '0')}/${date.getUTCFullYear()}`;
 }
 
-function eventLine(event: KeyEvent) {
-    const action = ACTION_LABELS[event.action] ?? event.action;
+function eventLine(event: KeyEvent, t: Translate) {
+    const actionKey = ACTION_LABELS[event.action];
+    const action = actionKey ? t(actionKey) : event.action;
     const what = event.habitName ? ` (${event.habitName})` : '';
-    const day = event.logicalDate ? ` on ${formatDay(event.logicalDate)}` : '';
+    const day = event.logicalDate
+        ? ` ${t('settings.apiKeys.event.on', { date: formatDay(event.logicalDate) })}`
+        : '';
     return `${action}${what}${day}`;
 }
 
 
-function formatDate(value: string | null) {
-    return value ? new Date(value).toLocaleDateString() : 'Never';
+function formatDate(value: string | null, t: Translate) {
+    return value ? new Date(value).toLocaleDateString() : t('settings.apiKeys.never');
 }
 
 const SCOPE_LABELS: Record<string, string> = {
-    read: 'read',
-    write: 'write',
-    'research:read': 'research read',
-    'research:write': 'research write',
-    'widget:log': 'check-in from the home screen',
+    read: 'settings.apiKeys.scope.read',
+    write: 'settings.apiKeys.scope.write',
+    'research:read': 'settings.apiKeys.scope.researchRead',
+    'research:write': 'settings.apiKeys.scope.researchWrite',
+    'widget:log': 'settings.apiKeys.scope.widgetLog',
 };
 
-function scopeLabels(scopes: string[]) {
-    return scopes.map((scope) => SCOPE_LABELS[scope] ?? scope).join(' + ');
+function scopeLabels(scopes: string[], t: Translate) {
+    return scopes
+        .map((scope) => (SCOPE_LABELS[scope] ? t(SCOPE_LABELS[scope]) : scope))
+        .join(' + ');
 }
 
 export function ApiKeysCard() {
+    const t = useT();
     const origin = useOrigin();
     const [keys, setKeys] = useState<ApiKey[]>([]);
     const [name, setName] = useState('');
@@ -92,11 +109,11 @@ export function ApiKeysCard() {
                 const res = await fetch('/api/user/api-keys');
                 if (res.ok && !cancelled) setKeys((await res.json()).keys);
             } catch {
-                if (!cancelled) setError('Unable to load API keys.');
+                if (!cancelled) setError(t('settings.apiKeys.loadError'));
             }
         })();
         return () => { cancelled = true; };
-    }, []);
+    }, [t]);
 
     const handleCreate = async () => {
         setCreating(true);
@@ -112,22 +129,41 @@ export function ApiKeysCard() {
                     : (canWrite ? ['read', 'write'] : ['read']) }),
             });
             const payload = await res.json().catch(() => null);
-            if (!res.ok) throw new Error(payload?.error || 'Unable to create key.');
+            if (!res.ok) throw new Error(payload?.error || t('settings.apiKeys.createError'));
             setNewKey(payload.key);
             setName('');
             await load();
         } catch (e) {
-            setError(e instanceof Error ? e.message : 'Unable to create key.');
+            setError(e instanceof Error ? e.message : t('settings.apiKeys.createError'));
         } finally {
             setCreating(false);
         }
     };
 
+    const toast = useOptionalToast();
+    const [pendingRevoke, setPendingRevoke] = useState<ApiKey | null>(null);
+    const [revoking, setRevoking] = useState(false);
+
+    useEffect(() => {
+        if (!copied) return;
+        const timer = setTimeout(() => setCopied(false), 2000);
+        return () => clearTimeout(timer);
+    }, [copied]);
+
     const handleRevoke = async (key: ApiKey) => {
-        if (!window.confirm(`Revoke "${key.name}"? Agents using it lose access right away.`)) return;
-        const res = await fetch(`/api/user/api-keys/${key.id}`, { method: 'DELETE' });
-        if (!res.ok) setError('Unable to revoke key.');
-        await load();
+        setRevoking(true);
+        try {
+            const res = await fetch(`/api/user/api-keys/${key.id}`, { method: 'DELETE' });
+            if (!res.ok) {
+                setError(t('settings.apiKeys.revokeError'));
+            } else {
+                toast?.info(t('settings.apiKeys.revokedToast', { name: key.name }));
+            }
+            await load();
+        } finally {
+            setRevoking(false);
+            setPendingRevoke(null);
+        }
     };
 
     const copyKey = async () => {
@@ -136,19 +172,19 @@ export function ApiKeysCard() {
             await navigator.clipboard.writeText(newKey);
             setCopied(true);
         } catch {
-            setError('Copy failed. Select the key and copy it manually.');
+            setError(t('settings.apiKeys.copyError'));
         }
     };
 
     return (
         <Card className="p-6 space-y-4 paper-lift mt-6">
             <div>
-                <h2 className="text-lg font-semibold text-[var(--text-primary)]">API keys and agents</h2>
+                <h2 className="text-lg font-semibold text-[var(--text-primary)]">{t('settings.apiKeys.title')}</h2>
                 <p className="text-sm text-[var(--text-tertiary)]">
-                    Let Claude, ChatGPT, Cursor or your own scripts read your trackers and log Check-ins through the Datalyst MCP server at{' '}
+                    {t('settings.apiKeys.description')}{' '}
                     <code className="break-all">{`${origin}/api/mcp`}</code>.{' '}
                     <a href="/docs/agent-api#connect-an-agent" className="text-[var(--color-accent)] underline-offset-4 hover:underline">
-                        Setup guide
+                        {t('settings.apiKeys.setupGuide')}
                     </a>
                 </p>
             </div>
@@ -156,29 +192,29 @@ export function ApiKeysCard() {
             {newKey && (
                 <div className="space-y-2 rounded-lg border border-[var(--color-accent)] bg-[var(--color-bg-subtle)] p-4">
                     <p className="text-sm font-medium text-[var(--text-primary)]">
-                        Copy your new key now. For your security it will not be shown again.
+                        {t('settings.apiKeys.newKeyNotice')}
                     </p>
                     <code className="block break-all rounded bg-[var(--color-bg-card)] p-2 text-sm text-[var(--text-primary)] select-all">
                         {newKey}
                     </code>
                     <div className="flex gap-3">
-                        <Button size="sm" onClick={copyKey}>{copied ? 'Copied' : 'Copy key'}</Button>
-                        <Button size="sm" variant="outline" onClick={() => setNewKey(null)}>Done</Button>
+                        <Button size="sm" onClick={copyKey}>{copied ? t('common.actions.copied') : t('settings.apiKeys.copyKey')}</Button>
+                        <Button size="sm" variant="outline" onClick={() => setNewKey(null)}>{t('common.actions.done')}</Button>
                     </div>
                 </div>
             )}
 
             <div className="space-y-3">
                 <Input
-                    label="Key name"
+                    label={t('settings.apiKeys.nameLabel')}
                     value={name}
                     maxLength={60}
                     onChange={(event) => setName(event.target.value)}
-                    placeholder="For example, Claude Desktop"
+                    placeholder={t('settings.apiKeys.namePlaceholder')}
                 />
                 <label className="flex items-center gap-3 text-sm text-[var(--text-secondary)]">
                     <input type="checkbox" className="h-5 w-5 accent-[var(--color-accent)]" checked={researchAccess} onChange={event => setResearchAccess(event.target.checked)} />
-                    <span>Study research access. This key can read pseudonymous evidence from studies where you are an owner or analyst. Personal trackers are excluded.</span>
+                    <span>{t('settings.apiKeys.research')}</span>
                 </label>
                 <label className="flex items-center gap-3 text-sm text-[var(--text-secondary)]">
                     <input
@@ -187,10 +223,10 @@ export function ApiKeysCard() {
                         checked={canWrite}
                         onChange={(event) => setCanWrite(event.target.checked)}
                     />
-                    <span>{researchAccess ? 'Allow creating study drafts. Recruitment and participant consent stay in the app.' : 'Allow writing (log Check-ins and create experiments). Without this the key is read only.'}</span>
+                    <span>{researchAccess ? t('settings.apiKeys.writeResearch') : t('settings.apiKeys.write')}</span>
                 </label>
                 <Button onClick={handleCreate} isLoading={creating} disabled={!name.trim()}>
-                    Create API key
+                    {t('settings.apiKeys.create')}
                 </Button>
                 {error && <p className="text-sm text-[var(--color-error)]">{error}</p>}
             </div>
@@ -202,23 +238,37 @@ export function ApiKeysCard() {
                             <div className="min-w-0 space-y-1">
                                 <p className="font-medium text-[var(--text-primary)]">{key.name}</p>
                                 <p className="text-xs text-[var(--text-tertiary)]">
-                                    <code>{key.prefix ?? 'legacy'}…</code> · {scopeLabels(key.scopes)} · created {formatDate(key.createdAt)} · last used {formatDate(key.lastUsedAt)}
+                                    <code>{key.prefix ?? t('settings.apiKeys.legacy')}…</code> · {scopeLabels(key.scopes, t)} · {t('settings.apiKeys.created')} {formatDate(key.createdAt, t)} · {t('settings.apiKeys.lastUsed')} {formatDate(key.lastUsedAt, t)}
                                 </p>
                                 {key.events && key.events.length > 0 && (
-                                    <ul className="mt-1 space-y-0.5 text-xs text-[var(--text-tertiary)]" aria-label={`Recent activity for ${key.name}`}>
+                                    <ul className="mt-1 space-y-0.5 text-xs text-[var(--text-tertiary)]" aria-label={t('settings.apiKeys.recentActivity', { name: key.name })}>
                                         {key.events.map((event) => (
                                             <li key={event.id}>
-                                                {new Date(event.createdAt).toLocaleString()} — {eventLine(event)}
+                                                {new Date(event.createdAt).toLocaleString()} — {eventLine(event, t)}
                                             </li>
                                         ))}
                                     </ul>
                                 )}
                             </div>
-                            <Button size="sm" variant="outline" onClick={() => handleRevoke(key)}>Revoke</Button>
+                            <Button size="sm" variant="outline" onClick={() => setPendingRevoke(key)}>{t('settings.apiKeys.revoke')}</Button>
                         </li>
                     ))}
                 </ul>
             )}
+            <ConfirmDialog
+                isOpen={pendingRevoke !== null}
+                title={t('settings.apiKeys.revokeTitle')}
+                description={pendingRevoke ? t('settings.apiKeys.revokeConfirm', { name: pendingRevoke.name }) : ''}
+                confirmLabel={t('settings.apiKeys.revokeAction')}
+                cancelLabel={t('common.actions.cancel')}
+                closeLabel={t('common.actions.close')}
+                isLoading={revoking}
+                onCancel={() => setPendingRevoke(null)}
+                onConfirm={async () => {
+                    if (!pendingRevoke) return;
+                    await handleRevoke(pendingRevoke);
+                }}
+            />
         </Card>
     );
 }

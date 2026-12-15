@@ -1,169 +1,277 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
 import useSWR from 'swr';
-import { fetcher, useHabits } from '@/lib/hooks';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useT } from '@/i18n/client';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { formatAppDate, useTranslations } from '@/lib/i18n';
+import { useOptionalToast } from '@/components/ui/Toast';
+import { DoseHistory } from './dose-history';
+import { ScheduleHistory } from './schedule-history';
+import { applyPendingDoseRedactionVersion, pendingDoseKey, pendingDoseRedactionSignal, pendingDoseRedactionVersionKey, readPendingDose, redactPendingDoses } from '@/lib/pending-dose-storage';
+import { remainingDoseEstimate } from '@/lib/medications';
 
-type Dose = { id: string; amount: number; takenAt: string; note?: string | null };
-type Medication = {
-    id: string;
-    name: string;
-    genericName?: string | null;
-    halfLifeHours?: number | null;
-    halfLifeSource?: string | null;
-    doseUnit: string;
-    supplyQuantity?: number | null;
-    supplyUnit?: string | null;
-    doses: Dose[];
-    symptomTracker?: { id: string; name: string; entries: Array<{ logicalDate: string; subvariableEntries: Array<{ numericValue: number; rawValue?: string | null }> }> } | null;
-    labTracker?: { id: string; name: string; entries: Array<{ logicalDate: string; subvariableEntries: Array<{ numericValue: number; rawValue?: string | null }> }> } | null;
+function parseDecimalInput(raw: string): number | null {
+    const normalized = raw.trim().replace(',', '.');
+    if (!normalized) return null;
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : null;
+}
+
+type RecordData = {
+    id: string; substance: string; formulation: string | null; strength: string | null;
+    dose: number | null; doseUnit: string | null; route: string | null; schedule: string | null; archived: boolean;
+    supplyQuantity: number | null; supplyUnit: string | null; lowSupplyThreshold: number | null;
 };
-
-function remainingLevel(medication: Medication, now: number) {
-    if (!medication.halfLifeHours) return null;
-    return medication.doses.reduce((total, dose) => {
-        const elapsedHours = Math.max(0, (now - new Date(dose.takenAt).getTime()) / 3_600_000);
-        return total + dose.amount * Math.pow(0.5, elapsedHours / medication.halfLifeHours!);
-    }, 0);
-}
-
-function latestTrackerValue(tracker: Medication['symptomTracker'], noData: string, onDate: (value: string) => string) {
-    const entry = tracker?.entries[0];
-    const value = entry?.subvariableEntries[0];
-    if (!entry || !value) return noData;
-    return onDate(`${value.rawValue ?? value.numericValue} · ${formatAppDate(entry.logicalDate)}`);
-}
+type Fields = { substance: string; formulation: string; strength: string; dose: string; doseUnit: string; route: string; schedule: string; supplyQuantity: string; supplyUnit: string; lowSupplyThreshold: string };
+const blank: Fields = { substance: '', formulation: '', strength: '', dose: '', doseUnit: '', route: '', schedule: '', supplyQuantity: '', supplyUnit: '', lowSupplyThreshold: '' };
+const fetcher = async (url: string): Promise<{ ownerId: string; consent: boolean; records: RecordData[] }> => {
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) throw new Error('Request failed');
+    const data = await response.json();
+    if (typeof data.ownerId !== 'string' || !data.ownerId) throw new Error('Missing account identity');
+    return data;
+};
+const inputClass = 'w-full min-h-11 rounded-[var(--radius-card)] border border-[var(--color-control-border)] bg-[var(--color-bg-card)] px-3';
+const buttonClass = 'pressable min-h-11 rounded-[var(--radius-card)] px-3 font-medium text-[var(--text-primary)] underline underline-offset-4 disabled:opacity-50';
 
 export default function MedicationsPage() {
-    const t = useTranslations();
-    const { data, error: loadError, mutate } = useSWR<Medication[]>('/api/medications', fetcher);
-    const { habits } = useHabits();
-    const [showForm, setShowForm] = useState(false);
-    const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [name, setName] = useState('');
-    const [genericName, setGenericName] = useState('');
-    const [halfLifeHours, setHalfLifeHours] = useState('');
-    const [doseUnit, setDoseUnit] = useState('mg');
-    const [supplyQuantity, setSupplyQuantity] = useState('');
-    const [supplyUnit, setSupplyUnit] = useState('tablets');
-    const [symptomTrackerId, setSymptomTrackerId] = useState('');
-    const [labTrackerId, setLabTrackerId] = useState('');
-    const [doseAmount, setDoseAmount] = useState('');
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [now] = useState(() => Date.now());
+    const t = useT();
+    const toast = useOptionalToast();
+    const { data, error, mutate } = useSWR('/api/medications', fetcher);
+    const [fields, setFields] = useState<Fields>(blank);
+    const [editing, setEditing] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const [privacyBlocked, setPrivacyBlocked] = useState(false);
+    const [pendingDelete, setPendingDelete] = useState<RecordData | null>(null);
+    const [refillTarget, setRefillTarget] = useState<RecordData | null>(null);
+    const [refillAmount, setRefillAmount] = useState('');
+    const [refillError, setRefillError] = useState<string | null>(null);
 
-    const medications = data ?? [];
-    const selected = medications.find((medication) => medication.id === selectedId) ?? medications[0];
-    const level = selected ? remainingLevel(selected, now) : null;
+    const blockForPrivacy = () => { setFields(blank); setEditing(null); setPrivacyBlocked(true); };
 
-    const createMedication = async (event: React.FormEvent) => {
-        event.preventDefault();
-        setSaving(true);
-        setError(null);
-        const response = await fetch('/api/medications', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                name,
-                genericName: genericName || null,
-                halfLifeHours: halfLifeHours ? Number(halfLifeHours) : null,
-                doseUnit,
-                supplyQuantity: supplyQuantity ? Number(supplyQuantity) : null,
-                supplyUnit: supplyUnit || null,
-                symptomTrackerId: symptomTrackerId || null,
-                labTrackerId: labTrackerId || null,
-            }),
-        });
-        if (!response.ok) setError(t('medications.saveError'));
-        else {
-            const medication = await response.json() as Medication;
-            await mutate();
-            setSelectedId(medication.id);
-            setName('');
-            setGenericName('');
-            setHalfLifeHours('');
-            setSupplyQuantity('');
-            setSymptomTrackerId('');
-            setLabTrackerId('');
-            setShowForm(false);
+    useEffect(() => {
+        if (!data || data.consent) return;
+        // Only migrate legacy entries for medications confirmed to belong to this account.
+        for (const record of data.records) {
+            try { readPendingDose(sessionStorage, data.ownerId, record.id); } catch { /* Leave conflicts blocked. */ }
         }
-        setSaving(false);
-    };
+        // A storage failure must immediately hide sensitive interactive state.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        try { redactPendingDoses(sessionStorage, data.ownerId, data.records.map(record => record.id)); } catch { blockForPrivacy(); }
+    }, [data]);
 
-    const logDose = async (event: React.FormEvent) => {
-        event.preventDefault();
-        if (!selected || !doseAmount) return;
-        setSaving(true);
-        setError(null);
-        const response = await fetch(`/api/medications/${selected.id}/doses`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ amount: Number(doseAmount), takenAt: new Date().toISOString() }),
-        });
-        if (!response.ok) setError(t('medications.doseError'));
-        else {
-            setDoseAmount('');
-            await mutate();
+    useEffect(() => {
+        if (!data) return;
+        const applyVersion = () => {
+            try {
+                if (applyPendingDoseRedactionVersion(localStorage, sessionStorage, data.ownerId, data.records.map(record => record.id))) window.location.reload();
+            } catch { blockForPrivacy(); }
+        };
+        const onStorage = (event: StorageEvent) => {
+            if (event.key === pendingDoseRedactionVersionKey(data.ownerId) && event.newValue) { applyVersion(); return; }
+            if (event.key !== pendingDoseRedactionSignal || !event.newValue) return;
+            try {
+                const message = JSON.parse(event.newValue);
+                if (message.ownerId !== data.ownerId) return;
+            } catch { return; }
+            // Only the API-confirmed medication IDs may identify legacy entries.
+            try { redactPendingDoses(sessionStorage, data.ownerId, data.records.map(record => record.id)); window.location.reload(); } catch { blockForPrivacy(); }
+        };
+        const onVisible = () => { if (document.visibilityState === 'visible') applyVersion(); };
+        window.addEventListener('storage', onStorage);
+        document.addEventListener('visibilitychange', onVisible);
+        window.addEventListener('pageshow', applyVersion);
+        applyVersion();
+        return () => { window.removeEventListener('storage', onStorage); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener('pageshow', applyVersion); };
+    }, [data]);
+
+    const send = async (method: 'POST' | 'PATCH', body: unknown) => {
+        setBusy(true);
+        setFailed(false);
+        try {
+            const response = await fetch('/api/medications', { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            if (!response.ok) throw new Error('Request failed');
+            // A confirmed write stays confirmed even if refreshing the list fails.
+            void mutate().catch(() => {});
+            return true;
+        } catch {
+            setFailed(true);
+            return false;
+        } finally {
+            setBusy(false);
         }
-        setSaving(false);
     };
+    const save = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        const substance = fields.substance.trim();
+        const record = {
+            substance,
+            formulation: fields.formulation.trim() || null,
+            strength: fields.strength.trim() || null,
+            dose: parseDecimalInput(fields.dose),
+            doseUnit: fields.doseUnit.trim() || null,
+            route: fields.route.trim() || null,
+            schedule: fields.schedule.trim() || null,
+            supplyQuantity: parseDecimalInput(fields.supplyQuantity),
+            supplyUnit: fields.supplyUnit.trim() || null,
+            lowSupplyThreshold: parseDecimalInput(fields.lowSupplyThreshold),
+        };
+        if (await send(editing ? 'PATCH' : 'POST', editing ? { action: 'edit', id: editing, record } : record)) {
+            toast?.success(t('medications.savedToast', { substance }));
+            setFields(blank);
+            setEditing(null);
+        }
+    };
+    const edit = (record: RecordData) => {
+        setFields({ substance: record.substance, formulation: record.formulation ?? '', strength: record.strength ?? '',
+            dose: record.dose?.toString() ?? '', doseUnit: record.doseUnit ?? '', route: record.route ?? '', schedule: record.schedule ?? '',
+            supplyQuantity: record.supplyQuantity?.toString() ?? '', supplyUnit: record.supplyUnit ?? '', lowSupplyThreshold: record.lowSupplyThreshold?.toString() ?? '' });
+        setEditing(record.id);
+    };
+    const action = async (record: RecordData, operation: 'archive' | 'restore' | 'delete') => {
+        if (await send('PATCH', { id: record.id, action: operation })) {
+            if (operation === 'delete') {
+                try { if (data?.ownerId) sessionStorage.removeItem(pendingDoseKey(data.ownerId, record.id)); } catch { /* Storage may be disabled. */ }
+                toast?.info(t('medications.deletedToast', { substance: record.substance }));
+            } else if (operation === 'archive') {
+                toast?.info(t('medications.archivedToast', { substance: record.substance }), {
+                    duration: 6000,
+                    action: {
+                        label: t('common.actions.undo'),
+                        onClick: () => void action(record, 'restore'),
+                    },
+                });
+            } else {
+                toast?.success(t('medications.restoredToast', { substance: record.substance }));
+            }
+            if (editing === record.id) {
+                setEditing(null);
+                setFields(blank);
+            }
+        }
+    };
+    const submitRefill = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (!refillTarget) return;
+        const quantity = parseDecimalInput(refillAmount);
+        if (quantity === null || quantity <= 0) {
+            setRefillError(t('medications.refillInvalid'));
+            return;
+        }
+        setRefillError(null);
+        if (await send('PATCH', { id: refillTarget.id, action: 'refill', quantity })) {
+            toast?.success(t('medications.refillAdded', { substance: refillTarget.substance }));
+            setRefillTarget(null);
+            setRefillAmount('');
+        }
+    };
+    const labels: Array<[keyof Fields, string]> = [
+        ['substance', 'medications.name'], ['formulation', 'medications.formulation'], ['strength', 'medications.strength'],
+        ['dose', 'medications.dose'], ['doseUnit', 'medications.unit'], ['route', 'medications.route'], ['schedule', 'medications.schedule'],
+        ['supplyQuantity', 'medications.supplyQuantity'], ['supplyUnit', 'medications.supplyUnit'], ['lowSupplyThreshold', 'medications.lowSupplyThreshold'],
+    ];
 
-    return (
-        <div className="space-y-8 pb-20">
-            <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <h1 className="text-3xl font-semibold text-[var(--text-primary)]">{t('medications.title')}</h1>
-                    <p className="mt-2 max-w-prose text-[var(--text-secondary)]">{t('medications.description')}</p>
+    if (privacyBlocked) return <main className="mx-auto max-w-3xl space-y-4 pb-20">
+        <h1 className="text-3xl font-semibold text-[var(--text-primary)]">{t('medications.title')}</h1>
+        <p role="alert">{t('medications.privacyStorageError')}</p>
+        <button type="button" className={buttonClass} onClick={() => {
+            if (!data) return;
+            try {
+                const ids = data.records.map(record => record.id);
+                redactPendingDoses(sessionStorage, data.ownerId, ids);
+                applyPendingDoseRedactionVersion(localStorage, sessionStorage, data.ownerId, ids);
+                window.location.reload();
+            } catch { /* Keep the warning visible and retry available. */ }
+        }}>{t('medications.privacyRetry')}</button>
+    </main>;
+
+    return <main className="mx-auto max-w-3xl space-y-6 pb-20">
+        <header><h1 className="text-3xl font-semibold text-[var(--text-primary)]">{t('medications.title')}</h1>
+            <p className="mt-2 text-[var(--text-secondary)]">{t('medications.description')}</p></header>
+        {error && <p role="alert" className="text-[var(--text-primary)]">{t('medications.loadError')}</p>}
+        {failed && <p role="alert" className="text-[var(--text-primary)]">{t('medications.saveUnknown')}</p>}
+        {!data && !error && <p role="status">{t('medications.loading')}</p>}
+        {data?.ownerId && <>
+            {!data.consent && <p>{t('medications.consent')} <Link className="underline" href="/settings">{t('medications.settings')}</Link></p>}
+            {data.consent && <form onSubmit={save} className="space-y-4 rounded-[var(--radius-card)] bg-[var(--color-bg-subtle)] p-4">
+                <p className="text-sm text-[var(--text-secondary)]">{t('medications.optional')}</p>
+                <div className="grid gap-4 sm:grid-cols-2">{labels.map(([key, label]) => <label key={key} className="space-y-1 text-sm font-medium text-[var(--text-primary)]">
+                    <span>{t(label)}</span><input className={inputClass} type={['dose', 'supplyQuantity', 'lowSupplyThreshold'].includes(key) ? 'number' : 'text'}
+                        min={['dose', 'supplyQuantity', 'lowSupplyThreshold'].includes(key) ? '0' : undefined} max={['dose', 'supplyQuantity', 'lowSupplyThreshold'].includes(key) ? '1000000000' : undefined}
+                        step={['dose', 'supplyQuantity', 'lowSupplyThreshold'].includes(key) ? 'any' : undefined} maxLength={200} required={key === 'substance' || (key === 'dose' && !!fields.doseUnit) || (key === 'doseUnit' && !!fields.dose) || (key === 'supplyQuantity' && !!fields.supplyUnit) || (key === 'supplyUnit' && !!fields.supplyQuantity)}
+                        value={fields[key]} onChange={(event) => setFields((current) => ({ ...current, [key]: event.target.value }))} />
+                </label>)}</div>
+                <button className={buttonClass} disabled={busy} type="submit">{busy ? t('medications.saving') : t(editing ? 'medications.save' : 'medications.add')}</button>
+                {editing && <button className={buttonClass} type="button" onClick={() => { setEditing(null); setFields(blank); }}>{t('medications.cancel')}</button>}
+            </form>}
+            {data.records.length === 0 && <p>{t('medications.empty')}</p>}
+            <ul className="space-y-3">{data.records.map((record) => <li key={record.id} className="rounded-[var(--radius-card)] bg-[var(--color-bg-subtle)] p-4">
+                <h2 className="text-lg font-semibold text-[var(--text-primary)]">{record.substance}</h2>
+                <p className="text-sm text-[var(--text-secondary)]">{record.archived ? t('medications.archived') : t('medications.active')}</p>
+                <dl className="mt-2 space-y-1 text-sm">{labels.slice(1).map(([key, label]) => {
+                    const value = record[key];
+                    return value == null || value === '' ? null : <div key={key}><dt className="inline font-medium">{t(label)}: </dt><dd className="inline">{value}</dd></div>;
+                })}</dl>
+                {remainingDoseEstimate(record) !== null && <p className="mt-2 text-sm text-[var(--text-secondary)]">{t('medications.remainingDoses', { count: remainingDoseEstimate(record)! })}</p>}
+                {record.supplyQuantity != null && record.lowSupplyThreshold != null && record.supplyQuantity <= record.lowSupplyThreshold && <p role="status" className="mt-2 text-sm text-[var(--text-primary)]">{t('medications.lowSupply')}</p>}
+                <div className="mt-2 flex flex-wrap gap-2">
+                    {data.consent && <button type="button" className={buttonClass} disabled={busy} onClick={() => edit(record)}>{t('medications.edit')}</button>}
+                    {(!record.archived || data.consent) && <button type="button" className={buttonClass} disabled={busy} onClick={() => void action(record, record.archived ? 'restore' : 'archive')}>{t(record.archived ? 'medications.restore' : 'medications.archive')}</button>}
+                    <button type="button" className={buttonClass} disabled={busy} onClick={() => setPendingDelete(record)}>{t('medications.delete')}</button>
+                    {data.consent && record.supplyUnit && <button type="button" className={buttonClass} disabled={busy} onClick={() => { setRefillTarget(record); setRefillAmount(''); setRefillError(null); }}>{t('medications.refill')}</button>}
                 </div>
-                <Button onClick={() => setShowForm((open) => !open)}>{showForm ? t('medications.close') : t('medications.add')}</Button>
-            </header>
-
-            {(error || loadError) && <p role="alert" className="text-sm text-[var(--color-error)]">{error || t('medications.loadError')}</p>}
-
-            {showForm && (
-                <Card className="p-5 sm:p-6">
-                    <form onSubmit={createMedication} className="grid gap-4 sm:grid-cols-2">
-                        <label className="text-sm text-[var(--text-secondary)]">{t('medications.name')}<input required value={name} onChange={(event) => setName(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
-                        <label className="text-sm text-[var(--text-secondary)]">{t('medications.genericName')}<input value={genericName} onChange={(event) => setGenericName(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
-                        <label className="text-sm text-[var(--text-secondary)]">{t('medications.halfLife')}<input type="number" min="0.01" step="0.01" value={halfLifeHours} onChange={(event) => setHalfLifeHours(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
-                        <label className="text-sm text-[var(--text-secondary)]">{t('medications.doseUnit')}<input value={doseUnit} onChange={(event) => setDoseUnit(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
-                        <label className="text-sm text-[var(--text-secondary)]">{t('medications.supplyQuantity')}<input type="number" min="0" step="1" value={supplyQuantity} onChange={(event) => setSupplyQuantity(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
-                        <label className="text-sm text-[var(--text-secondary)]">{t('medications.supplyUnit')}<input value={supplyUnit} onChange={(event) => setSupplyUnit(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /></label>
-                        <label className="text-sm text-[var(--text-secondary)]">{t('medications.symptomTracker')}<select value={symptomTrackerId} onChange={(event) => setSymptomTrackerId(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]"><option value="">{t('medications.chooseLater')}</option>{habits.map((habit) => <option key={habit.id} value={habit.id}>{habit.name}</option>)}</select></label>
-                        <label className="text-sm text-[var(--text-secondary)]">{t('medications.labTracker')}<select value={labTrackerId} onChange={(event) => setLabTrackerId(event.target.value)} className="mt-1 h-11 w-full rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]"><option value="">{t('medications.chooseLater')}</option>{habits.map((habit) => <option key={habit.id} value={habit.id}>{habit.name}</option>)}</select></label>
-                        <div className="sm:col-span-2"><Button type="submit" isLoading={saving}>{t('medications.save')}</Button></div>
-                    </form>
-                </Card>
-            )}
-
-            {medications.length === 0 ? (
-                <Card className="p-8 text-center"><p className="text-[var(--text-secondary)]">{t('medications.empty')}</p></Card>
-            ) : (
-                <div className="grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-                    <div className="space-y-2">
-                        {medications.map((medication) => (
-                            <button key={medication.id} type="button" onClick={() => setSelectedId(medication.id)} className={`w-full rounded-[var(--radius-card)] border p-4 text-left ${selected?.id === medication.id ? 'border-[var(--color-accent)] bg-[var(--color-accent-light)]' : 'border-[var(--color-border)] bg-[var(--color-bg-card)]'}`}>
-                                <span className="block font-semibold text-[var(--text-primary)]">{medication.name}</span>
-                                <span className="mt-1 block text-sm text-[var(--text-secondary)]">{medication.genericName || t('medications.genericMissing')}</span>
-                            </button>
-                        ))}
+                <ScheduleHistory key={`schedule:${data.ownerId}:${data.consent}`} medicationId={record.id} consent={data.consent} archived={record.archived} />
+                <DoseHistory key={`${data.ownerId}:${data.consent}`} ownerId={data.ownerId} medicationId={record.id} consent={data.consent} archived={record.archived} onSupplyChange={() => { void mutate().catch(() => {}); }} />
+            </li>)}</ul>
+            <ConfirmDialog
+                isOpen={pendingDelete !== null}
+                title={pendingDelete ? t('medications.deleteTitle', { substance: pendingDelete.substance }) : ''}
+                description={t('medications.confirmDelete')}
+                confirmLabel={t('medications.deleteAction')}
+                cancelLabel={t('medications.cancel')}
+                closeLabel={t('common.actions.close')}
+                isLoading={busy}
+                onCancel={() => setPendingDelete(null)}
+                onConfirm={async () => {
+                    if (!pendingDelete) return;
+                    const target = pendingDelete;
+                    setPendingDelete(null);
+                    await action(target, 'delete');
+                }}
+            />
+            <Modal
+                isOpen={refillTarget !== null}
+                onClose={() => { setRefillTarget(null); setRefillError(null); }}
+                title={refillTarget ? `${t('medications.refill')} — ${refillTarget.substance}` : t('medications.refill')}
+                closeLabel={t('common.actions.close')}
+            >
+                <form onSubmit={submitRefill} className="space-y-4">
+                    <label className="block space-y-1 text-sm font-medium text-[var(--text-primary)]">
+                        <span>{t('medications.refillPrompt')}{refillTarget?.supplyUnit ? ` (${refillTarget.supplyUnit})` : ''}</span>
+                        <input
+                            className={`${inputClass} tabular-nums`}
+                            inputMode="decimal"
+                            placeholder="30…"
+                            autoFocus
+                            value={refillAmount}
+                            onChange={(event) => { setRefillAmount(event.target.value); setRefillError(null); }}
+                        />
+                    </label>
+                    {refillError && <p role="alert" className="text-sm text-[var(--color-error)]">{refillError}</p>}
+                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <Button type="button" variant="outline" onClick={() => { setRefillTarget(null); setRefillError(null); }} disabled={busy}>
+                            {t('medications.cancel')}
+                        </Button>
+                        <Button type="submit" isLoading={busy}>
+                            {t('medications.refill')}
+                        </Button>
                     </div>
-                    {selected && (
-                        <Card className="p-5 sm:p-6">
-                            <div className="flex flex-wrap items-start justify-between gap-4">
-                                <div><h2 className="text-xl font-semibold text-[var(--text-primary)]">{selected.name}</h2><p className="mt-1 text-sm text-[var(--text-secondary)]">{selected.halfLifeHours ? t('medications.estimatedHalfLife', { hours: selected.halfLifeHours }) : t('medications.halfLifeMissing')}</p><p className="mt-1 text-xs text-[var(--text-tertiary)]">{selected.supplyQuantity === null || selected.supplyQuantity === undefined ? t('medications.supplyMissing') : t('medications.supplyValue', { value: selected.supplyQuantity, unit: selected.supplyUnit || t('medications.units') })}</p><div className="mt-3 space-y-1 text-xs text-[var(--text-secondary)]"><p>{t('medications.symptomResponse')}: {selected.symptomTracker ? `${selected.symptomTracker.name} · ${latestTrackerValue(selected.symptomTracker, t('medications.noLinkedData'), (value) => value)}` : t('medications.chooseTracker')}</p><p>{t('medications.labs')}: {selected.labTracker ? `${selected.labTracker.name} · ${latestTrackerValue(selected.labTracker, t('medications.noLinkedData'), (value) => value)}` : t('medications.chooseTracker')}</p></div></div>
-                                {level !== null && <div className="text-right"><span className="block text-xs text-[var(--text-tertiary)]">{t('medications.estimatedLevel')}</span><strong className="text-2xl tabular-nums text-[var(--text-primary)]">{level.toFixed(1)} {selected.doseUnit}</strong></div>}
-                            </div>
-                             <form onSubmit={logDose} className="mt-6 flex flex-wrap gap-2"><input required type="number" min="0.01" step="0.01" value={doseAmount} onChange={(event) => setDoseAmount(event.target.value)} placeholder={t('medications.dosePlaceholder', { unit: selected.doseUnit })} className="h-11 min-w-0 flex-1 rounded-[var(--radius-input)] border border-[var(--color-control-border)] bg-[var(--color-control-bg)] px-3 text-base text-[var(--text-primary)]" /><Button type="submit" isLoading={saving}>{t('medications.logDose')}</Button></form>
-                             <div className="mt-6"><h3 className="font-semibold text-[var(--text-primary)]">{t('medications.recentDoses')}</h3><div className="mt-3 divide-y divide-[var(--color-border)]">{selected.doses.slice(0, 10).map((dose) => <div key={dose.id} className="flex items-center justify-between gap-3 py-3 text-sm"><span className="text-[var(--text-secondary)]">{new Date(dose.takenAt).toLocaleString()}</span><span className="font-medium tabular-nums text-[var(--text-primary)]">{dose.amount} {selected.doseUnit}</span></div>)}{selected.doses.length === 0 && <p className="py-3 text-sm text-[var(--text-tertiary)]">{t('medications.noDoses')}</p>}</div></div>
-                        </Card>
-                    )}
-                </div>
-            )}
-        </div>
-    );
+                </form>
+            </Modal>
+        </>}
+    </main>;
 }

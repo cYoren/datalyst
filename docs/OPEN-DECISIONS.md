@@ -9,30 +9,7 @@ the doc it affects, not here.
 This file exists because a decision that lives only in a conversation is a decision that gets
 lost. If it is not here, it is not open.
 
-## 1. The price of Datalyst Plus, and how it is billed
-
-**Owner:** Gus. **Blocks:** `ROADMAP.md` milestone 5 (M3 billing, M4 copy). Nothing else.
-
-`PRODUCT.md` fixes the shape: free keeps unlimited trackers and check-ins, widgets, patterns, one
-experiment at a time, full export and first-party connected apps; Plus is a subscription for AI
-quick log and explanations, Apple Health and Health Connect import, several experiments at once
-and assistant access beyond a small allowance. Self-hosted has everything.
-
-To decide:
-
-- **Price.** Recommendation: US$4.99 a month or US$34.99 a year, the yearly plan preselected,
-  no trial (the free tier is the trial). This is a starting point, not a researched number:
-  check what the symptom and habit trackers people compare us with charge today before fixing it.
-- **Billing route.** In-app purchase is required on iOS and Android; the web needs a card
-  processor. Either a purchases service that unifies the three (free up to a revenue threshold;
-  verify the current terms) or the two store APIs plus a processor wired by hand. Recommendation:
-  the unifying service, because the entitlement logic is the part that goes wrong.
-- **Existing accounts.** Recommendation: everyone who signed up before the plan launches keeps
-  Health import and AI as they have them today, permanently.
-
-What makes it decidable: nothing more is needed; this is a call.
-
-## 2. Widget one-tap logging has never run on a device
+## 1. Widget one-tap logging has never run on a device
 
 **Owner:** Gus (needs hardware). **Blocks:** the next store build.
 
@@ -43,9 +20,9 @@ in Settings makes the next tap fall back to "Couldn't log" and a later sync reis
 midnight resets the fraction without opening the app. The full checklist is in
 [`native-surfaces.md`](native-surfaces.md) → "Next build checklist".
 
-## 3. Where AI requests are processed
+## 2. Where AI requests are processed
 
-**Owner:** Gus. **Blocks:** selling Plus in the EU with AI as a paid feature.
+**Owner:** Gus. **Blocks:** offering AI features in Datalyst Cloud to users in the EU.
 
 The AI consent text names the provider. The provider in use is hosted in China, and the question
 of whether that is acceptable for health-adjacent data from EU users was raised on 2026-11-01 and
@@ -56,6 +33,13 @@ cost, not an engineering problem.
 
 ## Decided, kept here until the next cleanup
 
+- **The consumer app is free; research hosting is the paid product** (was §1). Decided 2026-12-15
+  in `PRODUCT.md` → Money and `docs/OSS-RELEASE.md`: no consumer Plus tier, no tracker or history
+  cap, every experiment and AI/health import free on Cloud and self-hosted alike. Research hosting
+  for research teams stays proprietary and is priced with the first partners
+  (`docs/studies-design.md`). The RevenueCat packages configured on 2026-12-04, the `User.plan`
+  gates and the public-only RevenueCat check (`a23daec`) are retired; the entitlement module and
+  its single gate were removed.
 - **The 14-day promise** (was §1). Decided 2026-11-14 in `ROADMAP.md` W3: onboarding stops
   promising an answer after 14 days, and the dashboard counts readiness per pair of variables
   instead of one global day count.

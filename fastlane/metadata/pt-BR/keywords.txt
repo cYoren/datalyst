@@ -1,1 +1,1 @@
-sintoma,habito,enxaqueca,sono,humor,dor,saude,diario
+sintoma,habito,medicamento,suplemento,enxaqueca,sono,humor,dor,saude,exame,energia

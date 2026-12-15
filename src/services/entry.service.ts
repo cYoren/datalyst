@@ -22,19 +22,41 @@ type CreateEntryInput = z.infer<typeof createEntrySchema>;
 type UpdateEntryInput = z.infer<typeof updateEntrySchema>;
 export type QuickEntryInput = z.infer<typeof quickEntrySchema>;
 
+/**
+ * A nested value may only name a variable of the entry's own tracker. Without this a
+ * body could supply another account's variable id: the value would be written into that
+ * variable's series and the entry would read back its name, type and unit. `quickEntry`
+ * already scopes its lookup to the tracker's variables; this is the same rule for the
+ * full-entry paths, applied before the transaction opens.
+ */
+function assertSubvariablesBelongToTracker(
+    trackerVariableIds: readonly string[],
+    entries: readonly { subvariableId: string }[] | undefined,
+): void {
+    if (!entries || entries.length === 0) return;
+    const owned = new Set(trackerVariableIds);
+    if (entries.some((entry) => !owned.has(entry.subvariableId))) {
+        throw new ServiceError('subvariable_not_in_tracker', 400);
+    }
+}
+
 export class EntryService {
     /**
      * Creates a new habit entry with subvariable values
      */
     static async createEntry(userId: string, data: CreateEntryInput) {
-        // Verify habit ownership
+        // Verify habit ownership. The tracker's variables come back with it so a body
+        // identifier can be checked against the tracker it claims to belong to.
         const habit = await prisma.habit.findUnique({
             where: { id: data.habitId },
+            include: { subvariables: { select: { id: true } } },
         });
 
         if (!habit || habit.userId !== userId) {
             throw new Error('Habit not found or access denied');
         }
+
+        assertSubvariablesBelongToTracker(habit.subvariables.map((sub) => sub.id), data.subvariableEntries);
 
         // Check if entry already exists for this date (optional logic, allowing multiple for now but could restrict)
         // For this app, we might want to allow multiple entries per day (e.g. drank water), 
@@ -315,6 +337,16 @@ export class EntryService {
 
         if (!existing || existing.userId !== userId) {
             throw new Error('Entry not found or access denied');
+        }
+
+        // The entry's own tracker decides which variables it may reference, before the
+        // transaction deletes the current values.
+        if (data.subvariableEntries) {
+            const trackerVariables = await prisma.subvariable.findMany({
+                where: { habitId: existing.habitId },
+                select: { id: true },
+            });
+            assertSubvariablesBelongToTracker(trackerVariables.map((sub) => sub.id), data.subvariableEntries);
         }
 
         return await prisma.$transaction(async (tx) => {

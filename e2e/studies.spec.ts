@@ -25,6 +25,7 @@ for (const width of [360, 390, 412]) {
     });
     await page.goto('/lab/studies');
     await expect(page.getByRole('heading', { name: 'Studies', exact: true })).toBeVisible();
+    await page.getByText('Create a pilot study from JSON').click();
     await page.getByRole('button', { name: 'Create study draft' }).click();
     await page.getByRole('link', { name: 'Morning focus pilot', exact: false }).click();
     await page.getByRole('button', { name: 'Approve protocol and open recruitment' }).click();

@@ -32,12 +32,18 @@ export function NativeAuthCallback() {
         let listener: { remove: () => Promise<void> } | undefined;
 
         const setup = async () => {
-            listener = await App.addListener("appUrlOpen", ({ url }) => {
-                if (!disposed) handleCallbackUrl(url);
-            });
+            try {
+                listener = await App.addListener("appUrlOpen", ({ url }) => {
+                    if (!disposed) handleCallbackUrl(url);
+                });
 
-            const launch = await App.getLaunchUrl();
-            if (!disposed && launch?.url) handleCallbackUrl(launch.url);
+                const launch = await App.getLaunchUrl();
+                if (!disposed && launch?.url) handleCallbackUrl(launch.url);
+            } catch {
+                // A shell where the App plugin cannot answer (not built in, or the bridge
+                // rejected the call) must not become an unhandled rejection on every launch
+                // (Sentry DATALYST-1): the callback then simply never arrives in-app.
+            }
         };
 
         void setup();

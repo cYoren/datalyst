@@ -1,21 +1,32 @@
 'use client';
 
-import React, { createContext, useContext, useState, useCallback } from 'react';
-import { CheckCircle2, XCircle, AlertCircle, X } from 'lucide-react';
+import React, { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react';
+import { CircleCheck, CircleX, CircleAlert, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+export interface ToastAction {
+    label: string;
+    onClick: () => void | Promise<void>;
+}
+
+export interface ToastOptions {
+    duration?: number;
+    action?: ToastAction;
+}
 
 interface Toast {
     id: string;
     type: 'success' | 'error' | 'info';
     message: string;
     duration?: number;
+    action?: ToastAction;
 }
 
 interface ToastContextType {
-    showToast: (type: Toast['type'], message: string, duration?: number) => void;
-    success: (message: string) => void;
-    error: (message: string) => void;
-    info: (message: string) => void;
+    showToast: (type: Toast['type'], message: string, durationOrOptions?: number | ToastOptions) => void;
+    success: (message: string, options?: ToastOptions) => void;
+    error: (message: string, options?: ToastOptions) => void;
+    info: (message: string, options?: ToastOptions) => void;
 }
 
 const ToastContext = createContext<ToastContextType | null>(null);
@@ -28,27 +39,50 @@ export function useToast() {
     return context;
 }
 
+export function useOptionalToast() {
+    return useContext(ToastContext);
+}
+
 export function ToastProvider({ children }: { children: React.ReactNode }) {
     const [toasts, setToasts] = useState<Toast[]>([]);
+    const timersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
     const removeToast = useCallback((id: string) => {
+        const timer = timersRef.current.get(id);
+        if (timer) {
+            clearTimeout(timer);
+            timersRef.current.delete(id);
+        }
         setToasts(prev => prev.filter(t => t.id !== id));
     }, []);
 
-    const showToast = useCallback((type: Toast['type'], message: string, duration = 3000) => {
+    useEffect(() => {
+        const timers = timersRef.current;
+        return () => {
+            timers.forEach((timer) => clearTimeout(timer));
+            timers.clear();
+        };
+    }, []);
+
+    const showToast = useCallback((type: Toast['type'], message: string, durationOrOptions: number | ToastOptions = 3000) => {
+        const options: ToastOptions = typeof durationOrOptions === 'number'
+            ? { duration: durationOrOptions }
+            : durationOrOptions;
+        const duration = options.duration ?? (options.action ? 6000 : 3000);
         const id = Math.random().toString(36).slice(2);
-        const toast: Toast = { id, type, message, duration };
+        const toast: Toast = { id, type, message, duration, action: options.action };
 
         setToasts(prev => [...prev, toast]);
 
         if (duration > 0) {
-            setTimeout(() => removeToast(id), duration);
+            const timer = setTimeout(() => removeToast(id), duration);
+            timersRef.current.set(id, timer);
         }
     }, [removeToast]);
 
-    const success = useCallback((message: string) => showToast('success', message), [showToast]);
-    const error = useCallback((message: string) => showToast('error', message, 5000), [showToast]);
-    const info = useCallback((message: string) => showToast('info', message), [showToast]);
+    const success = useCallback((message: string, options?: ToastOptions) => showToast('success', message, options ?? 3000), [showToast]);
+    const error = useCallback((message: string, options?: ToastOptions) => showToast('error', message, options ?? 5000), [showToast]);
+    const info = useCallback((message: string, options?: ToastOptions) => showToast('info', message, options ?? 3000), [showToast]);
 
     return (
         <ToastContext.Provider value={{ showToast, success, error, info }}>
@@ -62,7 +96,10 @@ function ToastContainer({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id
     if (toasts.length === 0) return null;
 
     return (
-        <div className="fixed bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none">
+        <div
+            aria-live="polite"
+            className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] sm:bottom-[calc(2rem+env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none max-w-[calc(100vw-2rem-env(safe-area-inset-left)-env(safe-area-inset-right))]"
+        >
             {toasts.map(toast => (
                 <ToastItem key={toast.id} toast={toast} onDismiss={() => onDismiss(toast.id)} />
             ))}
@@ -72,9 +109,9 @@ function ToastContainer({ toasts, onDismiss }: { toasts: Toast[]; onDismiss: (id
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }) {
     const icons = {
-        success: <CheckCircle2 className="h-5 w-5 text-[var(--color-success)]" />,
-        error: <XCircle className="h-5 w-5 text-[var(--color-error)]" />,
-        info: <AlertCircle className="h-5 w-5 text-[var(--color-accent)]" />,
+        success: <CircleCheck className="h-5 w-5 shrink-0 text-[var(--color-success)]" aria-hidden="true" />,
+        error: <CircleX className="h-5 w-5 shrink-0 text-[var(--color-error)]" aria-hidden="true" />,
+        info: <CircleAlert className="h-5 w-5 shrink-0 text-[var(--color-accent)]" aria-hidden="true" />,
     };
 
     const backgrounds = {
@@ -85,19 +122,35 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
 
     return (
         <div
+            role={toast.type === 'error' ? 'alert' : 'status'}
             className={cn(
                 "pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-[var(--radius-card)] border bg-[var(--color-bg-subtle)] shadow-[var(--shadow-elevated)]",
-                "animate-toast-in min-w-[280px] max-w-[400px]",
+                "animate-toast-in w-[min(calc(100vw-2rem-env(safe-area-inset-left)-env(safe-area-inset-right)),420px)] sm:w-auto sm:min-w-[280px] sm:max-w-[420px]",
                 backgrounds[toast.type]
             )}
         >
             {icons[toast.type]}
             <span className="flex-1 text-sm font-medium text-[var(--color-text-primary)]">{toast.message}</span>
+            {toast.action && (
+                <button
+                    type="button"
+                    onClick={() => {
+                        const action = toast.action;
+                        onDismiss();
+                        void action?.onClick();
+                    }}
+                    className="pressable shrink-0 rounded-[var(--radius-button)] px-2.5 py-1.5 text-sm font-semibold text-[var(--color-accent)] hover:bg-[var(--color-accent-light)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
+                >
+                    {toast.action.label}
+                </button>
+            )}
             <button
+                type="button"
                 onClick={onDismiss}
-                className="text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] transition-colors"
+                aria-label="Dismiss notification"
+                className="pressable inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-button)] text-[var(--color-text-tertiary)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-accent)]"
             >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden="true" />
             </button>
         </div>
     );

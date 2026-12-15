@@ -7,11 +7,12 @@ import useSWR from 'swr';
 import { Card } from '@/components/ui/Card';
 import { Button, buttonVariants } from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
-import { FlaskConical, Plus, Calendar, TrendingUp, Loader2 } from 'lucide-react';
+import { FlaskConical, Plus, Calendar, TrendingUp, LoaderCircle } from 'lucide-react';
 import CorrelationMatrix from '@/components/lab/CorrelationMatrix';
 import { useRouter } from 'next/navigation';
 import { fetcher } from '@/lib/hooks';
 import { connectedAppName } from '@/lib/connected-apps';
+import { useT } from '@/i18n/client';
 
 interface Experiment {
     id: string;
@@ -33,14 +34,15 @@ const statusColors: Record<string, string> = {
     ARCHIVED: 'bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)]',
 };
 
-const statusLabels: Record<string, string> = {
-    PLANNING: 'Planning',
-    ACTIVE: 'Active',
-    COMPLETED: 'Completed',
-    ARCHIVED: 'Archived',
+const statusLabelKeys: Record<string, string> = {
+    PLANNING: 'lab.status.planning',
+    ACTIVE: 'lab.status.active',
+    COMPLETED: 'lab.status.completed',
+    ARCHIVED: 'lab.status.archived',
 };
 
 export default function LabPage() {
+    const t = useT();
     const { data: experiments, isLoading, error } = useSWR<Experiment[]>('/api/experiments', fetcher, {
         keepPreviousData: true,
         dedupingInterval: 120000,
@@ -71,21 +73,23 @@ export default function LabPage() {
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                     <div>
-                        <h1 className="text-3xl sm:text-[2.6rem] leading-[1.05] font-semibold text-[var(--text-primary)]">The Lab</h1>
+                        <h1 className="text-3xl sm:text-[2.6rem] leading-[1.05] font-semibold text-[var(--text-primary)]">{t('lab.page.title')}</h1>
                         <p className="text-sm text-[var(--text-secondary)]">
-                            Test correlations between your trackers
+                            {t('lab.page.subtitle')}
                         </p>
                     </div>
                 </div>
-                <Link href="/lab/new" className={cn(buttonVariants(), "gap-2")}>
+                    <div className="flex flex-wrap justify-end gap-2">
+                    <Link href="/lab/results" className={cn(buttonVariants({ variant: 'outline' }), "gap-2")}>{t('lab.results.open')}</Link>
+                    <Link href="/lab/new" className={cn(buttonVariants(), "gap-2")}>
                     <Plus className="h-4 w-4" />
-                    New Experiment
-                </Link>
+                    {t('lab.page.newExperiment')}
+                    </Link></div>
             </div>
 
             <Card className="p-4 bg-[var(--color-bg-subtle)] ">
                 <p className="text-sm text-[var(--text-secondary)]">
-                    The Lab lets you test specific interventions with randomized experiments. Your Dashboard shows automatic correlations from your data. The Lab goes further: it alternates the change and the baseline, so a difference you see is much less likely to be a coincidence.
+                    {t('lab.page.intro')}
                 </p>
             </Card>
 
@@ -93,21 +97,21 @@ export default function LabPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <Card className="p-4 text-center paper-lift">
                     <div className="text-2xl font-bold font-display text-[var(--color-violet)]">{experimentsList.length}</div>
-                    <div className="text-xs font-medium text-[var(--text-tertiary)] mt-1">Total</div>
+                    <div className="text-xs font-medium text-[var(--text-tertiary)] mt-1">{t('lab.stats.total')}</div>
                 </Card>
                 <Card className="p-4 text-center paper-lift">
                     <div className="text-2xl font-bold font-display text-[var(--color-teal)]">{activeCount}</div>
-                    <div className="text-xs font-medium text-[var(--text-tertiary)] mt-1">Active</div>
+                    <div className="text-xs font-medium text-[var(--text-tertiary)] mt-1">{t('lab.stats.active')}</div>
                 </Card>
                 <Card className="p-4 text-center paper-lift">
                     <div className="text-2xl font-bold font-display text-[var(--color-violet)]">{completedCount}</div>
-                    <div className="text-xs font-medium text-[var(--text-tertiary)] mt-1">Completed</div>
+                    <div className="text-xs font-medium text-[var(--text-tertiary)] mt-1">{t('lab.stats.completed')}</div>
                 </Card>
                 <Card className="p-4 text-center cursor-pointer hover:bg-[var(--color-bg-subtle)] paper-lift transition-colors" onClick={() => setStatusFilter(statusFilter === 'ARCHIVED' ? null : 'ARCHIVED')}>
                     <div className="text-2xl font-bold font-display text-[var(--text-secondary)]">
                         {experimentsList.filter(e => e.status === 'ARCHIVED').length}
                     </div>
-                    <div className="text-xs font-medium text-[var(--text-tertiary)] mt-1">Archived</div>
+                    <div className="text-xs font-medium text-[var(--text-tertiary)] mt-1">{t('lab.stats.archived')}</div>
                 </Card>
             </div>
 
@@ -118,13 +122,13 @@ export default function LabPage() {
                         key={status}
                         onClick={() => setStatusFilter(status === 'ALL' ? null : status)}
                         className={cn(
-                            "px-4 py-2 min-h-[44px] rounded-[var(--radius-card)] text-sm font-medium transition-all",
+                            "px-4 py-2 min-h-[44px] rounded-[var(--radius-card)] text-sm font-medium pressable",
                             (status === 'ALL' && statusFilter === null) || status === statusFilter
                                 ? "bg-[var(--color-violet)]/15 text-[var(--color-violet)]"
                                 : "bg-[var(--color-bg-subtle)] text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-subtle)]"
                         )}
                     >
-                        {status === 'ALL' ? 'All Active' : statusLabels[status]}
+                        {status === 'ALL' ? t('lab.filters.all') : t(statusLabelKeys[status])}
                     </button>
                 ))}
             </div>
@@ -132,32 +136,32 @@ export default function LabPage() {
             {/* Experiments List */}
             {isLoading ? (
                 <div className="flex items-center justify-center py-12">
-                    <Loader2 className="h-8 w-8 animate-spin text-[var(--color-violet)]" />
+                    <LoaderCircle className="h-8 w-8 animate-spin text-[var(--color-violet)]" />
                 </div>
             ) : error ? (
                 <Card className="p-8 text-center">
-                    <p className="text-[var(--color-coral)]">Failed to load experiments</p>
+                    <p className="text-[var(--color-coral)]">{t('lab.page.loadError')}</p>
                 </Card>
             ) : filteredExperiments.length === 0 ? (
                 <div className="space-y-6">
                     <Card className="p-8 text-center  paper-lift">
                         <FlaskConical className="h-12 w-12 mx-auto text-[var(--text-tertiary)] opacity-50 mb-4" />
                         <h3 className="text-lg font-semibold text-[var(--text-primary)] mb-2 font-display">
-                            Start Your First Experiment
+                            {t('lab.empty.title')}
                         </h3>
                         <p className="text-[var(--text-secondary)] mb-6 max-w-md mx-auto">
-                            Test what actually works for you. Pick a cause and effect, and we&apos;ll randomize your days and run the statistics.
+                            {t('lab.empty.body')}
                         </p>
                         <Link href="/lab/new" className={cn(buttonVariants(), "gap-2")}>
                             <Plus className="h-4 w-4" />
-                            Create Custom Experiment
+                            {t('lab.empty.create')}
                         </Link>
                     </Card>
 
                     {/* Popular Starter Experiments */}
                     <div>
                         <h3 className="text-base font-semibold text-[var(--text-primary)] mb-4">
-                            Popular first experiments
+                            {t('lab.popular.title')}
                         </h3>
                         <div className="grid gap-3 md:grid-cols-3">
                             <Card className="p-4 paper-lift hover:border-[var(--color-violet)]/40 hover:bg-[var(--color-violet)]/20 transition-colors cursor-pointer group">
@@ -166,17 +170,17 @@ export default function LabPage() {
                                         <div className="h-10 w-10 flex items-center justify-center bg-[var(--color-violet)]/15 rounded-[var(--radius-button)]"><TrackerIcon value="coffee" className="h-5 w-5" /></div>
                                         <div>
                                             <div className="font-semibold font-display text-[var(--text-primary)] group-hover:text-[var(--color-violet)] transition-colors">
-                                                Caffeine → Focus
+                                                {t('lab.popular.caffeineTitle')}
                                             </div>
-                                            <div className="text-[11px] font-medium text-[var(--text-tertiary)]">14 days</div>
+                                            <div className="text-[11px] font-medium text-[var(--text-tertiary)]">{t('common.units.days', { count: 14 })}</div>
                                         </div>
                                     </div>
                                     <p className="text-sm text-[var(--text-secondary)] mt-3">
-                                        Does coffee actually help you focus? Find out with a randomized test.
+                                        {t('lab.popular.caffeineBody')}
                                     </p>
                                     {measuredTracker && caffeineTracker && (
                                         <p className="mt-2 text-xs text-[var(--text-tertiary)]">
-                                            Measure it instead of rating it: {measuredApp} writes the outcome.
+                                            {t('lab.popular.measuredHint', { app: measuredApp ?? '' })}
                                         </p>
                                     )}
                                 </Link>
@@ -188,13 +192,13 @@ export default function LabPage() {
                                         <div className="h-10 w-10 flex items-center justify-center bg-[var(--color-violet)]/15 rounded-[var(--radius-button)]"><TrackerIcon value="moon" className="h-5 w-5" /></div>
                                         <div>
                                             <div className="font-semibold font-display text-[var(--text-primary)] group-hover:text-[var(--color-violet)] transition-colors">
-                                                Sleep Duration → Mood
+                                                {t('lab.popular.sleepTitle')}
                                             </div>
-                                            <div className="text-[11px] font-medium text-[var(--text-tertiary)]">21 days</div>
+                                            <div className="text-[11px] font-medium text-[var(--text-tertiary)]">{t('common.units.days', { count: 21 })}</div>
                                         </div>
                                     </div>
                                     <p className="text-sm text-[var(--text-secondary)] mt-3">
-                                        Test if more sleep actually improves your daily mood.
+                                        {t('lab.popular.sleepBody')}
                                     </p>
                                 </Link>
                             </Card>
@@ -208,13 +212,13 @@ export default function LabPage() {
                                             </div>
                                             <div>
                                                 <div className="font-semibold font-display text-[var(--text-primary)] group-hover:text-[var(--color-accent)] transition-colors">
-                                                    Caffeine → {measuredTracker.name.replace(/\s*\(.*\)$/, '')} (measured)
+                                                    {t('lab.popular.measuredTitle', { name: measuredTracker.name.replace(/\s*\(.*\)$/, '') })}
                                                 </div>
-                                                <div className="text-[11px] font-medium text-[var(--text-tertiary)]">14 days</div>
+                                                <div className="text-[11px] font-medium text-[var(--text-tertiary)]">{t('common.units.days', { count: 14 })}</div>
                                             </div>
                                         </div>
                                         <p className="text-sm text-[var(--text-secondary)] mt-3">
-                                            {measuredApp} measures the outcome, so nothing is self-rated. Change the caffeine, read the result.
+                                            {t('lab.popular.measuredBody', { app: measuredApp ?? '' })}
                                         </p>
                                     </Link>
                                 </Card>
@@ -226,13 +230,13 @@ export default function LabPage() {
                                         <div className="h-10 w-10 flex items-center justify-center bg-[var(--color-teal)]/15 rounded-[var(--radius-button)]"><TrackerIcon value="activity" className="h-5 w-5" /></div>
                                         <div>
                                             <div className="font-semibold font-display text-[var(--text-primary)] group-hover:text-[var(--color-teal)] transition-colors">
-                                                Exercise → Energy
+                                                {t('lab.popular.exerciseTitle')}
                                             </div>
-                                            <div className="text-[11px] font-medium text-[var(--text-tertiary)]">14 days</div>
+                                            <div className="text-[11px] font-medium text-[var(--text-tertiary)]">{t('common.units.days', { count: 14 })}</div>
                                         </div>
                                     </div>
                                     <p className="text-sm text-[var(--text-secondary)] mt-3">
-                                        Does working out boost your energy levels the next day?
+                                        {t('lab.popular.exerciseBody')}
                                     </p>
                                 </Link>
                             </Card>
@@ -253,19 +257,19 @@ export default function LabPage() {
                 href="/lab/studies"
                 className="block rounded-[var(--radius-card)] border border-dashed border-[var(--color-border)] p-4 text-sm transition-colors hover:border-[var(--color-border-hover)]"
             >
-                <span className="font-medium text-[var(--text-secondary)]">Researcher studies</span>
+                <span className="font-medium text-[var(--text-secondary)]">{t('lab.researcher.title')}</span>
                 <span className="block mt-1 text-[var(--text-tertiary)]">
-                    Running a study with participants? Consent, schedules and pseudonymous exports live here.
+                    {t('lab.researcher.body')}
                 </span>
             </Link>
 
             {/* Correlation Matrix */}
             <Card className="p-6 paper-lift shadow-[var(--shadow-card)]">
                 <h2 className="text-lg font-semibold font-display text-[var(--text-primary)] mb-1">
-                    Correlation overview
+                    {t('lab.correlation.title')}
                 </h2>
                 <p className="text-sm text-[var(--text-secondary)] mb-6">
-                    Based on the last 30 days of data. Click any cell to explore that correlation.
+                    {t('lab.correlation.body')}
                 </p>
                 <div className="border border-[var(--color-border)] rounded-[var(--radius-card)] overflow-hidden">
                     <CorrelationMatrix />
@@ -276,6 +280,7 @@ export default function LabPage() {
 }
 
 function ExperimentCard({ experiment }: { experiment: Experiment }) {
+    const t = useT();
     const router = useRouter();
     const daysLeft = Math.ceil(
         (new Date(experiment.endDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24)
@@ -283,7 +288,7 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
     const isEnded = daysLeft < 0;
 
     return (
-        <Card className="p-5 paper-lift transition-all cursor-pointer group" onClick={() => router.push(`/lab/${experiment.id}`)}>
+        <Card className="p-5 paper-lift pressable cursor-pointer group" onClick={() => router.push(`/lab/${experiment.id}`)}>
             <div className="flex items-start justify-between">
                 <div className="flex-1">
                     {/* Status Badge */}
@@ -291,7 +296,7 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
                         "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold mb-3",
                         statusColors[experiment.status]
                     )}>
-                        {statusLabels[experiment.status]}
+                        {t(statusLabelKeys[experiment.status])}
                     </span>
 
                     {/* Title */}
@@ -325,12 +330,12 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
                         </span>
                         {experiment.status === 'ACTIVE' && !isEnded && (
                             <span className="text-[var(--color-teal)] font-medium">
-                                {daysLeft} days left
+                                {t('lab.card.daysLeft', { count: daysLeft })}
                             </span>
                         )}
                         {experiment.status === 'ACTIVE' && isEnded && (
                             <span className="text-[var(--color-amber)] font-medium">
-                                Ended - ready for analysis
+                                {t('lab.card.ended')}
                             </span>
                         )}
                     </div>
@@ -340,7 +345,7 @@ function ExperimentCard({ experiment }: { experiment: Experiment }) {
                 {(experiment.status === 'ACTIVE' || experiment.status === 'COMPLETED') && (
                     <Button variant="ghost" size="sm" className="gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
                         <TrendingUp className="h-4 w-4" />
-                        Results
+                        {t('lab.card.results')}
                     </Button>
                 )}
             </div>

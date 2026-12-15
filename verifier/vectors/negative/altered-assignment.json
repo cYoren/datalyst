@@ -1,0 +1,1174 @@
+{
+  "format": "datalyst.study-evidence.v2",
+  "exportedAt": "2099-01-20T00:00:00Z",
+  "lock": {
+    "record": {
+      "format": "datalyst.study-lock.v1",
+      "nonce": "0101010101010101010101010101010101010101010101010101010101010101",
+      "protocol": {
+        "schemaVersion": "datalyst.study.v2",
+        "hypothesis": "A sample hypothesis",
+        "startDate": "2099-01-01",
+        "durationDays": 14,
+        "intervention": {
+          "name": "Activity",
+          "a": "Rest",
+          "b": "Walk"
+        },
+        "team": {
+          "sponsor": "Sponsor",
+          "investigator": "Investigator",
+          "coordinator": "Coordinator",
+          "participantContact": "Contact",
+          "incidentContact": "Safety"
+        },
+        "ethics": {
+          "determination": "Approved",
+          "approvingBody": "Board",
+          "reference": "123"
+        },
+        "eligibility": {
+          "inclusion": "Adults",
+          "exclusion": "None",
+          "minAge": 18,
+          "questions": [],
+          "maxConcurrentStudies": 1
+        },
+        "consent": {
+          "version": "1",
+          "texts": {
+            "en": "I understand this is a voluntary research study."
+          }
+        },
+        "design": {
+          "type": "within-person-blocks",
+          "blockSize": 4
+        },
+        "outcome": {
+          "name": "Focus",
+          "unit": "points",
+          "min": 0,
+          "max": 10,
+          "windowDays": 1
+        },
+        "analysis": {
+          "primary": "mean-difference-B-minus-A/DL-v1",
+          "exploratory": [],
+          "targetSampleSize": 20,
+          "sampleSizeRationale": "Pilot",
+          "cutoffGraceDays": 2,
+          "minCellSize": 5
+        },
+        "compensation": {
+          "type": "none"
+        },
+        "retention": {
+          "withdrawalData": "exclude-all",
+          "months": 12
+        }
+      },
+      "protocolHash": "66f50078c3a598cca1396b21e1fac4a74459bde2e4a43409c5077b1793174831",
+      "consentVersion": "1",
+      "consentHashes": {
+        "en": "5f0edcb96c905e20e82a0bb8ee0317b5bb9f75b874a6a740cbf1d913ada3ad88"
+      },
+      "participationDisclosureHash": "5ad9be33387c81e7d05f982c6a9ca61dd878d42414577848b17f099b21cfe083",
+      "design": {
+        "type": "within-person-blocks",
+        "blockSize": 4
+      },
+      "seedCommitment": "d8679c1022ff6285fcc0301cecbac1dc8fd0a6f7f6e3cb0146940c51f1f0c917",
+      "signerPolicy": {
+        "chainId": 84532,
+        "easAddress": "0x4200000000000000000000000000000000000021",
+        "lockSchemaUid": "0xe9e35856185b5f93d1dc1c2312a2dce86cd9f6c1851676c9578a2369a8170380",
+        "amendmentSchemaUid": "0x96466d67cea9cd36791a86f1d4b6b79eb3db2d4445c9497663d3ff508a34e4b3",
+        "reportSchemaUid": "0x87de930b5859133eff88b725b71b36e63508b25f5cfc920ca390196d004b7dfe",
+        "operatorAddress": "0x1111111111111111111111111111111111111111"
+      },
+      "predecessor": null
+    },
+    "receipt": {
+      "chainId": 84532,
+      "easAddress": "0x4200000000000000000000000000000000000021",
+      "schemaUid": "0xe9e35856185b5f93d1dc1c2312a2dce86cd9f6c1851676c9578a2369a8170380",
+      "uid": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "commitment": "5b42ae038631f299d18a41c3d1e701efe1bad7ffef0e46ab2b92476550129275",
+      "attester": "0x1111111111111111111111111111111111111111",
+      "signer": "0x1111111111111111111111111111111111111111",
+      "refUID": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "blockNumber": 100,
+      "blockHash": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+    }
+  },
+  "amendments": [
+    {
+      "record": {
+        "format": "datalyst.study-amendment.v1",
+        "nonce": "0202020202020202020202020202020202020202020202020202020202020202",
+        "lockUid": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "previousAmendmentUid": null,
+        "effectiveAt": "2099-01-01T00:00:00Z",
+        "changes": [
+          {
+            "path": "team.coordinator",
+            "before": "Before",
+            "after": "After",
+            "rationale": "Correction"
+          }
+        ]
+      },
+      "receipt": {
+        "chainId": 84532,
+        "easAddress": "0x4200000000000000000000000000000000000021",
+        "schemaUid": "0x96466d67cea9cd36791a86f1d4b6b79eb3db2d4445c9497663d3ff508a34e4b3",
+        "uid": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+        "commitment": "7782013738647b5a2240845b21f9538da6bf60682679eff37c474b3b2e7e1e90",
+        "attester": "0x1111111111111111111111111111111111111111",
+        "signer": "0x1111111111111111111111111111111111111111",
+        "refUID": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "blockNumber": 101,
+        "blockHash": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+      }
+    },
+    {
+      "record": {
+        "format": "datalyst.study-amendment.v1",
+        "nonce": "0303030303030303030303030303030303030303030303030303030303030303",
+        "lockUid": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "previousAmendmentUid": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+        "effectiveAt": "2099-01-02T00:00:00Z",
+        "signerRotation": {
+          "from": "0x1111111111111111111111111111111111111111",
+          "to": "0x2222222222222222222222222222222222222222"
+        }
+      },
+      "receipt": {
+        "chainId": 84532,
+        "easAddress": "0x4200000000000000000000000000000000000021",
+        "schemaUid": "0x96466d67cea9cd36791a86f1d4b6b79eb3db2d4445c9497663d3ff508a34e4b3",
+        "uid": "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+        "commitment": "18b406497356088afd6d0eafcf4684ab736f91e7ef71f1e629820b36b40a23f7",
+        "attester": "0x1111111111111111111111111111111111111111",
+        "signer": "0x1111111111111111111111111111111111111111",
+        "refUID": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+        "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "blockNumber": 102,
+        "blockHash": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+      }
+    }
+  ],
+  "reports": [
+    {
+      "record": {
+        "format": "datalyst.study-report.v1",
+        "nonce": "0404040404040404040404040404040404040404040404040404040404040404",
+        "lockUid": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "amendmentUids": [
+          "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2"
+        ],
+        "supersedes": null,
+        "flowCounts": {
+          "enrolled": 6,
+          "withdrawn": 0,
+          "completed": 6,
+          "analysed": 6
+        },
+        "analysisVersion": "1",
+        "codeHash": "abababababababababababababababababababababababababababababababab",
+        "freeze": {
+          "cutoffDay": "2099-01-15",
+          "rowCount": 84,
+          "rowsHash": "fd132d77274e0232983aca6af0886c01f48586e0860787487eb5698982ca82ec"
+        },
+        "auditHead": {
+          "seq": 2,
+          "hash": "c2bb1653d9b1cc7e5be5046c035ea55d041431dae3e41d1c3d763ad2eeaf10aa"
+        },
+        "missingness": {
+          "A": 0,
+          "B": 0
+        },
+        "deviations": {},
+        "exploratory": [],
+        "suppressedCells": [],
+        "limitations": "Synthetic vector; no participant data.",
+        "outcome": "reported",
+        "primary": {
+          "estimate": 1.8780493645155512,
+          "lower95": 0.3260582697079626,
+          "upper95": 3.4300404593231395
+        }
+      },
+      "receipt": {
+        "chainId": 84532,
+        "easAddress": "0x4200000000000000000000000000000000000021",
+        "schemaUid": "0x87de930b5859133eff88b725b71b36e63508b25f5cfc920ca390196d004b7dfe",
+        "uid": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "commitment": "fcbb2a1f53feee35ec086e0433d0279a96decd069323c54ec17652ef0838eb98",
+        "attester": "0x1111111111111111111111111111111111111111",
+        "signer": "0x1111111111111111111111111111111111111111",
+        "refUID": "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+        "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "blockNumber": 110,
+        "blockHash": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+      }
+    },
+    {
+      "record": {
+        "format": "datalyst.study-report.v1",
+        "nonce": "0505050505050505050505050505050505050505050505050505050505050505",
+        "lockUid": "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+        "amendmentUids": [
+          "0xa2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2a2",
+          "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+        ],
+        "supersedes": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1",
+        "flowCounts": {
+          "enrolled": 6,
+          "withdrawn": 0,
+          "completed": 6,
+          "analysed": 6
+        },
+        "analysisVersion": "1",
+        "codeHash": "abababababababababababababababababababababababababababababababab",
+        "freeze": {
+          "cutoffDay": "2099-01-15",
+          "rowCount": 84,
+          "rowsHash": "fd132d77274e0232983aca6af0886c01f48586e0860787487eb5698982ca82ec"
+        },
+        "auditHead": {
+          "seq": 3,
+          "hash": "e29926a45245582feed57a7f260be98abc3e098cf56252b3c6ce75494b1f4010"
+        },
+        "missingness": {
+          "A": 0,
+          "B": 0
+        },
+        "deviations": {},
+        "exploratory": [],
+        "suppressedCells": [],
+        "limitations": "Synthetic vector; no participant data.",
+        "outcome": "reported",
+        "primary": {
+          "estimate": 1.8780493645155512,
+          "lower95": 0.3260582697079626,
+          "upper95": 3.4300404593231395
+        }
+      },
+      "receipt": {
+        "chainId": 84532,
+        "easAddress": "0x4200000000000000000000000000000000000021",
+        "schemaUid": "0x87de930b5859133eff88b725b71b36e63508b25f5cfc920ca390196d004b7dfe",
+        "uid": "0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+        "commitment": "26a55dcb3d3a2955fe6ebc0bfc2459aafb4d87c2c86fd49fe0f2b4748958d1c5",
+        "attester": "0x2222222222222222222222222222222222222222",
+        "signer": "0x2222222222222222222222222222222222222222",
+        "refUID": "0xa3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3",
+        "transactionHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "blockNumber": 120,
+        "blockHash": "0xefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef"
+      }
+    }
+  ],
+  "freeze": {
+    "cutoffDay": "2099-01-15",
+    "rowCount": 84,
+    "rowsHash": "fd132d77274e0232983aca6af0886c01f48586e0860787487eb5698982ca82ec",
+    "participants": [
+      {
+        "pseudonym": "synthetic-01",
+        "enrolmentIndex": 0,
+        "digest": "247d673a484cb999c11faaca71724183aa86a9efa293751fc259dc2b9c7813af",
+        "rowNonce": "1010101010101010101010101010101010101010101010101010101010101010",
+        "rows": [
+          {
+            "day": 0,
+            "condition": "A",
+            "value": 0
+          },
+          {
+            "day": 1,
+            "condition": "A",
+            "value": 3
+          },
+          {
+            "day": 2,
+            "condition": "B",
+            "value": 7
+          },
+          {
+            "day": 3,
+            "condition": "B",
+            "value": 10
+          },
+          {
+            "day": 4,
+            "condition": "A",
+            "value": 2
+          },
+          {
+            "day": 5,
+            "condition": "A",
+            "value": 5
+          },
+          {
+            "day": 6,
+            "condition": "B",
+            "value": 9
+          },
+          {
+            "day": 7,
+            "condition": "B",
+            "value": 2
+          },
+          {
+            "day": 8,
+            "condition": "A",
+            "value": 4
+          },
+          {
+            "day": 9,
+            "condition": "B",
+            "value": 8
+          },
+          {
+            "day": 10,
+            "condition": "A",
+            "value": 0
+          },
+          {
+            "day": 11,
+            "condition": "B",
+            "value": 4
+          },
+          {
+            "day": 12,
+            "condition": "A",
+            "value": 6
+          },
+          {
+            "day": 13,
+            "condition": "B",
+            "value": 10
+          }
+        ]
+      },
+      {
+        "pseudonym": "synthetic-02",
+        "enrolmentIndex": 1,
+        "digest": "cb277fad895dedebc33ec26fdc0b4fecb2776c1b5c9d3c28b1974aa01832a358",
+        "rowNonce": "1111111111111111111111111111111111111111111111111111111111111111",
+        "rows": [
+          {
+            "day": 0,
+            "condition": "B",
+            "value": 8
+          },
+          {
+            "day": 1,
+            "condition": "A",
+            "value": 0
+          },
+          {
+            "day": 2,
+            "condition": "B",
+            "value": 4
+          },
+          {
+            "day": 3,
+            "condition": "A",
+            "value": 6
+          },
+          {
+            "day": 4,
+            "condition": "B",
+            "value": 10
+          },
+          {
+            "day": 5,
+            "condition": "A",
+            "value": 2
+          },
+          {
+            "day": 6,
+            "condition": "A",
+            "value": 5
+          },
+          {
+            "day": 7,
+            "condition": "B",
+            "value": 9
+          },
+          {
+            "day": 8,
+            "condition": "A",
+            "value": 1
+          },
+          {
+            "day": 9,
+            "condition": "B",
+            "value": 5
+          },
+          {
+            "day": 10,
+            "condition": "A",
+            "value": 7
+          },
+          {
+            "day": 11,
+            "condition": "B",
+            "value": 1
+          },
+          {
+            "day": 12,
+            "condition": "A",
+            "value": 3
+          },
+          {
+            "day": 13,
+            "condition": "B",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "pseudonym": "synthetic-03",
+        "enrolmentIndex": 2,
+        "digest": "692eadfe121a4a065abbd8b49340b2fb7f17466cd3afd14ac4c7cf471144e9a4",
+        "rowNonce": "1212121212121212121212121212121212121212121212121212121212121212",
+        "rows": [
+          {
+            "day": 0,
+            "condition": "B",
+            "value": 5
+          },
+          {
+            "day": 1,
+            "condition": "B",
+            "value": 8
+          },
+          {
+            "day": 2,
+            "condition": "A",
+            "value": 0
+          },
+          {
+            "day": 3,
+            "condition": "A",
+            "value": 3
+          },
+          {
+            "day": 4,
+            "condition": "A",
+            "value": 6
+          },
+          {
+            "day": 5,
+            "condition": "B",
+            "value": 10
+          },
+          {
+            "day": 6,
+            "condition": "A",
+            "value": 2
+          },
+          {
+            "day": 7,
+            "condition": "B",
+            "value": 6
+          },
+          {
+            "day": 8,
+            "condition": "B",
+            "value": 9
+          },
+          {
+            "day": 9,
+            "condition": "B",
+            "value": 2
+          },
+          {
+            "day": 10,
+            "condition": "A",
+            "value": 4
+          },
+          {
+            "day": 11,
+            "condition": "A",
+            "value": 7
+          },
+          {
+            "day": 12,
+            "condition": "A",
+            "value": 0
+          },
+          {
+            "day": 13,
+            "condition": "B",
+            "value": 4
+          }
+        ]
+      },
+      {
+        "pseudonym": "synthetic-04",
+        "enrolmentIndex": 3,
+        "digest": "001fdcfeb6c4b61f06c2e6cfdb1fb7705de913ae4d6f8c25bfc3a3491eeb3970",
+        "rowNonce": "1313131313131313131313131313131313131313131313131313131313131313",
+        "rows": [
+          {
+            "day": 0,
+            "condition": "B",
+            "value": 2
+          },
+          {
+            "day": 1,
+            "condition": "A",
+            "value": 4
+          },
+          {
+            "day": 2,
+            "condition": "B",
+            "value": 8
+          },
+          {
+            "day": 3,
+            "condition": "A",
+            "value": 0
+          },
+          {
+            "day": 4,
+            "condition": "A",
+            "value": 3
+          },
+          {
+            "day": 5,
+            "condition": "B",
+            "value": 7
+          },
+          {
+            "day": 6,
+            "condition": "A",
+            "value": 9
+          },
+          {
+            "day": 7,
+            "condition": "B",
+            "value": 3
+          },
+          {
+            "day": 8,
+            "condition": "B",
+            "value": 6
+          },
+          {
+            "day": 9,
+            "condition": "B",
+            "value": 9
+          },
+          {
+            "day": 10,
+            "condition": "A",
+            "value": 1
+          },
+          {
+            "day": 11,
+            "condition": "A",
+            "value": 4
+          },
+          {
+            "day": 12,
+            "condition": "A",
+            "value": 7
+          },
+          {
+            "day": 13,
+            "condition": "B",
+            "value": 1
+          }
+        ]
+      },
+      {
+        "pseudonym": "synthetic-05",
+        "enrolmentIndex": 4,
+        "digest": "4917398ea1426ea8b97682589380a956b7707a1f068d2b079deb977058572570",
+        "rowNonce": "1414141414141414141414141414141414141414141414141414141414141414",
+        "rows": [
+          {
+            "day": 0,
+            "condition": "B",
+            "value": 9
+          },
+          {
+            "day": 1,
+            "condition": "B",
+            "value": 2
+          },
+          {
+            "day": 2,
+            "condition": "A",
+            "value": 4
+          },
+          {
+            "day": 3,
+            "condition": "A",
+            "value": 7
+          },
+          {
+            "day": 4,
+            "condition": "A",
+            "value": 0
+          },
+          {
+            "day": 5,
+            "condition": "B",
+            "value": 4
+          },
+          {
+            "day": 6,
+            "condition": "A",
+            "value": 6
+          },
+          {
+            "day": 7,
+            "condition": "B",
+            "value": 10
+          },
+          {
+            "day": 8,
+            "condition": "B",
+            "value": 3
+          },
+          {
+            "day": 9,
+            "condition": "A",
+            "value": 5
+          },
+          {
+            "day": 10,
+            "condition": "A",
+            "value": 8
+          },
+          {
+            "day": 11,
+            "condition": "B",
+            "value": 2
+          },
+          {
+            "day": 12,
+            "condition": "B",
+            "value": 5
+          },
+          {
+            "day": 13,
+            "condition": "A",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "pseudonym": "synthetic-06",
+        "enrolmentIndex": 5,
+        "digest": "69d02e9b3aad10d4f32e114c65b877c804edd8ac1c55295207f9a301acc77f2c",
+        "rowNonce": "1515151515151515151515151515151515151515151515151515151515151515",
+        "rows": [
+          {
+            "day": 0,
+            "condition": "A",
+            "value": 5
+          },
+          {
+            "day": 1,
+            "condition": "B",
+            "value": 9
+          },
+          {
+            "day": 2,
+            "condition": "B",
+            "value": 2
+          },
+          {
+            "day": 3,
+            "condition": "A",
+            "value": 4
+          },
+          {
+            "day": 4,
+            "condition": "B",
+            "value": 8
+          },
+          {
+            "day": 5,
+            "condition": "A",
+            "value": 0
+          },
+          {
+            "day": 6,
+            "condition": "B",
+            "value": 4
+          },
+          {
+            "day": 7,
+            "condition": "A",
+            "value": 6
+          },
+          {
+            "day": 8,
+            "condition": "A",
+            "value": 9
+          },
+          {
+            "day": 9,
+            "condition": "B",
+            "value": 3
+          },
+          {
+            "day": 10,
+            "condition": "B",
+            "value": 6
+          },
+          {
+            "day": 11,
+            "condition": "A",
+            "value": 8
+          },
+          {
+            "day": 12,
+            "condition": "B",
+            "value": 2
+          },
+          {
+            "day": 13,
+            "condition": "A",
+            "value": 4
+          }
+        ]
+      }
+    ]
+  },
+  "allocation": {
+    "seed": "0303030303030303030303030303030303030303030303030303030303030303",
+    "assignments": [
+      {
+        "pseudonym": "synthetic-01",
+        "enrolmentIndex": 0,
+        "days": [
+          {
+            "day": 0,
+            "condition": "B"
+          },
+          {
+            "day": 1,
+            "condition": "A"
+          },
+          {
+            "day": 2,
+            "condition": "B"
+          },
+          {
+            "day": 3,
+            "condition": "B"
+          },
+          {
+            "day": 4,
+            "condition": "A"
+          },
+          {
+            "day": 5,
+            "condition": "A"
+          },
+          {
+            "day": 6,
+            "condition": "B"
+          },
+          {
+            "day": 7,
+            "condition": "B"
+          },
+          {
+            "day": 8,
+            "condition": "A"
+          },
+          {
+            "day": 9,
+            "condition": "B"
+          },
+          {
+            "day": 10,
+            "condition": "A"
+          },
+          {
+            "day": 11,
+            "condition": "B"
+          },
+          {
+            "day": 12,
+            "condition": "A"
+          },
+          {
+            "day": 13,
+            "condition": "B"
+          }
+        ]
+      },
+      {
+        "pseudonym": "synthetic-02",
+        "enrolmentIndex": 1,
+        "days": [
+          {
+            "day": 0,
+            "condition": "B"
+          },
+          {
+            "day": 1,
+            "condition": "A"
+          },
+          {
+            "day": 2,
+            "condition": "B"
+          },
+          {
+            "day": 3,
+            "condition": "A"
+          },
+          {
+            "day": 4,
+            "condition": "B"
+          },
+          {
+            "day": 5,
+            "condition": "A"
+          },
+          {
+            "day": 6,
+            "condition": "A"
+          },
+          {
+            "day": 7,
+            "condition": "B"
+          },
+          {
+            "day": 8,
+            "condition": "A"
+          },
+          {
+            "day": 9,
+            "condition": "B"
+          },
+          {
+            "day": 10,
+            "condition": "A"
+          },
+          {
+            "day": 11,
+            "condition": "B"
+          },
+          {
+            "day": 12,
+            "condition": "A"
+          },
+          {
+            "day": 13,
+            "condition": "B"
+          }
+        ]
+      },
+      {
+        "pseudonym": "synthetic-03",
+        "enrolmentIndex": 2,
+        "days": [
+          {
+            "day": 0,
+            "condition": "B"
+          },
+          {
+            "day": 1,
+            "condition": "B"
+          },
+          {
+            "day": 2,
+            "condition": "A"
+          },
+          {
+            "day": 3,
+            "condition": "A"
+          },
+          {
+            "day": 4,
+            "condition": "A"
+          },
+          {
+            "day": 5,
+            "condition": "B"
+          },
+          {
+            "day": 6,
+            "condition": "A"
+          },
+          {
+            "day": 7,
+            "condition": "B"
+          },
+          {
+            "day": 8,
+            "condition": "B"
+          },
+          {
+            "day": 9,
+            "condition": "B"
+          },
+          {
+            "day": 10,
+            "condition": "A"
+          },
+          {
+            "day": 11,
+            "condition": "A"
+          },
+          {
+            "day": 12,
+            "condition": "A"
+          },
+          {
+            "day": 13,
+            "condition": "B"
+          }
+        ]
+      },
+      {
+        "pseudonym": "synthetic-04",
+        "enrolmentIndex": 3,
+        "days": [
+          {
+            "day": 0,
+            "condition": "B"
+          },
+          {
+            "day": 1,
+            "condition": "A"
+          },
+          {
+            "day": 2,
+            "condition": "B"
+          },
+          {
+            "day": 3,
+            "condition": "A"
+          },
+          {
+            "day": 4,
+            "condition": "A"
+          },
+          {
+            "day": 5,
+            "condition": "B"
+          },
+          {
+            "day": 6,
+            "condition": "A"
+          },
+          {
+            "day": 7,
+            "condition": "B"
+          },
+          {
+            "day": 8,
+            "condition": "B"
+          },
+          {
+            "day": 9,
+            "condition": "B"
+          },
+          {
+            "day": 10,
+            "condition": "A"
+          },
+          {
+            "day": 11,
+            "condition": "A"
+          },
+          {
+            "day": 12,
+            "condition": "A"
+          },
+          {
+            "day": 13,
+            "condition": "B"
+          }
+        ]
+      },
+      {
+        "pseudonym": "synthetic-05",
+        "enrolmentIndex": 4,
+        "days": [
+          {
+            "day": 0,
+            "condition": "B"
+          },
+          {
+            "day": 1,
+            "condition": "B"
+          },
+          {
+            "day": 2,
+            "condition": "A"
+          },
+          {
+            "day": 3,
+            "condition": "A"
+          },
+          {
+            "day": 4,
+            "condition": "A"
+          },
+          {
+            "day": 5,
+            "condition": "B"
+          },
+          {
+            "day": 6,
+            "condition": "A"
+          },
+          {
+            "day": 7,
+            "condition": "B"
+          },
+          {
+            "day": 8,
+            "condition": "B"
+          },
+          {
+            "day": 9,
+            "condition": "A"
+          },
+          {
+            "day": 10,
+            "condition": "A"
+          },
+          {
+            "day": 11,
+            "condition": "B"
+          },
+          {
+            "day": 12,
+            "condition": "B"
+          },
+          {
+            "day": 13,
+            "condition": "A"
+          }
+        ]
+      },
+      {
+        "pseudonym": "synthetic-06",
+        "enrolmentIndex": 5,
+        "days": [
+          {
+            "day": 0,
+            "condition": "A"
+          },
+          {
+            "day": 1,
+            "condition": "B"
+          },
+          {
+            "day": 2,
+            "condition": "B"
+          },
+          {
+            "day": 3,
+            "condition": "A"
+          },
+          {
+            "day": 4,
+            "condition": "B"
+          },
+          {
+            "day": 5,
+            "condition": "A"
+          },
+          {
+            "day": 6,
+            "condition": "B"
+          },
+          {
+            "day": 7,
+            "condition": "A"
+          },
+          {
+            "day": 8,
+            "condition": "A"
+          },
+          {
+            "day": 9,
+            "condition": "B"
+          },
+          {
+            "day": 10,
+            "condition": "B"
+          },
+          {
+            "day": 11,
+            "condition": "A"
+          },
+          {
+            "day": 12,
+            "condition": "B"
+          },
+          {
+            "day": 13,
+            "condition": "A"
+          }
+        ]
+      }
+    ]
+  },
+  "audit": {
+    "events": [
+      {
+        "seq": 1,
+        "type": "LOCK_REQUESTED",
+        "prevHash": "0000000000000000000000000000000000000000000000000000000000000000",
+        "hash": "5a98b711a63029504d466587e11051c9ccf6d9a7a7dcb402b8531d970431a014"
+      },
+      {
+        "seq": 2,
+        "type": "LOCK_APPROVED",
+        "prevHash": "5a98b711a63029504d466587e11051c9ccf6d9a7a7dcb402b8531d970431a014",
+        "hash": "c2bb1653d9b1cc7e5be5046c035ea55d041431dae3e41d1c3d763ad2eeaf10aa"
+      },
+      {
+        "seq": 3,
+        "type": "ENROLMENT_OPENED",
+        "prevHash": "c2bb1653d9b1cc7e5be5046c035ea55d041431dae3e41d1c3d763ad2eeaf10aa",
+        "hash": "e29926a45245582feed57a7f260be98abc3e098cf56252b3c6ce75494b1f4010"
+      },
+      {
+        "seq": 4,
+        "type": "ENROLLED",
+        "prevHash": "e29926a45245582feed57a7f260be98abc3e098cf56252b3c6ce75494b1f4010",
+        "hash": "d8800813f0da5484b1ab98d115ae7c79c8666b762df5f27502f004c5ca22815e"
+      },
+      {
+        "seq": 5,
+        "type": "EXPORTED",
+        "prevHash": "d8800813f0da5484b1ab98d115ae7c79c8666b762df5f27502f004c5ca22815e",
+        "hash": "9908181f03ae4ce178cf5f213244d249a72e7f3f604aa0e737834ddd01b9a3d6"
+      }
+    ]
+  },
+  "codebook": {
+    "outcome": {
+      "name": "Focus",
+      "unit": "points",
+      "min": 0,
+      "max": 10
+    },
+    "conditions": {
+      "A": "Rest",
+      "B": "Walk"
+    }
+  }
+}

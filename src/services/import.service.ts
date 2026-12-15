@@ -1,12 +1,11 @@
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
-import { FREE_TRACKER_LIMIT, TrackerLimitError } from './habit.service';
-import { hasUnlimitedTrackers } from './revenuecat.service';
+import { medicationImport } from '@/lib/medications';
 
 /**
  * Imports trackers and their entries from a Datalyst export file
  * (GET /api/user/export), so data moves freely between self-hosted and Cloud.
- * ponytail: trackers + entries only; experiments, studies and AI cache are not imported.
+ * Trackers, entries and medication records are imported; experiments, studies and AI cache are not.
  */
 const subSchema = z.object({
     id: z.string(),
@@ -47,40 +46,68 @@ const entrySchema = z.object({
     })).max(50),
 });
 
-const medicationSchema = z.object({
-    name: z.string().min(1).max(120),
-    genericName: z.string().max(120).nullish(),
-    rxCui: z.string().max(40).nullish(),
-    halfLifeHours: z.number().positive().nullish(),
-    halfLifeSource: z.string().url().max(500).nullish(),
-    doseUnit: z.string().min(1).max(30),
-    supplyQuantity: z.number().nonnegative().nullish(),
-    supplyUnit: z.string().max(30).nullish(),
-    doses: z.array(z.object({
-        amount: z.number().positive(),
-        takenAt: z.coerce.date(),
-        note: z.string().max(500).nullish(),
-    })).max(100_000).optional(),
-});
+const exportedDate = z.string().datetime({ offset: true }).transform(value => new Date(value));
+const importedDoseValues = z.object({
+    status: z.enum(['taken', 'skipped', 'missed']),
+    occurredAt: exportedDate,
+    timeZone: z.string().min(1).max(100).refine((zone) => {
+        try { new Intl.DateTimeFormat('en', { timeZone: zone }); return true; } catch { return false; }
+    }),
+    amount: z.number().finite().positive().max(1_000_000_000).nullable(),
+    unit: z.string().trim().min(1).max(50).nullable(),
+}).refine(v => (v.amount === null) === (v.unit === null) && (v.status === 'taken' || v.amount === null));
+const importedRevision = z.object({ revision: z.number().int().positive(), createdAt: exportedDate }).and(importedDoseValues);
+const importedDose = z.object({
+    medicationId: z.string().min(1).max(100), revision: z.number().int().positive(),
+    createdAt: exportedDate, updatedAt: exportedDate,
+    revisions: z.array(importedRevision).min(1).max(1000),
+    // What the dose took off the medication's supply. The imported supply count already reflects
+    // it, so a later correction must give it back. Older exports lack it: unknown, left null.
+    supplyConsumed: z.number().finite().min(0).max(1_000_000_000).nullish(),
+}).and(importedDoseValues).refine(dose => {
+    const last = dose.revisions.at(-1);
+    return dose.revision === dose.revisions.length && dose.revisions.every((revision, i) => revision.revision === i + 1)
+        && last?.status === dose.status && last.occurredAt.getTime() === dose.occurredAt.getTime()
+        && last.timeZone === dose.timeZone && last.amount === dose.amount && last.unit === dose.unit;
+}, 'Dose history does not match the current revision');
 
 export const importFileSchema = z.object({
     habits: z.array(habitSchema).max(500),
     entries: z.array(entrySchema).max(200_000),
-    medications: z.array(medicationSchema).max(500).optional(),
+    medications: z.array(medicationImport.and(z.object({ id: z.string().min(1).max(100).optional() }))).max(1000).optional(),
+    medicationDoses: z.array(importedDose).max(200_000).optional(),
+}).superRefine((data, ctx) => {
+    const ids = (data.medications ?? []).flatMap(m => m.id ? [m.id] : []);
+    const idSet = new Set(ids);
+    if (idSet.size !== ids.length || (data.medicationDoses ?? []).some(d => !idSet.has(d.medicationId))) {
+        ctx.addIssue({ code: 'custom', message: 'Dose history requires unique medication IDs in the same export' });
+    }
 });
 
-export type ImportResult = { trackers: number; entries: number };
+export type ImportResult = { trackers: number; entries: number; medications: number };
+export class HealthConsentRequired extends Error {}
 
 export async function importUserData(userId: string, input: unknown): Promise<ImportResult> {
     const data = importFileSchema.parse(input);
 
-    if (!(await hasUnlimitedTrackers(userId))) {
-        const activeTrackerCount = await prisma.habit.count({ where: { userId, archived: false } });
-        const incomingTrackerCount = data.habits.filter((habit) => !habit.archived).length;
-        if (activeTrackerCount + incomingTrackerCount > FREE_TRACKER_LIMIT) throw new TrackerLimitError();
-    }
-
     return prisma.$transaction(async (tx) => {
+        if (data.medications?.length) {
+            const profile = await tx.$queryRaw<Array<{ healthDataConsent: boolean }>>`SELECT "healthDataConsent" FROM "User" WHERE id = ${userId} FOR UPDATE`;
+            if (!profile[0]?.healthDataConsent) throw new HealthConsentRequired();
+            const ids = new Map<string, string>();
+            for (const medication of data.medications) {
+                const { id, ...fields } = medication;
+                const created = await tx.medication.create({ data: { ...fields, userId }, select: { id: true } });
+                if (id) ids.set(id, created.id);
+            }
+            for (const dose of data.medicationDoses ?? []) {
+                const { medicationId, revisions, ...fields } = dose;
+                await tx.medicationDose.create({ data: {
+                    ...fields, medicationId: ids.get(medicationId)!, userId,
+                    revisions: { create: revisions },
+                } });
+            }
+        }
         const habitIds = new Map<string, string>();
         const subIds = new Map<string, string>();
 
@@ -147,30 +174,6 @@ export async function importUserData(userId: string, input: unknown): Promise<Im
             entries++;
         }
 
-        for (const medication of data.medications ?? []) {
-            await tx.medication.create({
-                data: {
-                    userId,
-                    name: medication.name,
-                    genericName: medication.genericName ?? null,
-                    rxCui: medication.rxCui ?? null,
-                    halfLifeHours: medication.halfLifeHours ?? null,
-                    halfLifeSource: medication.halfLifeSource ?? null,
-                    doseUnit: medication.doseUnit,
-                    supplyQuantity: medication.supplyQuantity ?? null,
-                    supplyUnit: medication.supplyUnit ?? null,
-                    doses: {
-                        create: (medication.doses ?? []).map((dose) => ({
-                            userId,
-                            amount: dose.amount,
-                            takenAt: dose.takenAt,
-                            note: dose.note ?? null,
-                        })),
-                    },
-                },
-            });
-        }
-
-        return { trackers: habitIds.size, entries };
+        return { trackers: habitIds.size, entries, medications: data.medications?.length ?? 0 };
     }, { timeout: 120_000 });
 }
