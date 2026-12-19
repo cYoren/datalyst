@@ -20,5 +20,14 @@
   "license": "AGPL-3.0-only",
   "name": "datalyst",
   "repository": "https://github.com/cYoren/datalyst",
-  "version": "1.0.0"
+  "version": "1.0.0",
+  "extensions": {
+    "com.nousresearch.hermes": {
+      "servers": {
+        "datalyst": {
+          "trust": "untrusted"
+        }
+      }
+    }
+  }
 }
