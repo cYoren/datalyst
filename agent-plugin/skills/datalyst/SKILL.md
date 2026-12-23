@@ -1,32 +1,7 @@
 ---
 name: datalyst
 description: Track symptoms, sleep and mood, find patterns, and run personal n-of-1 experiments by talking. Use when the user mentions sleep, symptoms, mood, habits, energy, caffeine, headaches, or an experiment they are running on themselves.
-allowed-tools:
-  - mcp__datalyst__list_trackers
-  - mcp__datalyst__list_templates
-  - mcp__datalyst__get_today
-  - mcp__datalyst__get_entries
-  - mcp__datalyst__get_correlations
-  - mcp__datalyst__get_insights
-  - mcp__datalyst__list_experiments
-  - mcp__datalyst__get_experiment_results
-  - mcp__datalyst__export_data
-  - mcp__datalyst__create_tracker
-  - mcp__datalyst__create_tracker_from_template
-  - mcp__datalyst__update_tracker
-  - mcp__datalyst__save_template_from_tracker
-  - mcp__datalyst__parse_log
-  - mcp__datalyst__log_checkin
-  - mcp__datalyst__log_checkins
-  - mcp__datalyst__update_entry
-  - mcp__datalyst__create_experiment
-  - mcp__datalyst__archive_tracker
-  - mcp__datalyst__archive_experiment
-  - mcp__datalyst__complete_experiment
-  - mcp__datalyst__get_study_protocol_schema
-  - mcp__datalyst__create_study_draft
-  - mcp__datalyst__list_studies
-  - mcp__datalyst__get_study_evidence
+allowed-tools: mcp__datalyst__list_trackers mcp__datalyst__list_templates mcp__datalyst__get_today mcp__datalyst__get_entries mcp__datalyst__get_correlations mcp__datalyst__get_insights mcp__datalyst__list_experiments mcp__datalyst__get_experiment_results mcp__datalyst__export_data mcp__datalyst__create_tracker mcp__datalyst__create_tracker_from_template mcp__datalyst__update_tracker mcp__datalyst__save_template_from_tracker mcp__datalyst__parse_log mcp__datalyst__log_checkin mcp__datalyst__log_checkins mcp__datalyst__update_entry mcp__datalyst__create_experiment mcp__datalyst__archive_tracker mcp__datalyst__archive_experiment mcp__datalyst__complete_experiment mcp__datalyst__get_study_protocol_schema mcp__datalyst__create_study_draft mcp__datalyst__list_studies mcp__datalyst__get_study_evidence
 ---
 
 # Datalyst
@@ -40,8 +15,8 @@ credential, set once by the user:
 
 1. Create an API key in Datalyst Settings at https://www.datalyst.one
    (read + write scopes).
-2. Set it as `DATALYST_API_KEY` in your environment before starting Grok
-   Build, e.g. `export DATALYST_API_KEY=dl_...`
+2. Set it as `DATALYST_API_KEY` in your environment before starting your
+   host (Grok Build, Hermes, or another MCP host), e.g. `export DATALYST_API_KEY=dl_...`
 
 Server: `https://www.datalyst.one/api/mcp` (Streamable HTTP), header
 `Authorization: Bearer <key>`. A key in the URL is never accepted
