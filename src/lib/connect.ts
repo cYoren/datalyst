@@ -7,6 +7,7 @@
  */
 
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { ServiceError } from '@/lib/error-utils';
 import { generateApiKey } from '@/lib/agent-auth';
@@ -118,45 +119,50 @@ export async function redeemCode(input: { code: string | null; codeVerifier: str
     const app = connectedAppById(record.appId);
     if (!app) throw new ServiceError('That app is not registered with Datalyst.', 404);
 
-    // Burn the code first: two concurrent exchanges must not both mint a key.
-    const burned = await prisma.connectCode.updateMany({
-        where: { id: record.id, usedAt: null },
-        data: { usedAt: new Date() },
+    const isPro = await isProUser(record.userId);
+
+    // Burn the code, create trackers and mint the key atomically: a cap refusal must not leave
+    // the one-time code burned and force the person to authorize again.
+    return prisma.$transaction(async (tx) => {
+        const burned = await tx.connectCode.updateMany({
+            where: { id: record.id, usedAt: null },
+            data: { usedAt: new Date() },
+        });
+        if (burned.count === 0) throw new ServiceError('That authorization code has already been used.', 400);
+
+        const appTrackers = await ensureAppTrackersWithTx(tx, record.userId, app, isPro);
+
+        // One live key per app: reconnecting replaces the previous one instead of leaving a key
+        // nobody holds active — which would eat the account's key allowance and show up in Settings
+        // as connected while the app uses a different one.
+        await tx.apiKey.updateMany({
+            where: { userId: record.userId, appId: app.id, isActive: true },
+            data: { isActive: false, revokedAt: new Date() },
+        });
+
+        const { key, keyHash, prefix } = generateApiKey();
+        await tx.apiKey.create({
+            data: {
+                keyHash,
+                prefix,
+                name: app.name,
+                userId: record.userId,
+                scopes: [...APP_SCOPES],
+                appId: app.id,
+                readableSubvariableIds: record.readableSubvariableIds,
+            },
+        });
+
+        return {
+            key,
+            appTrackers: appTrackers.map((tracker) => ({
+                id: tracker.id,
+                name: tracker.name,
+                variables: tracker.variables,
+            })),
+            readable: record.readableSubvariableIds,
+        };
     });
-    if (burned.count === 0) throw new ServiceError('That authorization code has already been used.', 400);
-
-    const appTrackers = await ensureAppTrackers(record.userId, app);
-
-    // One live key per app: reconnecting replaces the previous one instead of leaving a key
-    // nobody holds active — which would eat the account's key allowance and show up in Settings
-    // as connected while the app uses a different one.
-    await prisma.apiKey.updateMany({
-        where: { userId: record.userId, appId: app.id, isActive: true },
-        data: { isActive: false, revokedAt: new Date() },
-    });
-
-    const { key, keyHash, prefix } = generateApiKey();
-    await prisma.apiKey.create({
-        data: {
-            keyHash,
-            prefix,
-            name: app.name,
-            userId: record.userId,
-            scopes: [...APP_SCOPES],
-            appId: app.id,
-            readableSubvariableIds: record.readableSubvariableIds,
-        },
-    });
-
-    return {
-        key,
-        appTrackers: appTrackers.map((tracker) => ({
-            id: tracker.id,
-            name: tracker.name,
-            variables: tracker.variables,
-        })),
-        readable: record.readableSubvariableIds,
-    };
 }
 
 /**
@@ -167,7 +173,10 @@ export async function redeemCode(input: { code: string | null; codeVerifier: str
  */
 export async function ensureAppTrackers(userId: string, app: ConnectedApp) {
     const isPro = await isProUser(userId);
-    return prisma.$transaction(async (tx) => {
+    return prisma.$transaction((tx) => ensureAppTrackersWithTx(tx, userId, app, isPro));
+}
+
+async function ensureAppTrackersWithTx(tx: Prisma.TransactionClient, userId: string, app: ConnectedApp, isPro: boolean) {
         const created: { id: string; name: string; variables: { name: string; type: string }[] }[] = [];
 
         for (const tracker of app.creates) {
@@ -241,7 +250,6 @@ export async function ensureAppTrackers(userId: string, app: ConnectedApp) {
         }
 
         return created;
-    });
 }
 
 /** Reads a variable key back to the tracker it belongs to, for the connect screen and the API. */

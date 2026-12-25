@@ -78,9 +78,9 @@ export function BillingProvider({
     const nextPlatform = platformFor();
     const adapter = createAdapter(nextPlatform);
     adapterRef.current = adapter;
+    identifiedUserIdRef.current = null;
     setPlatform(nextPlatform);
     if (!adapter) {
-      identifiedUserIdRef.current = null;
       setStatus('unconfigured');
       setIsPro(false);
       setPackages([]);

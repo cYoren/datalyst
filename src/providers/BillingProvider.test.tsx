@@ -101,6 +101,17 @@ describe('BillingProvider', () => {
     expect(adapter.configure).toHaveBeenCalledTimes(1);
   });
 
+  it('re-identifies after refresh following a load error', async () => {
+    vi.mocked(adapter.identify).mockResolvedValue({ isPro: true, managementURL: null });
+    vi.mocked(adapter.getOfferings).mockRejectedValueOnce(new Error('offline'));
+    render(<BillingProvider userId="user-1"><Probe /></BillingProvider>);
+    expect(await screen.findByText('error')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'refresh' }));
+    await waitFor(() => expect(screen.getByTestId('status')).toHaveTextContent('ready'));
+    expect(screen.getByTestId('pro')).toHaveTextContent('pro');
+    expect(adapter.identify).toHaveBeenCalledTimes(2);
+  });
+
   it('reconciles returning to the same user after an in-flight logout', async () => {
     const order: string[] = [];
     let releaseLogout: () => void = () => undefined;

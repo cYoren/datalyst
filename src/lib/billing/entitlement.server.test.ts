@@ -48,13 +48,32 @@ describe('RevenueCat server entitlement', () => {
     }));
   });
 
-  it('does not cache negative entitlement results', async () => {
+  it('caches negative entitlement results briefly', async () => {
     vi.stubEnv('REVENUECAT_SECRET_API_KEY', 'sk_secret');
     const fetchMock = vi.fn(async () => Response.json({ subscriber: { entitlements: {} } }));
     vi.stubGlobal('fetch', fetchMock);
     await expect(isProUser('user-free')).resolves.toBe(false);
     await expect(isProUser('user-free')).resolves.toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the last positive entitlement on a transient error', async () => {
+    vi.stubEnv('REVENUECAT_SECRET_API_KEY', 'sk_secret');
+    let now = 1_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ subscriber: { entitlements: { pro: { expires_date: null } } } }))
+      .mockRejectedValueOnce(new Error('timeout'));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(isProUser('user-paid')).resolves.toBe(true);
+    now += 61_000;
+    await expect(isProUser('user-paid')).resolves.toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    fetchMock.mockResolvedValueOnce(Response.json({ subscriber: { entitlements: {} } }));
+    now += 61_000;
+    await expect(isProUser('user-paid')).resolves.toBe(false);
+    nowSpy.mockRestore();
   });
 
   it('fails closed on HTTP or network errors', async () => {

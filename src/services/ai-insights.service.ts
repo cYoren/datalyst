@@ -97,20 +97,18 @@ export async function generateAiInsights(userId: string) {
       data: { aiConsent: true },
     });
     if (!stillConsented.count) throw new InsightAvailabilityError('consent_required', 403);
-    const claimed = await tx.user.updateMany({
-      where: isPro
-        ? { id: userId }
-        : {
-            id: userId,
-            OR: [
-              { aiLastExplanationAt: null },
-              { aiLastExplanationAt: { lte: quotaCutoff } },
-            ],
-          },
-      data: { aiLastExplanationAt: new Date() },
-    });
-    if (!claimed.count) {
-      throw new InsightAvailabilityError(isPro ? 'consent_required' : 'budget_exceeded', isPro ? 403 : 429);
+    if (!isPro) {
+      const claimed = await tx.user.updateMany({
+        where: {
+          id: userId,
+          OR: [
+            { aiLastExplanationAt: null },
+            { aiLastExplanationAt: { lte: quotaCutoff } },
+          ],
+        },
+        data: { aiLastExplanationAt: new Date() },
+      });
+      if (!claimed.count) throw new InsightAvailabilityError('budget_exceeded', 429);
     }
     const explained = await explainEvidence(policy, facts, history, config.modelId);
     const aiFields = { aiData: explained as unknown as Prisma.InputJsonValue, aiEvidenceHash: hash,

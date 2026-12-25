@@ -167,7 +167,7 @@ describe('AI insight consent, ownership and durable budget', () => {
     expect(mocks.explain).not.toHaveBeenCalled();
   });
 
-  it('lets Pro skip the free weekly quota and records the last explanation', async () => {
+  it('lets Pro skip the free weekly quota without touching the free timestamp', async () => {
     mocks.isProUser.mockResolvedValue(true);
     mocks.prisma.user.findUnique.mockResolvedValue({
       aiConsent: true,
@@ -178,7 +178,7 @@ describe('AI insight consent, ownership and durable budget', () => {
     expect(mocks.prisma.user.updateMany.mock.calls.some(([arg]) => {
       const data = (arg as { data?: Record<string, unknown> }).data;
       return data?.aiLastExplanationAt instanceof Date;
-    })).toBe(true);
+    })).toBe(false);
     expect(mocks.explain).toHaveBeenCalled();
   });
 

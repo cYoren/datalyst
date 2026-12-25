@@ -91,9 +91,9 @@ export async function POST() {
             );
         }
 
-        // Create demo protocols within the free tracker cap
-        const demoProtocols = DEMO_PROTOCOLS.slice(0, FREE_CAPS.trackers);
+        // Create demo protocols within the free tracker cap; Pro keeps the full sample set.
         const isPro = await isProUser(dbUser.id);
+        const demoProtocols = isPro ? DEMO_PROTOCOLS : DEMO_PROTOCOLS.slice(0, FREE_CAPS.trackers);
         const createdProtocols = await prisma.$transaction(async (tx) => {
             await assertTrackerCapacity(tx, dbUser.id, { adding: demoProtocols.length, isPro });
             const created = [];
