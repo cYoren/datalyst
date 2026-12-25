@@ -7,7 +7,7 @@ import { useSWRConfig } from 'swr';
 import { createClient } from '@/lib/supabase/client';
 import { clearPersistedCache } from '@/providers/SWRProvider';
 import { clearWidget } from '@/lib/widget';
-import { LogOut, Settings, ChevronDown, Microscope, CircleUser } from 'lucide-react';
+import { LogOut, Settings, ChevronDown, Microscope, CircleUser, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { triggerSelectionHaptic } from '@/lib/haptics';
 import { useT } from '@/i18n/client';
@@ -95,7 +95,17 @@ export function UserMenu({ user, variant = 'desktop' }: UserMenuProps) {
                             </div>
 
                             <div className="py-2">
-                                 <Link
+                                <Link
+                                    href="/pro"
+                                    onClick={() => setIsOpen(false)}
+                                    className="w-full flex items-center gap-3 px-5 py-4 text-[var(--text-primary)] hover:bg-[var(--color-bg-subtle)] transition-colors"
+                                >
+                                    <div className="p-2 rounded-[var(--radius-card)] bg-[var(--color-accent-light)] text-[var(--color-accent)]">
+                                        <Sparkles className="h-4 w-4" />
+                                    </div>
+                                    <span className="font-medium">{t('pro.title')}</span>
+                                </Link>
+                                <Link
                                      href="/about"
                                     onClick={() => setIsOpen(false)}
                                     className="w-full flex items-center gap-3 px-5 py-4 text-[var(--text-primary)] hover:bg-[var(--color-bg-subtle)] transition-colors"
@@ -171,6 +181,14 @@ export function UserMenu({ user, variant = 'desktop' }: UserMenuProps) {
                         onClick={() => setIsOpen(false)}
                     />
                     <div className="absolute bottom-full left-4 right-4 mb-2 bg-[var(--bg-card)] rounded-[var(--radius-card)] shadow-[var(--shadow-elevated)] border border-[var(--color-border)] z-50 overflow-hidden">
+                        <Link
+                            href="/pro"
+                            onClick={() => setIsOpen(false)}
+                            className="w-full flex items-center gap-3 px-4 py-3 text-[var(--text-secondary)] hover:bg-[var(--color-bg-subtle)] transition-colors"
+                        >
+                            <Sparkles className="h-4 w-4" />
+                            <span>{t('pro.title')}</span>
+                        </Link>
                         <Link
                             href="/about"
                             className="w-full flex items-center gap-3 px-4 py-3 text-[var(--text-secondary)] hover:bg-[var(--color-bg-subtle)] transition-colors"

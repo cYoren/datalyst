@@ -22,6 +22,9 @@ import { useRouter } from 'next/navigation';
 import { useDashboard } from '@/lib/hooks';
 import { track } from '@/lib/posthog';
 import { useT } from '@/i18n/client';
+import { useBilling } from '@/providers/BillingProvider';
+import { firstRealCorrelation, shouldShowCorrelationPaywall } from '@/lib/paywall';
+import Link from 'next/link';
 import { InfoTooltip } from '@/components/ui/Tooltip';
 import { isMedicationVariableId } from '@/lib/medication-variables';
 import type { HabitSchedule } from '@/types';
@@ -105,7 +108,9 @@ export default function DashboardPage() {
     const { habits, stats, insights, readiness, isLoading, isError, hasData, refresh: refreshHabits } = useDashboard();
     const [isAdHocModalOpen, setIsAdHocModalOpen] = useState(false);
     const [showInsightCelebration, setShowInsightCelebration] = useState(false);
+    const [showCorrelationPaywall, setShowCorrelationPaywall] = useState(false);
     const [newInsightText, setNewInsightText] = useState<string | null>(null);
+    const billing = useBilling();
     // Small screens show one insight so the check-in stays near the top.
     const [showAllInsights, setShowAllInsights] = useState(false);
     // One `insight_viewed` per visit, not per revalidate: the count is the same answer.
@@ -139,6 +144,40 @@ export default function DashboardPage() {
             localStorage.setItem('datalyst_seen_insight_count', String(insights.correlations.length));
         }
     }, [insights]);
+
+    // First real correlation paywall: free users see it once, after billing resolves.
+    useEffect(() => {
+        if (!insights?.correlations) return;
+        if (billing.status !== 'ready') return;
+        let alreadySeen = false;
+        try {
+            alreadySeen = localStorage.getItem('datalyst_correlation_paywall_seen') === '1';
+        } catch {
+            alreadySeen = false;
+        }
+        if (!shouldShowCorrelationPaywall({
+            correlations: insights.correlations,
+            isPro: billing.isPro,
+            billingReady: billing.status === 'ready',
+            alreadySeen,
+        })) return;
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setShowCorrelationPaywall(true);
+    }, [insights, billing.status, billing.isPro]);
+
+    const realCorrelation = firstRealCorrelation<DashboardCorrelation>(insights?.correlations);
+
+    const dismissCorrelationModal = () => {
+        if (showCorrelationPaywall) {
+            try {
+                localStorage.setItem('datalyst_correlation_paywall_seen', '1');
+            } catch {
+                /* storage unavailable: the modal will try again next visit */
+            }
+            setShowCorrelationPaywall(false);
+        }
+        setShowInsightCelebration(false);
+    };
 
     /**
      * A pattern is between two *variables*; an experiment is between two *trackers*. When both
@@ -497,20 +536,49 @@ export default function DashboardPage() {
                 onLogComplete={refreshHabits}
             />
 
-            {/* First-Insight Celebration Modal */}
+            {/* First-Insight Celebration and first-correlation Pro sheet */}
             <Modal
-                isOpen={showInsightCelebration}
-                onClose={() => setShowInsightCelebration(false)}
-                title={t('dashboard.celebrate.title')}
+                isOpen={showInsightCelebration || showCorrelationPaywall}
+                onClose={dismissCorrelationModal}
+                title={showInsightCelebration ? t('dashboard.celebrate.title') : t('pro.paywall.correlation.title')}
             >
-                <div className="space-y-4 text-center">
-                    <Sparkles className="mx-auto h-10 w-10 text-[var(--color-accent)]" aria-hidden />
-                    <p className="text-[var(--text-secondary)]">
-                        {t('dashboard.celebrate.bodyBefore')}<strong>{t('dashboard.celebrate.bodyStrong')}</strong>{t('dashboard.celebrate.bodyAfter')}
-                    </p>
-                    <Button onClick={() => setShowInsightCelebration(false)} className="w-full">
-                        {t('dashboard.celebrate.cta')}
-                    </Button>
+                <div className="space-y-5 text-center">
+                    {showInsightCelebration && (
+                        <>
+                            <Sparkles className="mx-auto h-10 w-10 text-[var(--color-accent)]" aria-hidden />
+                            <p className="text-[var(--text-secondary)]">
+                                {t('dashboard.celebrate.bodyBefore')}<strong>{t('dashboard.celebrate.bodyStrong')}</strong>{t('dashboard.celebrate.bodyAfter')}
+                            </p>
+                        </>
+                    )}
+                    {realCorrelation && (
+                        <div className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)] p-4 text-left">
+                            <p className="text-sm font-medium text-[var(--text-primary)]">{realCorrelation.text}</p>
+                        </div>
+                    )}
+                    {showCorrelationPaywall ? (
+                        <div className="space-y-3 text-center">
+                            <p className="text-sm text-[var(--text-secondary)]">{t('pro.paywall.correlation.body')}</p>
+                            <Link
+                                href="/pro"
+                                onClick={dismissCorrelationModal}
+                                className="flex h-11 w-full items-center justify-center rounded-[var(--radius-button)] bg-[var(--color-text-primary)] px-5 text-sm font-semibold text-[var(--color-on-accent)] transition-colors hover:bg-[var(--color-primary-button-hover)]"
+                            >
+                                {t('pro.paywall.correlation.cta')}
+                            </Link>
+                            <button
+                                type="button"
+                                onClick={dismissCorrelationModal}
+                                className="text-sm text-[var(--text-secondary)] underline underline-offset-4"
+                            >
+                                {t('pro.paywall.correlation.skip')}
+                            </button>
+                        </div>
+                    ) : (
+                        <Button onClick={dismissCorrelationModal} className="w-full">
+                            {t('dashboard.celebrate.cta')}
+                        </Button>
+                    )}
                 </div>
             </Modal>
 

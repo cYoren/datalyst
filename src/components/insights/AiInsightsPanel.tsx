@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { CLOUD_URL, SELF_HOSTED } from '@/lib/self-hosted';
 import Link from 'next/link';
 import { useT } from '@/i18n/client';
+import { useBilling } from '@/providers/BillingProvider';
+import { shouldOfferAiPro } from '@/lib/paywall';
 
 type Result = {
   findings: { evidence: { id: number; variable1: { habit: string }; variable2: { habit: string }; coefficient: number; pValue: number; n: number }; interpretation?: 'association' | 'replication' | 'confounding'; explanation: string }[];
@@ -13,6 +15,8 @@ type Result = {
 
 export function AiInsightsPanel({ settings = false }: { settings?: boolean }) {
   const t = useT();
+  const { isPro } = useBilling();
+  const [offerPro, setOfferPro] = useState(false);
   const [consent, setConsent] = useState(false);
   const [configured, setConfigured] = useState(false);
   const [provider, setProvider] = useState<{ name: string | null; privacyUrl: string | null }>({ name: null, privacyUrl: null });
@@ -38,12 +42,15 @@ export function AiInsightsPanel({ settings = false }: { settings?: boolean }) {
     finally { setBusy(false); }
   }
   async function generate() {
-    setBusy(true); setMessage(''); setResult(null);
+    setBusy(true); setMessage(''); setResult(null); setOfferPro(false);
     try {
       const response = await fetch('/api/insights/ai', { method: 'POST' });
       const data = await response.json();
       if (data.state === 'ready' && response.ok) setResult(data.result);
-      else setMessage(({ insufficient_evidence: t('lab.ai.insufficientEvidence'), budget_exceeded: t('lab.ai.budgetExceeded'), rate_limited: t('lab.ai.rateLimited'), consent_required: t('lab.ai.consentRequired'), disabled: t('lab.ai.disabledDeployment'), unavailable: t('lab.ai.unavailableService') } as Record<string, string>)[data.state] ?? t('lab.ai.unavailableGeneric'));
+      else {
+        setMessage(({ insufficient_evidence: t('lab.ai.insufficientEvidence'), budget_exceeded: t('lab.ai.budgetExceeded'), rate_limited: t('lab.ai.rateLimited'), consent_required: t('lab.ai.consentRequired'), disabled: t('lab.ai.disabledDeployment'), unavailable: t('lab.ai.unavailableService') } as Record<string, string>)[data.state] ?? t('lab.ai.unavailableGeneric'));
+        setOfferPro(shouldOfferAiPro(data.state, isPro));
+      }
     } catch { setMessage(t('lab.ai.loadError')); }
     finally { setBusy(false); }
   }
@@ -61,6 +68,15 @@ export function AiInsightsPanel({ settings = false }: { settings?: boolean }) {
       ? <p className="text-sm">{t('lab.ai.selfHostedSet')} <code>AI_MODEL</code> {t('lab.shared.and')} <code>AI_API_KEY</code> {t('lab.ai.selfHostedAfter')} <a href={`${CLOUD_URL}/?from=self-hosted-ai`} target="_blank" rel="noopener" className="underline">{t('lab.ai.selfHostedLink')}</a>{t('lab.ai.selfHostedEnd')}</p>
       : <p className="text-sm">{t('lab.ai.pending')}</p>)}
     {message && <p role="status" className="text-sm">{message}</p>}
+    {offerPro && !isPro && (
+      <div className="space-y-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-subtle)] p-4">
+        <p className="text-sm font-medium text-[var(--text-primary)]">{t('pro.paywall.ai.title')}</p>
+        <p className="text-sm text-[var(--text-secondary)]">{t('pro.paywall.ai.body')}</p>
+        <Link href="/pro" className="inline-flex text-sm font-semibold text-[var(--color-accent)] underline underline-offset-4">
+          {t('pro.paywall.ai.cta')}
+        </Link>
+      </div>
+    )}
     {result && <div className="space-y-4 break-words">
       <p className="text-sm" id="ai-reading-patterns">{t('lab.ai.readingPatterns')}</p>
       {result.findings.map(f => <article key={f.evidence.id} className="space-y-2" aria-describedby="ai-reading-patterns">

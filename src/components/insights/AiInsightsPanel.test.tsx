@@ -41,4 +41,16 @@ describe('AI insights evidence rows', () => {
         for (const row of rows) expect(row).toHaveAccessibleDescription(caveat.textContent ?? '');
         expect(screen.getByText('A correlation does not say which way the effect runs.')).toBeInTheDocument();
     });
+
+    it('shows the Pro paywall when a free user hits the AI budget wall', async () => {
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/consent')
+            ? Response.json({ consent: true, configured: true })
+            : Response.json({ state: 'budget_exceeded' }, { status: 429 })));
+
+        render(<AiInsightsPanel />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Explain my evidence' }));
+
+        expect(await screen.findByText(/free AI explanation for this week/i)).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'See Pro plans' })).toHaveAttribute('href', '/pro');
+    });
 });
