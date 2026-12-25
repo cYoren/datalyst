@@ -25,6 +25,7 @@ export const migrationPaths = [
   '20261206010000_medication_dose_supply_consumed',
   '20261207120000_perf_missing_indexes',
   '20261224000000_ai_last_explanation',
+  '20261225000000_share_cards',
 ].map(name => `prisma/migrations/${name}/migration.sql`);
 export const serverOnly = [
   'User', 'Habit', 'HabitEntry', 'Subvariable', 'SubvariableEntry', 'Experiment',
@@ -32,7 +33,7 @@ export const serverOnly = [
   'ApiKey', 'ApiKeyEvent', 'ApiKeyUsage', 'ConnectCode', 'Assignment', 'Protocol',
   'HealthImportConnection', 'Study', 'StudyMember', 'StudyParticipant', 'StudyConsent', 'StudyReceipt', 'StudyAuditEvent', 'StudyFreeze',
   'AiDailyUsage', 'InsightsCache', 'ExperimentAttestation', 'Medication', 'MedicationDose', 'MedicationDoseRevision', 'CancelledDoseRequest', 'LabResult',
-  'TimelineShare',
+  'TimelineShare', 'ShareCard',
 ];
 const hash = value => createHash('sha256').update(value).digest('hex');
 const quote = value => `'${value.replaceAll("'", "''")}'`;
