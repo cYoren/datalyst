@@ -8,6 +8,8 @@ import { AiExecutionPolicy } from '@/ai/policy/runner';
 import { AI_RUNS_PER_MINUTE, checkAiRateLimit } from '@/ai/rate-limit';
 import { logAiRun } from '@/ai/run-log';
 import { buildEvidence, createInsightRequest, evidenceHash, explainEvidence } from '@/ai/insights';
+import { FREE_CAPS } from '@/lib/billing/plans';
+import { isProUser } from '@/lib/billing/entitlement.server';
 
 export class InsightAvailabilityError extends Error {
   constructor(public state: string, public status = 200) { super(state); }
@@ -16,7 +18,7 @@ export class InsightAvailabilityError extends Error {
 export { aiConfiguration };
 
 export async function generateAiInsights(userId: string) {
-  const profile = await prisma.user.findUnique({ where: { id: userId }, select: { aiConsent: true, aiConsentAt: true } });
+  const profile = await prisma.user.findUnique({ where: { id: userId }, select: { aiConsent: true, aiConsentAt: true, aiLastExplanationAt: true } });
   if (!profile?.aiConsent || !profile.aiConsentAt) throw new InsightAvailabilityError('consent_required', 403);
   // Switched off means switched off: the deterministic insights stay, no packet leaves.
   if (!aiCapabilityEnabled('insights')) throw new InsightAvailabilityError('disabled', 503);
@@ -28,6 +30,13 @@ export async function generateAiInsights(userId: string) {
   }
   const config = aiConfiguration();
   if (!config) throw new InsightAvailabilityError('unavailable');
+  const isPro = await isProUser(userId);
+  if (!isPro && profile.aiLastExplanationAt) {
+    const windowMs = FREE_CAPS.aiExplanationWindowDays * 86_400_000;
+    if (Date.now() - profile.aiLastExplanationAt.getTime() < windowMs) {
+      throw new InsightAvailabilityError('budget_exceeded', 429);
+    }
+  }
   const correlations = await StatsService.calculateGlobalCorrelations(userId);
   const variables = await prisma.subvariable.findMany({
     where: { id: { in: correlations.flatMap(c => [c.variable1.id, c.variable2.id]) }, habit: { userId } },
@@ -67,7 +76,7 @@ export async function generateAiInsights(userId: string) {
   }
 
   const request = createInsightRequest(facts, config.modelId);
-  await reserveAiBudget(userId, config, request);
+  await reserveAiBudget(userId, config, request, isPro);
   // Charged where the money is spent, after the reservation so a user already over budget
   // does not also burn minute quota. A cached answer returns above and is never charged.
   if (!(await checkAiRateLimit(userId, 'insights')).allowed) throw new InsightAvailabilityError('rate_limited', 429);
@@ -82,7 +91,7 @@ export async function generateAiInsights(userId: string) {
   const result = await prisma.$transaction(async tx => {
     const stillConsented = await tx.user.updateMany({
       where: { id: userId, aiConsent: true, aiConsentAt: profile.aiConsentAt },
-      data: { aiConsent: true },
+      data: { aiConsent: true, aiLastExplanationAt: new Date() },
     });
     if (!stillConsented.count) throw new InsightAvailabilityError('consent_required', 403);
     const explained = await explainEvidence(policy, facts, history, config.modelId);
@@ -95,22 +104,27 @@ export async function generateAiInsights(userId: string) {
   return { state: 'ready', cached: false, result };
 }
 
+export function configuredDailyLimitUsd(raw: string | undefined, fallback: number): number {
+  // Blank means "use the default": an env key present but empty is '', and Number('') is 0,
+  // which would make every call fail as budget_exceeded. A value that is present but
+  // unreadable still fails closed, because a typo must not become permission to spend.
+  const trimmed = raw?.trim();
+  if (trimmed === '' || trimmed === undefined) return fallback;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? Math.min(1, Math.max(0, parsed)) : 0;
+}
+
 /** Reserve the worst-case cost of one AI call against the user's daily budget, or throw budget_exceeded. */
-export async function reserveAiBudget(userId: string, config: NonNullable<ReturnType<typeof aiConfiguration>>, request: { maxTokens?: number }) {
+export async function reserveAiBudget(userId: string, config: NonNullable<ReturnType<typeof aiConfiguration>>, request: { maxTokens?: number }, isPro = false) {
   const maxTokens = request.maxTokens ?? 1200;
   // UTF-8 byte count plus envelope overhead is a conservative token upper bound.
   // Reserve before invocation, atomically across server instances. Failed calls
   // retain the reservation because the vendor may already have billed them.
   const reservation = (Buffer.byteLength(JSON.stringify(request), 'utf8') + 1024) * config.spec.costPerInputTokenUsd +
     maxTokens * config.spec.costPerOutputTokenUsd;
-  // Blank means "use the default": an env key present but empty is '', and Number('') is 0,
-  // which would make every call fail as budget_exceeded. A value that is present but
-  // unreadable still fails closed, because a typo must not become permission to spend.
-  const rawLimit = process.env.AI_DAILY_LIMIT_USD?.trim();
-  const configuredLimit = rawLimit ? Number(rawLimit) : 0.10;
-  const limit = rawLimit === '' || rawLimit === undefined
-    ? 0.10
-    : Number.isFinite(configuredLimit) ? Math.min(1, Math.max(0, configuredLimit)) : 0;
+  const limit = isPro
+    ? configuredDailyLimitUsd(process.env.AI_PRO_DAILY_LIMIT_USD, 0.50)
+    : configuredDailyLimitUsd(process.env.AI_DAILY_LIMIT_USD, 0.10);
   const day = new Date().toISOString().slice(0, 10);
   await prisma.aiDailyUsage.upsert({
     where: { userId_day: { userId, day } }, create: { userId, day }, update: {},

@@ -15,7 +15,7 @@ type Result = {
 
 export function AiInsightsPanel({ settings = false }: { settings?: boolean }) {
   const t = useT();
-  const { isPro } = useBilling();
+  const { isPro, status: billingStatus } = useBilling();
   const [offerPro, setOfferPro] = useState(false);
   const [consent, setConsent] = useState(false);
   const [configured, setConfigured] = useState(false);
@@ -49,7 +49,7 @@ export function AiInsightsPanel({ settings = false }: { settings?: boolean }) {
       if (data.state === 'ready' && response.ok) setResult(data.result);
       else {
         setMessage(({ insufficient_evidence: t('lab.ai.insufficientEvidence'), budget_exceeded: t('lab.ai.budgetExceeded'), rate_limited: t('lab.ai.rateLimited'), consent_required: t('lab.ai.consentRequired'), disabled: t('lab.ai.disabledDeployment'), unavailable: t('lab.ai.unavailableService') } as Record<string, string>)[data.state] ?? t('lab.ai.unavailableGeneric'));
-        setOfferPro(shouldOfferAiPro(data.state, isPro));
+        setOfferPro(billingStatus === 'ready' && shouldOfferAiPro(data.state, isPro));
       }
     } catch { setMessage(t('lab.ai.loadError')); }
     finally { setBusy(false); }
@@ -68,7 +68,7 @@ export function AiInsightsPanel({ settings = false }: { settings?: boolean }) {
       ? <p className="text-sm">{t('lab.ai.selfHostedSet')} <code>AI_MODEL</code> {t('lab.shared.and')} <code>AI_API_KEY</code> {t('lab.ai.selfHostedAfter')} <a href={`${CLOUD_URL}/?from=self-hosted-ai`} target="_blank" rel="noopener" className="underline">{t('lab.ai.selfHostedLink')}</a>{t('lab.ai.selfHostedEnd')}</p>
       : <p className="text-sm">{t('lab.ai.pending')}</p>)}
     {message && <p role="status" className="text-sm">{message}</p>}
-    {offerPro && !isPro && (
+    {offerPro && billingStatus === 'ready' && !isPro && (
       <div className="space-y-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-bg-subtle)] p-4">
         <p className="text-sm font-medium text-[var(--text-primary)]">{t('pro.paywall.ai.title')}</p>
         <p className="text-sm text-[var(--text-secondary)]">{t('pro.paywall.ai.body')}</p>

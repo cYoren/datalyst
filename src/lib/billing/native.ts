@@ -1,11 +1,11 @@
 import {
-  planForPackage,
   revenueCatApiKey,
   revenueCatEntitlementId,
   revenueCatOfferingId,
   type BillingPlatform,
 } from './plans';
-import type { BillingAdapter, BillingCustomer, BillingPackage } from './types';
+import { mapCustomerInfo, mapNativePackage } from './mapping';
+import type { BillingAdapter } from './types';
 
 type NativePlugin = typeof import('@revenuecat/purchases-capacitor').Purchases;
 
@@ -14,7 +14,7 @@ async function loadPlugin(): Promise<NativePlugin> {
   return Purchases;
 }
 
-export function createNativeBillingAdapter(platform: Extract<BillingPlatform, 'ios' | 'android'>, appUserID?: string | null): BillingAdapter | null {
+export function createNativeBillingAdapter(platform: Extract<BillingPlatform, 'ios' | 'android'>): BillingAdapter | null {
   const apiKey = revenueCatApiKey(platform);
   if (!apiKey) return null;
   let plugin: NativePlugin | null = null;
@@ -24,72 +24,42 @@ export function createNativeBillingAdapter(platform: Extract<BillingPlatform, 'i
     return plugin;
   }
 
-  function mapCustomer(customerInfo: { entitlements: { active: Record<string, unknown> }; managementURL?: string | null }): BillingCustomer {
-    const entitlementId = revenueCatEntitlementId();
-    return {
-      isPro: Boolean(customerInfo.entitlements.active[entitlementId]),
-      managementURL: customerInfo.managementURL ?? null,
-    };
-  }
-
-  function mapPackage(pkg: {
-    identifier: string;
-    product: {
-      identifier: string;
-      title: string;
-      price: number;
-      priceString: string;
-      currencyCode: string;
-      introPrice: { periodUnit: string; periodNumberOfUnits: number } | null;
-    };
-  }): BillingPackage {
-    const plan = planForPackage({ productId: pkg.product.identifier, identifier: pkg.identifier });
-    const intro = pkg.product.introPrice;
-    let trialDays: number | null = null;
-    if (intro) {
-      const unit = intro.periodUnit.toUpperCase();
-      const units = intro.periodNumberOfUnits;
-      trialDays = unit === 'DAY' ? units : unit === 'WEEK' ? units * 7 : unit === 'MONTH' ? units * 30 : null;
-    }
-    return {
-      identifier: pkg.identifier,
-      productId: pkg.product.identifier,
-      planId: plan?.id ?? null,
-      title: pkg.product.title || plan?.id || pkg.identifier,
-      price: pkg.product.price,
-      priceString: pkg.product.priceString,
-      currencyCode: pkg.product.currencyCode,
-      trialDays,
-      raw: pkg,
-    };
-  }
-
   return {
     async configure() {
       plugin = await loadPlugin();
-      await plugin.configure({ apiKey, appUserID: appUserID || undefined });
+      // Configure once anonymously. Auth identity changes use logIn/logOut below.
+      await plugin.configure({ apiKey });
+    },
+    async identify(userId) {
+      const purchases = await configured();
+      const { customerInfo } = await purchases.logIn({ appUserID: userId });
+      return mapCustomerInfo(customerInfo, revenueCatEntitlementId());
+    },
+    async logOut() {
+      const purchases = await configured();
+      await purchases.logOut();
     },
     async getCustomerInfo() {
       const purchases = await configured();
       const { customerInfo } = await purchases.getCustomerInfo();
-      return mapCustomer(customerInfo);
+      return mapCustomerInfo(customerInfo, revenueCatEntitlementId());
     },
     async getOfferings() {
       const purchases = await configured();
       const offerings = await purchases.getOfferings();
       const offering = offerings.all[revenueCatOfferingId()] ?? offerings.current;
       if (!offering) return [];
-      return offering.availablePackages.map(mapPackage);
+      return offering.availablePackages.map(mapNativePackage);
     },
     async purchase(pkg) {
       const purchases = await configured();
       const result = await purchases.purchasePackage({ aPackage: pkg.raw as never });
-      return mapCustomer(result.customerInfo);
+      return mapCustomerInfo(result.customerInfo, revenueCatEntitlementId());
     },
     async restore() {
       const purchases = await configured();
       const { customerInfo } = await purchases.restorePurchases();
-      return mapCustomer(customerInfo);
+      return mapCustomerInfo(customerInfo, revenueCatEntitlementId());
     },
   };
 }

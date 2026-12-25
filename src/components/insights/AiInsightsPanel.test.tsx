@@ -1,8 +1,11 @@
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+const billing = vi.hoisted(() => ({ useBilling: vi.fn() }));
+vi.mock('@/providers/BillingProvider', () => ({ useBilling: billing.useBilling }));
 import { AiInsightsPanel } from './AiInsightsPanel';
 
+beforeEach(() => billing.useBilling.mockReturnValue({ status: 'ready', isPro: false }));
 afterEach(() => vi.unstubAllGlobals());
 
 /**
@@ -52,5 +55,23 @@ describe('AI insights evidence rows', () => {
 
         expect(await screen.findByText(/free AI explanation for this week/i)).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'See Pro plans' })).toHaveAttribute('href', '/pro');
+    });
+
+    it('hides the AI Pro offer until billing is ready and for Pro users', async () => {
+        billing.useBilling.mockReturnValue({ status: 'ready', isPro: true });
+        vi.stubGlobal('fetch', vi.fn(async (url: string) => url.endsWith('/consent')
+            ? Response.json({ consent: true, configured: true })
+            : Response.json({ state: 'budget_exceeded' }, { status: 429 })));
+        const { unmount } = render(<AiInsightsPanel />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Explain my evidence' }));
+        expect(await screen.findByText(/AI explanation limit reached/i)).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'See Pro plans' })).not.toBeInTheDocument();
+        unmount();
+
+        billing.useBilling.mockReturnValue({ status: 'unconfigured', isPro: false });
+        render(<AiInsightsPanel />);
+        fireEvent.click(await screen.findByRole('button', { name: 'Explain my evidence' }));
+        expect(await screen.findByText(/AI explanation limit reached/i)).toBeInTheDocument();
+        expect(screen.queryByRole('link', { name: 'See Pro plans' })).not.toBeInTheDocument();
     });
 });

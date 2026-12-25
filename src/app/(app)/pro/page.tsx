@@ -9,6 +9,7 @@ import { useBilling } from '@/providers/BillingProvider';
 import {
   DEFAULT_PRO_PLAN_ID,
   PRO_PLANS,
+  effectiveTrialDays,
   formatUsd,
   getPlan,
   plansByPackage,
@@ -21,6 +22,7 @@ export default function ProPage() {
   const { locale } = useI18n();
   const {
     status,
+    platform,
     isPro,
     packages,
     error,
@@ -36,6 +38,7 @@ export default function ProPage() {
   const byPlan = plansByPackage(packages);
   const selectedPlan = getPlan(selectedPlanId);
   const selectedPackage = byPlan[selectedPlanId] ?? null;
+  const selectedTrialDays = effectiveTrialDays(selectedPlan, selectedPackage);
 
   const formatAmount = (amount: number, currency = 'USD') => {
     try {
@@ -49,7 +52,7 @@ export default function ProPage() {
     if (!selectedPackage) return;
     setMessage('');
     const result = await purchase(selectedPackage);
-    if (result.ok) setMessage(t('pro.restoredPro'));
+    if (result.ok) setMessage(result.isPro ? t('pro.restoredPro') : t('pro.purchasePending'));
     else if (result.cancelled) setMessage(t('pro.cancelled'));
     else setMessage(t('pro.purchaseError'));
   };
@@ -58,7 +61,8 @@ export default function ProPage() {
     setMessage('');
     const result = await restore();
     if (!result.ok) setMessage(t('pro.restoreError'));
-    else setMessage(result.isPro ? t('pro.restoredPro') : t('pro.restoredNone'));
+    else if (result.isPro) setMessage(t('pro.restoredPro'));
+    else setMessage(platform === 'web' ? t('pro.restoredWebNone') : t('pro.restoredNone'));
   };
 
   return (
@@ -105,7 +109,7 @@ export default function ProPage() {
           const price = pkg ? pkg.priceString : formatUsd(plan.priceUsd);
           const currency = pkg?.currencyCode ?? 'USD';
           const amount = pkg ? pkg.price : plan.priceUsd;
-          const trialDays = pkg?.trialDays ?? plan.trialDays;
+          const trialDays = effectiveTrialDays(plan, pkg);
           const unavailable = status !== 'ready' || !pkg;
           return (
             <Card
@@ -139,7 +143,7 @@ export default function ProPage() {
                 )}
                 {trialDays ? (
                   <span className="w-fit rounded-full bg-[var(--color-teal)]/15 px-2 py-0.5 text-[11px] font-semibold text-[var(--color-teal)]">
-                    {t('pro.trial')}
+                    {t('pro.trial', { days: trialDays })}
                   </span>
                 ) : null}
                 {plan.id === 'lifetime' && (
@@ -148,7 +152,7 @@ export default function ProPage() {
               </button>
               <p className="text-xs text-[var(--text-tertiary)]">
                 {t(`pro.plan.${plan.id}.renewal`)}
-                {plan.id === 'annual' && trialDays ? ` ${t('pro.plan.annual.trialNote', { price })}` : ''}
+                {plan.id === 'annual' && trialDays ? ` ${t('pro.plan.annual.trialNote', { days: trialDays, price })}` : ''}
               </p>
               {selected && (
                 <span className="flex items-center gap-1 text-xs font-medium text-[var(--color-accent)]">
@@ -173,11 +177,15 @@ export default function ProPage() {
         >
           {purchasingPackageId
             ? t('pro.cta.busy')
-            : t(`pro.cta.${selectedPlan.id}`)}
+            : selectedPlan.id === 'annual' && selectedTrialDays
+              ? t('pro.cta.annual', { days: selectedTrialDays })
+              : selectedPlan.id === 'annual'
+                ? t('pro.cta.annualNoTrial')
+                : t(`pro.cta.${selectedPlan.id}`)}
         </Button>
         {message && <p role="status" className="text-center text-sm text-[var(--text-secondary)]">{message}</p>}
         {error && !message && (
-          <p role="status" className="text-center text-sm text-[var(--color-coral)]">{t('pro.purchaseError')}</p>
+          <p role="status" className="text-center text-sm text-[var(--color-coral)]">{t('pro.error.body')}</p>
         )}
       </div>
 
@@ -197,6 +205,9 @@ export default function ProPage() {
         <Button variant="outline" disabled={restoring || status !== 'ready'} isLoading={restoring} onClick={() => void handleRestore()}>
           {restoring ? t('pro.restoring') : t('pro.restore')}
         </Button>
+        {platform === 'web' && status === 'ready' && (
+          <p className="max-w-md text-center text-xs text-[var(--text-tertiary)]">{t('pro.restoreWebHint')}</p>
+        )}
         <p className="text-center text-xs text-[var(--text-tertiary)]">{t('pro.disclaimer')}</p>
         <div className="flex items-center gap-4 text-xs">
           <Link href="/terms" className="underline text-[var(--text-secondary)]">{t('pro.terms')}</Link>

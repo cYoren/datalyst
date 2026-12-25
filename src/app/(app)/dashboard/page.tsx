@@ -107,8 +107,7 @@ export default function DashboardPage() {
     const router = useRouter();
     const { habits, stats, insights, readiness, isLoading, isError, hasData, refresh: refreshHabits } = useDashboard();
     const [isAdHocModalOpen, setIsAdHocModalOpen] = useState(false);
-    const [showInsightCelebration, setShowInsightCelebration] = useState(false);
-    const [showCorrelationPaywall, setShowCorrelationPaywall] = useState(false);
+    const [correlationModal, setCorrelationModal] = useState<'celebration' | 'paywall' | null>(null);
     const [newInsightText, setNewInsightText] = useState<string | null>(null);
     const billing = useBilling();
     // Small screens show one insight so the check-in stays near the top.
@@ -131,7 +130,7 @@ export default function DashboardPage() {
         if (!seen) {
             // localStorage is client-only, so this has to run after hydration.
             // eslint-disable-next-line react-hooks/set-state-in-effect
-            setShowInsightCelebration(true);
+            setCorrelationModal('celebration');
             localStorage.setItem('datalyst_insight_celebrated', '1');
             localStorage.setItem('datalyst_seen_insight_count', String(insights.correlations.length));
             return;
@@ -162,21 +161,41 @@ export default function DashboardPage() {
             alreadySeen,
         })) return;
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        setShowCorrelationPaywall(true);
+        setCorrelationModal((current) => current === 'celebration' ? current : 'paywall');
     }, [insights, billing.status, billing.isPro]);
 
     const realCorrelation = firstRealCorrelation<DashboardCorrelation>(insights?.correlations);
 
-    const dismissCorrelationModal = () => {
-        if (showCorrelationPaywall) {
-            try {
-                localStorage.setItem('datalyst_correlation_paywall_seen', '1');
-            } catch {
-                /* storage unavailable: the modal will try again next visit */
-            }
-            setShowCorrelationPaywall(false);
+    const paywallEligible = () => {
+        let alreadySeen = false;
+        try {
+            alreadySeen = localStorage.getItem('datalyst_correlation_paywall_seen') === '1';
+        } catch {
+            alreadySeen = false;
         }
-        setShowInsightCelebration(false);
+        return shouldShowCorrelationPaywall({
+            correlations: insights?.correlations,
+            isPro: billing.isPro,
+            billingReady: billing.status === 'ready',
+            alreadySeen,
+        });
+    };
+
+    const markPaywallSeen = () => {
+        try {
+            localStorage.setItem('datalyst_correlation_paywall_seen', '1');
+        } catch {
+            /* storage unavailable: the paywall will try again next visit */
+        }
+    };
+
+    const dismissCorrelationModal = () => {
+        if (correlationModal === 'celebration') {
+            setCorrelationModal(paywallEligible() ? 'paywall' : null);
+            return;
+        }
+        if (correlationModal === 'paywall') markPaywallSeen();
+        setCorrelationModal(null);
     };
 
     /**
@@ -536,14 +555,14 @@ export default function DashboardPage() {
                 onLogComplete={refreshHabits}
             />
 
-            {/* First-Insight Celebration and first-correlation Pro sheet */}
+            {/* One correlation modal state machine: celebration first, then the Pro sheet. */}
             <Modal
-                isOpen={showInsightCelebration || showCorrelationPaywall}
+                isOpen={correlationModal !== null}
                 onClose={dismissCorrelationModal}
-                title={showInsightCelebration ? t('dashboard.celebrate.title') : t('pro.paywall.correlation.title')}
+                title={correlationModal === 'celebration' ? t('dashboard.celebrate.title') : t('pro.paywall.correlation.title')}
             >
                 <div className="space-y-5 text-center">
-                    {showInsightCelebration && (
+                    {correlationModal === 'celebration' && (
                         <>
                             <Sparkles className="mx-auto h-10 w-10 text-[var(--color-accent)]" aria-hidden />
                             <p className="text-[var(--text-secondary)]">
@@ -551,12 +570,12 @@ export default function DashboardPage() {
                             </p>
                         </>
                     )}
-                    {realCorrelation && (
+                    {correlationModal === 'paywall' && realCorrelation && (
                         <div className="rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-bg-subtle)] p-4 text-left">
                             <p className="text-sm font-medium text-[var(--text-primary)]">{realCorrelation.text}</p>
                         </div>
                     )}
-                    {showCorrelationPaywall ? (
+                    {correlationModal === 'paywall' ? (
                         <div className="space-y-3 text-center">
                             <p className="text-sm text-[var(--text-secondary)]">{t('pro.paywall.correlation.body')}</p>
                             <Link

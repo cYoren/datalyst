@@ -4,8 +4,10 @@ import {
   FREE_CAPS,
   PRO_CAPS,
   PRO_PLANS,
+  effectiveTrialDays,
   formatUsd,
   getPlan,
+  isFreeCapReached,
   planForPackage,
   plansByPackage,
   revenueCatApiKey,
@@ -36,6 +38,7 @@ describe('plan configuration', () => {
       trackers: 3,
       activeExperiments: 1,
       aiExplanationsPerWeek: 1,
+      aiExplanationWindowDays: 7,
       shareWatermark: true,
     });
     expect(PRO_CAPS.aiFairUse).toBe(true);
@@ -72,6 +75,21 @@ describe('billing helpers', () => {
     expect(trialDaysFromIso('P1W')).toBe(7);
     expect(trialDaysFromIso('P1M')).toBeNull();
     expect(getPlan('annual').productId).toBe('datalyst_pro_annual');
+  });
+
+  it('trusts the live package trial over the plan default', () => {
+    const annual = getPlan('annual');
+    expect(effectiveTrialDays(annual, null)).toBe(7);
+    expect(effectiveTrialDays(annual, { trialDays: 7 })).toBe(7);
+    expect(effectiveTrialDays(annual, { trialDays: null })).toBeNull();
+    expect(effectiveTrialDays(annual, { trialDays: 14 })).toBe(14);
+  });
+
+  it('enforces free caps only for non-Pro accounts', () => {
+    expect(isFreeCapReached(false, 3, FREE_CAPS.trackers)).toBe(true);
+    expect(isFreeCapReached(false, 2, FREE_CAPS.trackers)).toBe(false);
+    expect(isFreeCapReached(true, 10, FREE_CAPS.trackers)).toBe(false);
+    expect(isFreeCapReached(false, 1, FREE_CAPS.activeExperiments)).toBe(true);
   });
 
   it('reads RevenueCat keys from public env vars and fails closed when missing', () => {

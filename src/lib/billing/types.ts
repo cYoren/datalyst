@@ -1,4 +1,4 @@
-import type { PlanId } from './plans';
+import type { PlanId, BillingPlatform } from './plans';
 
 /** Normalized package shape shared by the native and web RevenueCat adapters. */
 export interface BillingPackage {
@@ -21,6 +21,8 @@ export interface BillingCustomer {
 
 export interface BillingAdapter {
   configure(): Promise<void>;
+  identify(userId: string): Promise<BillingCustomer>;
+  logOut(): Promise<void>;
   getCustomerInfo(): Promise<BillingCustomer>;
   getOfferings(): Promise<BillingPackage[]>;
   purchase(pkg: BillingPackage): Promise<BillingCustomer>;
@@ -39,6 +41,7 @@ export type BillingStatus = 'loading' | 'ready' | 'unconfigured' | 'error';
 export interface BillingContextValue {
   status: BillingStatus;
   configured: boolean;
+  platform: BillingPlatform;
   isPro: boolean;
   packages: BillingPackage[];
   error: string | null;

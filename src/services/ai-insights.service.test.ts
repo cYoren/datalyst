@@ -3,15 +3,16 @@ const mocks = vi.hoisted(() => ({
   prisma: { user: { findUnique: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
     subvariable: { findMany: vi.fn() }, subvariableEntry: { findMany: vi.fn() },
     insightsCache: { findUnique: vi.fn(), upsert: vi.fn() }, aiDailyUsage: { upsert: vi.fn(), updateMany: vi.fn() }, $transaction: vi.fn() },
-  correlations: vi.fn(), explain: vi.fn(), rateLimit: vi.fn(),
+  correlations: vi.fn(), explain: vi.fn(), rateLimit: vi.fn(), isProUser: vi.fn(),
 }));
+vi.mock('@/lib/billing/entitlement.server', () => ({ isProUser: mocks.isProUser }));
 vi.mock('@/lib/prisma', () => ({ prisma: mocks.prisma }));
 vi.mock('./stats.service', () => ({ StatsService: { calculateGlobalCorrelations: mocks.correlations } }));
 vi.mock('@/ai/insights', async importOriginal => ({ ...await importOriginal<typeof import('@/ai/insights')>(), explainEvidence: mocks.explain }));
 // The limiter keeps process-wide buckets; its own behaviour is covered in
 // src/ai/__tests__/rate-limit.test.ts, so here it is a switch we can flip.
 vi.mock('@/ai/rate-limit', () => ({ checkAiRateLimit: mocks.rateLimit, AI_RUNS_PER_MINUTE: 6 }));
-import { generateAiInsights } from './ai-insights.service';
+import { configuredDailyLimitUsd, generateAiInsights } from './ai-insights.service';
 import { buildEvidence, evidenceHash } from '@/ai/insights';
 
 const consentAt = new Date('2026-10-07T00:00:00Z');
@@ -31,6 +32,7 @@ beforeEach(() => {
   mocks.correlations.mockResolvedValue([row]);
   mocks.explain.mockResolvedValue({ version: 1, findings: [] });
   mocks.rateLimit.mockReturnValue({ allowed: true, limit: 6, remaining: 5, resetSeconds: 60 });
+  mocks.isProUser.mockResolvedValue(false);
 });
 
 describe('AI insight consent, ownership and durable budget', () => {
@@ -127,5 +129,44 @@ describe('AI insight consent, ownership and durable budget', () => {
     // bucket is not, so a cached answer costs nothing.
     expect(mocks.rateLimit).toHaveBeenCalledWith('owner', 'insights:request', 12);
     expect(mocks.rateLimit).not.toHaveBeenCalledWith('owner', 'insights');
+  });
+
+  it('gives free users one explanation per 7 days', async () => {
+    mocks.prisma.user.findUnique.mockResolvedValue({
+      aiConsent: true,
+      aiConsentAt: consentAt,
+      aiLastExplanationAt: new Date(Date.now() - 2 * 86_400_000),
+    });
+    await expect(generateAiInsights('owner')).rejects.toMatchObject({ state: 'budget_exceeded', status: 429 });
+    expect(mocks.correlations).not.toHaveBeenCalled();
+    expect(mocks.explain).not.toHaveBeenCalled();
+
+    mocks.prisma.user.findUnique.mockResolvedValue({
+      aiConsent: true,
+      aiConsentAt: consentAt,
+      aiLastExplanationAt: new Date(Date.now() - 8 * 86_400_000),
+    });
+    await generateAiInsights('owner');
+    expect(mocks.explain).toHaveBeenCalled();
+  });
+
+  it('lets Pro skip the free weekly quota and records the last explanation', async () => {
+    mocks.isProUser.mockResolvedValue(true);
+    mocks.prisma.user.findUnique.mockResolvedValue({
+      aiConsent: true,
+      aiConsentAt: consentAt,
+      aiLastExplanationAt: new Date(),
+    });
+    await generateAiInsights('owner');
+    expect(mocks.prisma.user.updateMany.mock.calls[0][0].data).toMatchObject({ aiLastExplanationAt: expect.any(Date) });
+    expect(mocks.explain).toHaveBeenCalled();
+  });
+
+  it('keeps separate free and Pro daily budget fallbacks', () => {
+    expect(configuredDailyLimitUsd(undefined, 0.10)).toBe(0.10);
+    expect(configuredDailyLimitUsd(undefined, 0.50)).toBe(0.50);
+    expect(configuredDailyLimitUsd('', 0.50)).toBe(0.50);
+    expect(configuredDailyLimitUsd('invalid', 0.50)).toBe(0);
+    expect(configuredDailyLimitUsd('2', 0.50)).toBe(1);
   });
 });

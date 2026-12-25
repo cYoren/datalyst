@@ -440,7 +440,8 @@ const area: AreaMessages = {
     'lab.ai.updateError': 'Unable to update AI preferences.',
     'lab.ai.insufficientEvidence':
       'Keep checking in. No reliable correlation packet is available yet.',
-    'lab.ai.budgetExceeded': 'Daily AI limit reached. Try again tomorrow.',
+    'lab.ai.budgetExceeded':
+      'AI explanation limit reached. Free includes one every 7 days; Pro has a daily fair use limit.',
     'lab.ai.rateLimited':
       'That was a lot of insight requests in a minute. Try again shortly.',
     'lab.ai.consentRequired': 'Enable AI insights in Settings first.',
@@ -947,7 +948,7 @@ const area: AreaMessages = {
     'lab.ai.insufficientEvidence':
       'Continue fazendo check-in. Ainda não há um pacote de correlação confiável.',
     'lab.ai.budgetExceeded':
-      'Limite diário de IA atingido. Tente de novo amanhã.',
+      'Limite de explicação por IA atingido. O grátis inclui uma a cada 7 dias; o Pro tem um limite diário de uso justo.',
     'lab.ai.rateLimited':
       'Foram muitos pedidos de insight em um minuto. Tente de novo em breve.',
     'lab.ai.consentRequired':

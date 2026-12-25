@@ -4,6 +4,9 @@ import { z } from 'zod';
 import { SubvariableType } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { TemplateService } from './template.service';
+import { ServiceError } from '@/lib/error-utils';
+import { FREE_CAPS, isFreeCapReached } from '@/lib/billing/plans';
+import { isProUser } from '@/lib/billing/entitlement.server';
 import type { HabitSchedule } from '@/types';
 
 type SubvariableInput = Omit<z.infer<typeof createSubvariableSchema>, 'habitId'> & {
@@ -29,6 +32,13 @@ export class HabitService {
      * Optionally uses a template to pre-populate data
      */
     static async createHabit(userId: string, data: CreateHabitInput) {
+        const isPro = await isProUser(userId);
+        if (!isPro) {
+            const activeTrackers = await prisma.habit.count({ where: { userId, archived: false } });
+            if (isFreeCapReached(isPro, activeTrackers, FREE_CAPS.trackers)) {
+                throw new ServiceError('Free plan supports up to 3 trackers. Upgrade to Pro for unlimited trackers.', 403);
+            }
+        }
         const { subvariables, templateId, templateOrigin, ...habitData } = data;
 
         // If templateId provided, load template and merge with provided data

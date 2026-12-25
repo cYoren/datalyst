@@ -56,6 +56,7 @@ export const FREE_CAPS = {
   trackers: 3,
   activeExperiments: 1,
   aiExplanationsPerWeek: 1,
+  aiExplanationWindowDays: 7,
   shareWatermark: true,
 } as const;
 
@@ -102,6 +103,19 @@ export function getPlan(id: PlanId): ProPlan {
  * Find the Pro plan for a RevenueCat package. Product ID wins because it is
  * unique per store; the standard package identifier is the fallback.
  */
+/** A live store package is the source of truth; plan defaults only fill an unavailable store. */
+export function effectiveTrialDays(
+  plan: Pick<ProPlan, 'trialDays'>,
+  pkg: { trialDays: number | null } | null | undefined,
+): number | null {
+  return pkg ? pkg.trialDays : plan.trialDays;
+}
+
+/** True when a free account has reached a numeric cap. Pro accounts have no cap. */
+export function isFreeCapReached(isPro: boolean, currentCount: number, freeCap: number): boolean {
+  return !isPro && currentCount >= freeCap;
+}
+
 export function planForPackage(input: { productId?: string | null; identifier?: string | null }): ProPlan | null {
   if (input.productId) {
     const byProduct = PRO_PLANS.find((plan) => plan.productId === input.productId);

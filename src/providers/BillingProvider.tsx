@@ -4,13 +4,13 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { Capacitor } from '@capacitor/core';
 import { createNativeBillingAdapter } from '@/lib/billing/native';
 import { createWebBillingAdapter } from '@/lib/billing/web';
+import type { BillingPlatform } from '@/lib/billing/plans';
 import type { BillingAdapter, BillingContextValue, BillingPackage, BillingPurchaseResult, BillingStatus } from '@/lib/billing/types';
-
-const GUEST_ID_KEY = 'datalyst_billing_guest_id';
 
 const defaultContext: BillingContextValue = {
   status: 'unconfigured',
   configured: false,
+  platform: 'web',
   isPro: false,
   packages: [],
   error: null,
@@ -23,23 +23,9 @@ const defaultContext: BillingContextValue = {
 
 const BillingContext = createContext<BillingContextValue>(defaultContext);
 
-function platformFor(): 'ios' | 'android' | 'web' {
+function platformFor(): BillingPlatform {
   if (!Capacitor.isNativePlatform()) return 'web';
   return Capacitor.getPlatform() === 'ios' ? 'ios' : 'android';
-}
-
-function webGuestId(): string | null {
-  try {
-    const existing = localStorage.getItem(GUEST_ID_KEY);
-    if (existing) return existing;
-    const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
-      ? crypto.randomUUID()
-      : `guest-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    localStorage.setItem(GUEST_ID_KEY, id);
-    return id;
-  } catch {
-    return null;
-  }
 }
 
 function isCancelled(error: unknown): boolean {
@@ -51,13 +37,9 @@ function isCancelled(error: unknown): boolean {
     || record.code === 'PURCHASE_CANCELLED_ERROR';
 }
 
-function createAdapter(appUserID: string | null): BillingAdapter | null {
-  const platform = platformFor();
-  if (platform === 'ios' || platform === 'android') {
-    return createNativeBillingAdapter(platform, appUserID);
-  }
-  const id = appUserID || webGuestId();
-  return id ? createWebBillingAdapter(id) : null;
+function createAdapter(platform: BillingPlatform): BillingAdapter | null {
+  if (platform === 'ios' || platform === 'android') return createNativeBillingAdapter(platform);
+  return createWebBillingAdapter();
 }
 
 export function useBilling(): BillingContextValue {
@@ -74,60 +56,102 @@ export function BillingProvider({
   children: React.ReactNode;
 }) {
   const [status, setStatus] = useState<BillingStatus>('loading');
+  const [platform, setPlatform] = useState<BillingPlatform>('web');
   const [isPro, setIsPro] = useState(false);
   const [packages, setPackages] = useState<BillingPackage[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [purchasingPackageId, setPurchasingPackageId] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const adapterRef = useRef<BillingAdapter | null>(null);
+  const identifiedUserIdRef = useRef<string | null>(null);
+  const runIdRef = useRef(0);
+  const userIdRef = useRef<string | null>(userId ?? null);
 
-  const loadCustomer = useCallback(async (adapter: BillingAdapter) => {
-    const customer = await adapter.getCustomerInfo();
-    setIsPro(customer.isPro);
+  useEffect(() => {
+    userIdRef.current = userId ?? null;
+  }, [userId]);
+
+  const initialize = useCallback(async () => {
+    const runId = ++runIdRef.current;
+    const nextPlatform = platformFor();
+    const adapter = createAdapter(nextPlatform);
+    adapterRef.current = adapter;
+    setPlatform(nextPlatform);
+    if (!adapter) {
+      identifiedUserIdRef.current = null;
+      setStatus('unconfigured');
+      setIsPro(false);
+      setPackages([]);
+      setError(null);
+      return;
+    }
+
+    setStatus('loading');
+    setError(null);
+    try {
+      await adapter.configure();
+      if (runId !== runIdRef.current) return;
+      let customer = await adapter.getCustomerInfo();
+      const currentUserId = userIdRef.current;
+      if (currentUserId && currentUserId !== identifiedUserIdRef.current) {
+        customer = await adapter.identify(currentUserId);
+        identifiedUserIdRef.current = currentUserId;
+      }
+      const loadedPackages = await adapter.getOfferings();
+      if (runId !== runIdRef.current) return;
+      setIsPro(customer.isPro);
+      setPackages(loadedPackages);
+      setStatus('ready');
+    } catch (loadError) {
+      if (runId !== runIdRef.current) return;
+      setError(loadError instanceof Error ? loadError.message : 'load_failed');
+      setStatus('error');
+    }
   }, []);
 
   useEffect(() => {
     if (!ready) return;
-    let cancelled = false;
     void (async () => {
       // Yield once so every state update lands after the effect body.
       await Promise.resolve();
-      if (cancelled) return;
-      const adapter = createAdapter(userId ?? null);
-      adapterRef.current = adapter;
-      if (!adapter) {
-        setStatus('unconfigured');
-        setIsPro(false);
-        setPackages([]);
-        setError(null);
-        return;
-      }
-
-      setStatus('loading');
-      setError(null);
-      try {
-        await adapter.configure();
-        if (cancelled) return;
-        const [customer, loadedPackages] = await Promise.all([
-          adapter.getCustomerInfo(),
-          adapter.getOfferings(),
-        ]);
-        if (cancelled) return;
-        setIsPro(customer.isPro);
-        setPackages(loadedPackages);
-        setStatus('ready');
-      } catch (loadError) {
-        if (cancelled) return;
-        setError(loadError instanceof Error ? loadError.message : 'load_failed');
-        setStatus('error');
-      }
+      await initialize();
     })();
-
     return () => {
-      cancelled = true;
+      runIdRef.current += 1;
       adapterRef.current = null;
     };
-  }, [ready, userId]);
+  }, [ready, initialize]);
+
+  // Auth changes reuse the configured SDK: native logIn/logOut, web identifyUser alias.
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const adapter = adapterRef.current;
+    if (!adapter) return;
+    const current = userId ?? null;
+    const previous = identifiedUserIdRef.current;
+    if (current === previous) return;
+    if (!current) {
+      void (async () => {
+        try {
+          await adapter.logOut();
+          identifiedUserIdRef.current = null;
+          setIsPro(false);
+        } catch (identityError) {
+          setError(identityError instanceof Error ? identityError.message : 'identity_failed');
+        }
+      })();
+      return;
+    }
+    void (async () => {
+      try {
+        const customer = await adapter.identify(current);
+        identifiedUserIdRef.current = current;
+        setIsPro(customer.isPro);
+      } catch (identityError) {
+        setError(identityError instanceof Error ? identityError.message : 'identity_failed');
+      }
+    })();
+  }, [userId, status]);
 
   const purchase = useCallback(async (pkg: BillingPackage): Promise<BillingPurchaseResult> => {
     const adapter = adapterRef.current;
@@ -166,20 +190,27 @@ export function BillingProvider({
 
   const refresh = useCallback(async () => {
     const adapter = adapterRef.current;
-    if (!adapter) return;
+    if (status !== 'ready' || !adapter) {
+      await initialize();
+      return;
+    }
     try {
-      await loadCustomer(adapter);
-      setPackages(await adapter.getOfferings());
-      setStatus('ready');
+      const [customer, loadedPackages] = await Promise.all([
+        adapter.getCustomerInfo(),
+        adapter.getOfferings(),
+      ]);
+      setIsPro(customer.isPro);
+      setPackages(loadedPackages);
       setError(null);
     } catch (refreshError) {
       setError(refreshError instanceof Error ? refreshError.message : 'refresh_failed');
     }
-  }, [loadCustomer]);
+  }, [status, initialize]);
 
   const value = useMemo<BillingContextValue>(() => ({
     status,
     configured: status !== 'unconfigured',
+    platform,
     isPro,
     packages,
     error,
@@ -188,7 +219,7 @@ export function BillingProvider({
     purchase,
     restore,
     refresh,
-  }), [status, isPro, packages, error, purchasingPackageId, restoring, purchase, restore, refresh]);
+  }), [status, platform, isPro, packages, error, purchasingPackageId, restoring, purchase, restore, refresh]);
 
   return <BillingContext.Provider value={value}>{children}</BillingContext.Provider>;
 }
