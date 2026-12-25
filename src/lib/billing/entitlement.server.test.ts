@@ -48,6 +48,15 @@ describe('RevenueCat server entitlement', () => {
     }));
   });
 
+  it('does not cache negative entitlement results', async () => {
+    vi.stubEnv('REVENUECAT_SECRET_API_KEY', 'sk_secret');
+    const fetchMock = vi.fn(async () => Response.json({ subscriber: { entitlements: {} } }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(isProUser('user-free')).resolves.toBe(false);
+    await expect(isProUser('user-free')).resolves.toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   it('fails closed on HTTP or network errors', async () => {
     vi.stubEnv('REVENUECAT_SECRET_API_KEY', 'sk_secret');
     vi.stubGlobal('fetch', vi.fn(async () => new Response('nope', { status: 500 })));

@@ -65,6 +65,8 @@ export function BillingProvider({
   const adapterRef = useRef<BillingAdapter | null>(null);
   const identifiedUserIdRef = useRef<string | null>(null);
   const runIdRef = useRef(0);
+  const identityRunIdRef = useRef(0);
+  const identityChainRef = useRef<Promise<void>>(Promise.resolve());
   const userIdRef = useRef<string | null>(userId ?? null);
 
   useEffect(() => {
@@ -130,27 +132,26 @@ export function BillingProvider({
     const current = userId ?? null;
     const previous = identifiedUserIdRef.current;
     if (current === previous) return;
-    if (!current) {
-      void (async () => {
-        try {
+    const identityRunId = ++identityRunIdRef.current;
+    identityChainRef.current = identityChainRef.current.catch(() => undefined).then(async () => {
+      if (identityRunId !== identityRunIdRef.current) return;
+      try {
+        if (!current) {
           await adapter.logOut();
+          if (identityRunId !== identityRunIdRef.current || userIdRef.current !== current) return;
           identifiedUserIdRef.current = null;
           setIsPro(false);
-        } catch (identityError) {
-          setError(identityError instanceof Error ? identityError.message : 'identity_failed');
+          return;
         }
-      })();
-      return;
-    }
-    void (async () => {
-      try {
         const customer = await adapter.identify(current);
+        if (identityRunId !== identityRunIdRef.current || userIdRef.current !== current) return;
         identifiedUserIdRef.current = current;
         setIsPro(customer.isPro);
       } catch (identityError) {
+        if (identityRunId !== identityRunIdRef.current || userIdRef.current !== current) return;
         setError(identityError instanceof Error ? identityError.message : 'identity_failed');
       }
-    })();
+    });
   }, [userId, status]);
 
   const purchase = useCallback(async (pkg: BillingPackage): Promise<BillingPurchaseResult> => {

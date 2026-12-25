@@ -64,6 +64,13 @@ describe('Pro page', () => {
     expect(screen.getByRole('button', { name: 'Subscribe annual' })).toBeInTheDocument();
   });
 
+  it('does not promise a trial when the store package is unavailable', () => {
+    mockBilling({ packages: [] });
+    renderPage();
+    expect(screen.queryByText(/free trial/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Subscribe annual' })).toBeDisabled();
+  });
+
   it('reports a pending purchase instead of claiming Pro is active', async () => {
     mockBilling({ purchase: vi.fn(async () => ({ ok: true, isPro: false })) });
     renderPage();

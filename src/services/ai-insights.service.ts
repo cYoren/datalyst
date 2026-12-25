@@ -85,15 +85,33 @@ export async function generateAiInsights(userId: string) {
     defaultTimeoutMs: 20000, retryOptions: { maxRetries: 0 },
     onRunComplete: logAiRun,
   });
+  const quotaCutoff = new Date(Date.now() - FREE_CAPS.aiExplanationWindowDays * 86_400_000);
   // Hold the consent row lock from the final consent check through dispatch and publication:
   // a revocation (an UPDATE on the same row) waits for an in-flight request, and a request
   // started after revocation sees aiConsent = false, so nothing is sent once revoke returns.
+  // The free weekly slot is claimed with the same row lock, so two concurrent requests cannot
+  // both pass the early read and both consume one weekly slot.
   const result = await prisma.$transaction(async tx => {
     const stillConsented = await tx.user.updateMany({
       where: { id: userId, aiConsent: true, aiConsentAt: profile.aiConsentAt },
-      data: { aiConsent: true, aiLastExplanationAt: new Date() },
+      data: { aiConsent: true },
     });
     if (!stillConsented.count) throw new InsightAvailabilityError('consent_required', 403);
+    const claimed = await tx.user.updateMany({
+      where: isPro
+        ? { id: userId }
+        : {
+            id: userId,
+            OR: [
+              { aiLastExplanationAt: null },
+              { aiLastExplanationAt: { lte: quotaCutoff } },
+            ],
+          },
+      data: { aiLastExplanationAt: new Date() },
+    });
+    if (!claimed.count) {
+      throw new InsightAvailabilityError(isPro ? 'consent_required' : 'budget_exceeded', isPro ? 403 : 429);
+    }
     const explained = await explainEvidence(policy, facts, history, config.modelId);
     const aiFields = { aiData: explained as unknown as Prisma.InputJsonValue, aiEvidenceHash: hash,
       aiExpiresAt: new Date(Date.now() + 3600000) };

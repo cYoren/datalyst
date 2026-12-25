@@ -103,12 +103,9 @@ export function getPlan(id: PlanId): ProPlan {
  * Find the Pro plan for a RevenueCat package. Product ID wins because it is
  * unique per store; the standard package identifier is the fallback.
  */
-/** A live store package is the source of truth; plan defaults only fill an unavailable store. */
-export function effectiveTrialDays(
-  plan: Pick<ProPlan, 'trialDays'>,
-  pkg: { trialDays: number | null } | null | undefined,
-): number | null {
-  return pkg ? pkg.trialDays : plan.trialDays;
+/** Only a loaded store package can promise a trial. */
+export function effectiveTrialDays(pkg: { trialDays: number | null } | null | undefined): number | null {
+  return pkg ? pkg.trialDays : null;
 }
 
 /** True when a free account has reached a numeric cap. Pro accounts have no cap. */

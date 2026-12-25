@@ -24,6 +24,7 @@ import { track } from '@/lib/posthog';
 import { useT } from '@/i18n/client';
 import { useBilling } from '@/providers/BillingProvider';
 import { firstRealCorrelation, shouldShowCorrelationPaywall } from '@/lib/paywall';
+import { effectiveTrialDays, plansByPackage } from '@/lib/billing/plans';
 import Link from 'next/link';
 import { InfoTooltip } from '@/components/ui/Tooltip';
 import { isMedicationVariableId } from '@/lib/medication-variables';
@@ -165,6 +166,7 @@ export default function DashboardPage() {
     }, [insights, billing.status, billing.isPro]);
 
     const realCorrelation = firstRealCorrelation<DashboardCorrelation>(insights?.correlations);
+    const paywallTrialDays = effectiveTrialDays(plansByPackage(billing.packages).annual ?? null);
 
     const paywallEligible = () => {
         let alreadySeen = false;
@@ -578,6 +580,11 @@ export default function DashboardPage() {
                     {correlationModal === 'paywall' ? (
                         <div className="space-y-3 text-center">
                             <p className="text-sm text-[var(--text-secondary)]">{t('pro.paywall.correlation.body')}</p>
+                            {paywallTrialDays ? (
+                                <p className="text-sm font-medium text-[var(--color-accent)]">
+                                    {t('pro.paywall.correlation.trial', { days: paywallTrialDays })}
+                                </p>
+                            ) : null}
                             <Link
                                 href="/pro"
                                 onClick={dismissCorrelationModal}

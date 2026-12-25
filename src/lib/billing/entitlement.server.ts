@@ -52,7 +52,9 @@ export async function isProUser(userId: string): Promise<boolean> {
     if (!response.ok) return false;
     const payload = await response.json();
     const active = parseEntitlementActive(payload, revenueCatEntitlementId());
-    cache.set(userId, { isPro: active, expiresAt: Date.now() + CACHE_TTL_MS });
+    // Cache only positive entitlements so a purchase is visible on the very next request.
+    if (active) cache.set(userId, { isPro: true, expiresAt: Date.now() + CACHE_TTL_MS });
+    else cache.delete(userId);
     return active;
   } catch {
     return false;

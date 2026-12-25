@@ -77,12 +77,12 @@ describe('billing helpers', () => {
     expect(getPlan('annual').productId).toBe('datalyst_pro_annual');
   });
 
-  it('trusts the live package trial over the plan default', () => {
-    const annual = getPlan('annual');
-    expect(effectiveTrialDays(annual, null)).toBe(7);
-    expect(effectiveTrialDays(annual, { trialDays: 7 })).toBe(7);
-    expect(effectiveTrialDays(annual, { trialDays: null })).toBeNull();
-    expect(effectiveTrialDays(annual, { trialDays: 14 })).toBe(14);
+  it('only claims a trial when a live store package carries one', () => {
+    expect(effectiveTrialDays(null)).toBeNull();
+    expect(effectiveTrialDays(undefined)).toBeNull();
+    expect(effectiveTrialDays({ trialDays: 7 })).toBe(7);
+    expect(effectiveTrialDays({ trialDays: null })).toBeNull();
+    expect(effectiveTrialDays({ trialDays: 14 })).toBe(14);
   });
 
   it('enforces free caps only for non-Pro accounts', () => {

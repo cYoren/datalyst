@@ -77,7 +77,7 @@ describe('AI insight consent, ownership and durable budget', () => {
     mocks.prisma.insightsCache.upsert.mockImplementation(async () => { order.push('publish'); });
     mocks.prisma.$transaction.mockImplementation(async fn => { order.push('begin'); const r = await fn(mocks.prisma); order.push('commit'); return r; });
     await generateAiInsights('owner');
-    expect(order).toEqual(['begin', 'lock', 'dispatch', 'publish', 'commit']);
+    expect(order).toEqual(['begin', 'lock', 'lock', 'dispatch', 'publish', 'commit']);
   });
   it('does not publish a result after consent was withdrawn in flight', async () => {
     mocks.prisma.user.updateMany.mockResolvedValue({ count: 0 });
@@ -158,8 +158,27 @@ describe('AI insight consent, ownership and durable budget', () => {
       aiLastExplanationAt: new Date(),
     });
     await generateAiInsights('owner');
-    expect(mocks.prisma.user.updateMany.mock.calls[0][0].data).toMatchObject({ aiLastExplanationAt: expect.any(Date) });
+    expect(mocks.prisma.user.updateMany.mock.calls.some(([arg]) => {
+      const data = (arg as { data?: Record<string, unknown> }).data;
+      return data?.aiLastExplanationAt instanceof Date;
+    })).toBe(true);
     expect(mocks.explain).toHaveBeenCalled();
+  });
+
+  it('claims the free weekly slot atomically before dispatch', async () => {
+    mocks.isProUser.mockResolvedValue(false);
+    mocks.prisma.user.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+    await expect(generateAiInsights('owner')).rejects.toMatchObject({ state: 'budget_exceeded', status: 429 });
+    expect(mocks.prisma.user.updateMany.mock.calls[1][0].where).toMatchObject({
+      id: 'owner',
+      OR: [
+        { aiLastExplanationAt: null },
+        { aiLastExplanationAt: { lte: expect.any(Date) } },
+      ],
+    });
+    expect(mocks.explain).not.toHaveBeenCalled();
   });
 
   it('keeps separate free and Pro daily budget fallbacks', () => {

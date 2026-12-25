@@ -100,4 +100,36 @@ describe('BillingProvider', () => {
     await waitFor(() => expect(adapter.logOut).toHaveBeenCalled());
     expect(adapter.configure).toHaveBeenCalledTimes(1);
   });
+
+  it('serializes rapid auth changes and ignores a stale logout result', async () => {
+    vi.mocked(adapter.identify).mockResolvedValueOnce({ isPro: true, managementURL: null });
+    const order: string[] = [];
+    let releaseLogout: () => void = () => undefined;
+    let releaseIdentify: (value: { isPro: boolean; managementURL: null }) => void = () => undefined;
+    vi.mocked(adapter.logOut).mockImplementationOnce(async () => {
+      order.push('logout-start');
+      await new Promise<void>((resolve) => { releaseLogout = resolve; });
+      order.push('logout-end');
+    });
+    vi.mocked(adapter.identify).mockImplementationOnce(async () => {
+      order.push('identify-start');
+      return new Promise<{ isPro: boolean; managementURL: null }>((resolve) => { releaseIdentify = resolve; });
+    });
+
+    const { rerender } = render(<BillingProvider userId="user-1"><Probe /></BillingProvider>);
+    await screen.findByText('ready');
+    expect(screen.getByTestId('pro')).toHaveTextContent('pro');
+
+    rerender(<BillingProvider userId={null}><Probe /></BillingProvider>);
+    await waitFor(() => expect(adapter.logOut).toHaveBeenCalled());
+    rerender(<BillingProvider userId="user-2"><Probe /></BillingProvider>);
+    releaseLogout();
+    await waitFor(() => expect(order).toContain('logout-end'));
+    await waitFor(() => expect(order).toContain('identify-start'));
+    // The stale logout must not clear the current user's Pro state while identify is pending.
+    expect(screen.getByTestId('pro')).toHaveTextContent('pro');
+    releaseIdentify({ isPro: false, managementURL: null });
+    await waitFor(() => expect(screen.getByTestId('pro')).toHaveTextContent('free'));
+    expect(order).toEqual(['logout-start', 'logout-end', 'identify-start']);
+  });
 });

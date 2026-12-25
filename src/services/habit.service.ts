@@ -132,6 +132,16 @@ export class HabitService {
             throw new Error('Habit not found or access denied');
         }
 
+        if (existing.archived && data.archived === false) {
+            const isPro = await isProUser(userId);
+            if (!isPro) {
+                const activeTrackers = await prisma.habit.count({ where: { userId, archived: false } });
+                if (isFreeCapReached(isPro, activeTrackers, FREE_CAPS.trackers)) {
+                    throw new ServiceError('Free plan supports up to 3 trackers. Upgrade to Pro for unlimited trackers.', 403);
+                }
+            }
+        }
+
         return await prisma.$transaction(async (tx) => {
             // Update habit basic fields
             const updateData: Prisma.HabitUpdateInput = {};

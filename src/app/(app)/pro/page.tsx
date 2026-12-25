@@ -38,7 +38,7 @@ export default function ProPage() {
   const byPlan = plansByPackage(packages);
   const selectedPlan = getPlan(selectedPlanId);
   const selectedPackage = byPlan[selectedPlanId] ?? null;
-  const selectedTrialDays = effectiveTrialDays(selectedPlan, selectedPackage);
+  const selectedTrialDays = effectiveTrialDays(selectedPackage);
 
   const formatAmount = (amount: number, currency = 'USD') => {
     try {
@@ -109,7 +109,7 @@ export default function ProPage() {
           const price = pkg ? pkg.priceString : formatUsd(plan.priceUsd);
           const currency = pkg?.currencyCode ?? 'USD';
           const amount = pkg ? pkg.price : plan.priceUsd;
-          const trialDays = effectiveTrialDays(plan, pkg);
+          const trialDays = effectiveTrialDays(pkg);
           const unavailable = status !== 'ready' || !pkg;
           return (
             <Card
