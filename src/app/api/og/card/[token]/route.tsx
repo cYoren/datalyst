@@ -34,19 +34,21 @@ export async function GET(request: Request, { params }: RouteParams) {
     const card = await findPublicShareCard(token);
     if (!card) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', ...NOINDEX } });
 
-    // Short public caching with conditional validation: a revalidation checks the row again,
-    // so revoked, expired or consent-withdrawn cards turn into 404 instead of a stale image.
-    const etag = `"${hashShareToken(token).slice(0, 16)}-${card.createdAt.getTime()}"`;
+    const { locale, t } = await getI18n();
+
+    // Always revalidate at the origin so revocation, expiry and consent withdrawal are seen
+    // immediately. The locale is part of the validator and the response varies on it.
+    const etag = `"${hashShareToken(token).slice(0, 16)}-${card.createdAt.getTime()}-${locale}"`;
     const cacheHeaders = {
-        'Cache-Control': 'public, max-age=0, s-maxage=60, must-revalidate',
+        'Cache-Control': 'public, max-age=0, s-maxage=0, must-revalidate',
         ETag: etag,
+        Vary: 'Accept-Language, Cookie, X-Datalyst-Locale',
         ...NOINDEX,
     };
     if (request.headers.get('if-none-match') === etag) {
         return new Response(null, { status: 304, headers: cacheHeaders });
     }
 
-    const { t } = await getI18n();
     const view = shareCardView(card.payload, t);
     const tone = card.payload.kind === 'correlation' ? '#5ed3b5' : '#ffd166';
 

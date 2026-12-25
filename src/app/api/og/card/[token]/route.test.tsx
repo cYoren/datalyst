@@ -1,11 +1,15 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const db = vi.hoisted(() => ({ find: vi.fn(), allow: vi.fn() }));
+const db = vi.hoisted(() => ({ find: vi.fn(), allow: vi.fn(), locale: 'en' as 'en' | 'pt-BR' }));
 vi.mock('@/services/share-card.service', () => ({
     findPublicShareCard: db.find,
     allowPublicShareCardRead: db.allow,
 }));
+vi.mock('@/i18n/server', async () => {
+    const { makeTranslate } = await import('@/i18n/translate');
+    return { getI18n: async () => ({ locale: db.locale, t: makeTranslate(db.locale) }) };
+});
 vi.mock('next/og', async () => {
     const { renderToStaticMarkup } = await import('react-dom/server');
     return {
@@ -28,6 +32,7 @@ const call = (req = request()) => GET(req, { params: Promise.resolve({ token: TO
 
 beforeEach(() => {
     vi.clearAllMocks();
+    db.locale = 'en';
     db.allow.mockResolvedValue(true);
     db.find.mockResolvedValue(generic);
 });
@@ -54,14 +59,15 @@ describe('share card Open Graph image', () => {
         expect(response.headers.get('X-Robots-Tag')).toContain('noindex');
     });
 
-    it('renders a noindex card with short public caching, ETag and the generic result', async () => {
+    it('renders a noindex card that always revalidates, varies by locale and includes locale in the ETag', async () => {
         const response = await call();
         const cacheControl = response.headers.get('cache-control');
         expect(cacheControl).toContain('public');
         expect(cacheControl).toContain('max-age=0');
-        expect(cacheControl).toContain('s-maxage=60');
+        expect(cacheControl).toContain('s-maxage=0');
         expect(cacheControl).toContain('must-revalidate');
-        expect(response.headers.get('etag')).toBe(`"${hashShareToken(TOKEN).slice(0, 16)}-${CREATED.getTime()}"`);
+        expect(response.headers.get('etag')).toBe(`"${hashShareToken(TOKEN).slice(0, 16)}-${CREATED.getTime()}-en"`);
+        expect(response.headers.get('Vary')).toBe('Accept-Language, Cookie, X-Datalyst-Locale');
         expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow, noarchive');
         const markup = await response.text();
         expect(markup).toContain('A pattern in my own data');
@@ -79,11 +85,18 @@ describe('share card Open Graph image', () => {
         expect(markup).toContain('A pattern between Sleep and Energy');
     });
 
-    it('revalidates with 304 only while the card is still readable', async () => {
-        const etag = `"${hashShareToken(TOKEN).slice(0, 16)}-${CREATED.getTime()}"`;
+    it('revalidates with 304 only while the card is still readable and the locale matches', async () => {
+        const etag = `"${hashShareToken(TOKEN).slice(0, 16)}-${CREATED.getTime()}-en"`;
         const cached = await call(request({ 'If-None-Match': etag }));
         expect(cached.status).toBe(304);
         expect(db.find).toHaveBeenCalledTimes(1);
+
+        // A different locale has a different validator and renders instead of 304.
+        db.locale = 'pt-BR';
+        const portuguese = await call(request({ 'If-None-Match': etag }));
+        expect(portuguese.status).toBe(200);
+        expect(portuguese.headers.get('etag')).toContain('-pt-BR"');
+        db.locale = 'en';
 
         // A revalidation checks the row again, so a card revoked since the cache entry is a 404.
         db.find.mockResolvedValue(null);

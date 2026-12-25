@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const prisma = vi.hoisted(() => Object.fromEntries(
-    ['user', 'habit', 'habitEntry', 'habitTemplate', 'experiment', 'appSessionLog', 'userEvent', 'insightsCache', 'aiDailyUsage', 'studyMember', 'studyParticipant', 'medication', 'medicationDose', 'labResult', 'timelineShare']
+    ['user', 'habit', 'habitEntry', 'habitTemplate', 'experiment', 'appSessionLog', 'userEvent', 'insightsCache', 'aiDailyUsage', 'studyMember', 'studyParticipant', 'medication', 'medicationDose', 'labResult', 'timelineShare', 'shareCard']
         .map(name => [name, { findUnique: vi.fn(), findMany: vi.fn() }]),
 ));
 vi.mock('@/lib/prisma', () => ({ prisma }));
@@ -17,6 +17,7 @@ beforeEach(() => {
     prisma.medicationDose.findMany.mockResolvedValue([{ id: 'd1', userId: 'owner', medicationId: 'm1', revisions: [{ revision: 1 }, { revision: 2 }] }]);
     prisma.labResult.findMany.mockResolvedValue([]);
     prisma.timelineShare.findMany.mockResolvedValue([{ id: 'share-1', periodStart: new Date('2026-11-03'), periodEnd: new Date('2026-12-03'), viewCount: 2 }]);
+    prisma.shareCard.findMany.mockResolvedValue([{ id: 'card-1', kind: 'correlation', payload: { kind: 'correlation', n: 21, pValue: 0.004 }, viewCount: 3 }]);
 });
 
 describe('full account AI export', () => {
@@ -29,6 +30,14 @@ describe('full account AI export', () => {
         expect(result.medicationDoses).toEqual([{ id: 'd1', userId: 'owner', medicationId: 'm1', revisions: [{ revision: 1 }, { revision: 2 }] }]);
         expect(result.labResults).toEqual([]);
         expect(result.timelineShares).toEqual([{ id: 'share-1', periodStart: new Date('2026-11-03'), periodEnd: new Date('2026-12-03'), viewCount: 2 }]);
+        expect(result.shareCards).toEqual([{ id: 'card-1', kind: 'correlation', payload: { kind: 'correlation', n: 21, pValue: 0.004 }, viewCount: 3 }]);
+        const cardQuery = prisma.shareCard.findMany.mock.calls[0][0];
+        expect(Object.keys(cardQuery.select)).not.toContain('tokenHash');
+        expect(Object.keys(cardQuery.select)).not.toContain('token');
+        expect(cardQuery.select).toEqual({
+            id: true, kind: true, payload: true, createdAt: true, expiresAt: true,
+            revokedAt: true, lastViewedAt: true, viewCount: true,
+        });
         // The share hash is the key a live link is matched on: it must never be in an export.
         const shareQuery = prisma.timelineShare.findMany.mock.calls[0][0];
         expect(shareQuery.select).toEqual({

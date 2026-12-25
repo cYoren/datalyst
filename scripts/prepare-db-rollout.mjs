@@ -160,7 +160,7 @@ function indexCheck() {
 
 function newTablePrimaryKeyCheck() {
   // CREATE TABLE IF NOT EXISTS skips a partially created table, so prove each new table's id key.
-  const tables = ['StudyReceipt', 'StudyAuditEvent', 'StudyFreeze', 'Medication', 'MedicationDose', 'MedicationDoseRevision', 'TimelineShare'];
+  const tables = ['StudyReceipt', 'StudyAuditEvent', 'StudyFreeze', 'Medication', 'MedicationDose', 'MedicationDoseRevision', 'TimelineShare', 'ShareCard'];
   return `DO $$\nDECLARE table_name TEXT;\nBEGIN\n  FOREACH table_name IN ARRAY ARRAY[${tables.map(quote).join(',')}] LOOP\n    IF NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.contype = 'p' AND c.convalidated AND c.conrelid = to_regclass(format('public.%I', table_name)) AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = 'id')]) THEN RAISE EXCEPTION 'Required primary key missing or incompatible: %', table_name; END IF;\n  END LOOP;\n  IF NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.contype = 'p' AND c.convalidated AND c.conrelid = 'public."CancelledDoseRequest"'::regclass AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = 'userId'), (SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = 'requestId')]) THEN RAISE EXCEPTION 'Required primary key missing or incompatible: CancelledDoseRequest'; END IF;\nEND $$;\n`;
 }
 
@@ -168,7 +168,7 @@ function foreignKeyCheck() {
   const references = [
     ['HealthImportConnection', 'userId', 'User'], ['AiDailyUsage', 'userId', 'User'],
     ['ExperimentAttestation', 'experimentId', 'Experiment'],
-    ['Medication', 'userId', 'User'],
+    ['Medication', 'userId', 'User'], ['ShareCard', 'userId', 'User'],
     ['MedicationDoseRevision', 'doseId', 'MedicationDose'], ['CancelledDoseRequest', 'userId', 'User'],
     ['StudyMember', 'studyId', 'Study'], ['StudyMember', 'userId', 'User'],
     ['StudyParticipant', 'studyId', 'Study'], ['StudyParticipant', 'userId', 'User'],

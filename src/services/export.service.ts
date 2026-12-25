@@ -27,6 +27,7 @@ export async function buildUserExport(userId: string) {
         medicationDoses,
         labResults,
         timelineShares,
+        shareCards,
     ] = await Promise.all([
         prisma.user.findUnique({
             where: { id: userId },
@@ -113,6 +114,21 @@ export async function buildUserExport(userId: string) {
             },
             orderBy: { createdAt: 'asc' },
         }),
+        // Shared result cards, never `tokenHash` for the same reason as timeline links.
+        prisma.shareCard.findMany({
+            where: { userId },
+            select: {
+                id: true,
+                kind: true,
+                payload: true,
+                createdAt: true,
+                expiresAt: true,
+                revokedAt: true,
+                lastViewedAt: true,
+                viewCount: true,
+            },
+            orderBy: { createdAt: 'asc' },
+        }),
     ]);
 
     const normalizedHabits = habits.map(habit => ({
@@ -152,5 +168,6 @@ export async function buildUserExport(userId: string) {
         medicationDoses,
         labResults,
         timelineShares,
+        shareCards,
     };
 }

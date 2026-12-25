@@ -27,7 +27,7 @@ export async function purgeRetention() {
     const opsDays = parseDays(process.env.RETENTION_USER_EVENT_DAYS, 365);
     const opsCutoff = new Date(now.getTime() - opsDays * 24 * 60 * 60 * 1000);
 
-    const [sessionResult, eventResult, insightsResult, usageResult, keyEventResult, codeResult, shareResult] = await Promise.all([
+    const [sessionResult, eventResult, insightsResult, usageResult, keyEventResult, codeResult, shareResult, shareCardResult] = await Promise.all([
         prisma.appSessionLog.deleteMany({
             where: { timestamp: { lt: sessionCutoff } },
         }),
@@ -53,6 +53,14 @@ export async function purgeRetention() {
                 ],
             },
         }),
+        prisma.shareCard.deleteMany({
+            where: {
+                OR: [
+                    { expiresAt: { lt: shareCutoff } },
+                    { revokedAt: { lt: shareCutoff } },
+                ],
+            },
+        }),
     ]);
 
     return {
@@ -63,6 +71,7 @@ export async function purgeRetention() {
             insightsCache: insightsCutoff.toISOString(),
             counters: opsCutoff.toISOString(),
             timelineShares: shareCutoff.toISOString(),
+            shareCards: shareCutoff.toISOString(),
         },
         deleted: {
             sessionLogs: sessionResult.count,
@@ -72,6 +81,7 @@ export async function purgeRetention() {
             keyEvents: keyEventResult.count,
             spentConnectCodes: codeResult.count,
             timelineShares: shareResult.count,
+            shareCards: shareCardResult.count,
         },
     };
 }
