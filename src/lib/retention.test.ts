@@ -9,6 +9,7 @@ const db = vi.hoisted(() => ({
     apiKeyEvent: { deleteMany: vi.fn() },
     connectCode: { deleteMany: vi.fn() },
     timelineShare: { deleteMany: vi.fn() },
+    shareCard: { deleteMany: vi.fn() },
 }));
 vi.mock('@/lib/prisma', () => ({ prisma: db }));
 
@@ -38,5 +39,20 @@ describe('purgeRetention', () => {
         expect(db.timelineShare.deleteMany.mock.calls[0][0].where).not.toHaveProperty('expiresAt');
         expect(result.deleted.timelineShares).toBe(3);
         expect(result.cutoffs.timelineShares).toBe(cutoff.toISOString());
+    });
+
+    it('deletes an expired or revoked share card row 30 days after it stopped being readable', async () => {
+        db.shareCard.deleteMany.mockResolvedValue({ count: 2 });
+        const result = await purgeRetention();
+
+        const where = db.shareCard.deleteMany.mock.calls[0][0].where;
+        expect(where.OR).toHaveLength(2);
+        const cutoff = where.OR[0].expiresAt.lt as Date;
+        expect(cutoff.getTime()).toBe(where.OR[1].revokedAt.lt.getTime());
+        const expected = Date.now() - 30 * DAY;
+        expect(Math.abs(cutoff.getTime() - expected)).toBeLessThan(60_000);
+        expect(where).not.toHaveProperty('expiresAt');
+        expect(result.deleted.shareCards).toBe(2);
+        expect(result.cutoffs.shareCards).toBe(cutoff.toISOString());
     });
 });

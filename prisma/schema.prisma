@@ -138,6 +138,7 @@ model User {
   cancelledDoseRequests CancelledDoseRequest[]
   labResults      LabResult[]
   timelineShares  TimelineShare[]
+  shareCards      ShareCard[]
   
   @@index([email])
 }
@@ -266,6 +267,30 @@ model TimelineShare {
 
   @@index([userId, createdAt])
   // The purge and the public read both walk this column.
+  @@index([expiresAt])
+  @@index([revokedAt])
+}
+
+// Public result card for a correlation or consistency summary. The payload holds only the
+// privacy-safe summary the owner chose to share, never raw entries or values.
+model ShareCard {
+  id          String   @id @default(cuid())
+  userId      String
+  /// SHA-256 hex of the URL-safe token. The token itself exists only in the creation response.
+  tokenHash   String   @unique
+  /// 'correlation' or 'streak'.
+  kind        String
+  /// Small summary snapshot chosen at creation time.
+  payload     Json
+  createdAt   DateTime @default(now())
+  /// At most 30 days after creation, whatever the person picked.
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  lastViewedAt DateTime?
+  viewCount   Int      @default(0)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
   @@index([expiresAt])
   @@index([revokedAt])
 }

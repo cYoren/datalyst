@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { AiInsightsPanel } from '@/components/insights/AiInsightsPanel';
+import { ShareResultButton } from '@/components/share/ShareResultButton';
 
 import { HabitCard } from '@/components/habits/HabitCard';
 import ActivityCalendar from '@/components/dashboard/ActivityCalendar';
@@ -109,6 +110,7 @@ export default function DashboardPage() {
     const { habits, stats, insights, readiness, isLoading, isError, hasData, refresh: refreshHabits } = useDashboard();
     const [isAdHocModalOpen, setIsAdHocModalOpen] = useState(false);
     const [correlationModal, setCorrelationModal] = useState<'celebration' | 'paywall' | null>(null);
+    const [shareIncludeNames, setShareIncludeNames] = useState(false);
     const [newInsightText, setNewInsightText] = useState<string | null>(null);
     const billing = useBilling();
     // Small screens show one insight so the check-in stays near the top.
@@ -192,6 +194,7 @@ export default function DashboardPage() {
     };
 
     const dismissCorrelationModal = () => {
+        setShareIncludeNames(false);
         if (correlationModal === 'celebration') {
             setCorrelationModal(paywallEligible() ? 'paywall' : null);
             return;
@@ -428,7 +431,13 @@ export default function DashboardPage() {
             {/* Consistency is context, not the goal: kept, but after the statistics. */}
             {habits.length > 0 && stats && (
                 <section aria-labelledby="consistency-heading" className="space-y-4">
-                    <SectionLabel index={3} id="consistency-heading">{t('dashboard.consistency.title')}</SectionLabel>
+                    <SectionLabel
+                        index={3}
+                        id="consistency-heading"
+                        aside={(stats.currentStreak ?? 0) > 0 ? <ShareResultButton kind="streak" variant="ghost" showStatus={false} /> : undefined}
+                    >
+                        {t('dashboard.consistency.title')}
+                    </SectionLabel>
                     <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                         {[
                             { label: t('dashboard.consistency.daysCheckedIn'), value: String(stats.totalLoggingDays || 0), tip: t('dashboard.consistency.daysCheckedInTip') },
@@ -604,6 +613,20 @@ export default function DashboardPage() {
                         <Button onClick={dismissCorrelationModal} className="w-full">
                             {t('dashboard.celebrate.cta')}
                         </Button>
+                    )}
+                    {realCorrelation && (
+                        <div className="space-y-2 border-t border-[var(--color-border)] pt-4">
+                            <label className="flex items-center justify-center gap-2 text-xs text-[var(--text-secondary)]">
+                                <input
+                                    type="checkbox"
+                                    className="h-4 w-4 accent-[var(--color-accent)]"
+                                    checked={shareIncludeNames}
+                                    onChange={(event) => setShareIncludeNames(event.target.checked)}
+                                />
+                                {t('share.correlation.includeNames')}
+                            </label>
+                            <ShareResultButton kind="correlation" includeNames={shareIncludeNames} />
+                        </div>
                     )}
                 </div>
             </Modal>

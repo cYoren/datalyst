@@ -8,6 +8,7 @@
 import { notFound } from 'next/navigation';
 import { prisma } from '@/lib/prisma';
 import { Card } from '@/components/ui/Card';
+import { ShareCta } from '@/components/share/ShareCta';
 import { FlaskConical, ExternalLink, ShieldCheck, TrendingUp, TrendingDown } from 'lucide-react';
 import { calculateRigorScore, getRigorGradeColor, RigorScoreInput } from '@/stats/rigor';
 import { getAttestationExplorerUrl } from '@/lib/crypto/eas';
@@ -260,14 +261,15 @@ export default async function SharePage({ params }: PageProps) {
                     </a>
                 )}
 
-                {/* Footer */}
-                <div className="text-center text-sm text-[var(--color-text-secondary)]">
-                    {!isPro && (
-                        <p>{t('share.footer.trackedWith')} <a href="https://datalyst.one" className="text-[var(--color-violet)] hover:underline">Datalyst</a></p>
-                    )}
-                    <p className="text-xs mt-1">
-                        {experiment.startDate} → {experiment.endDate}
-                    </p>
+                {/* Reader actions: signup CTA for free owners, plus share for every reader. */}
+                <ShareCta
+                    path={`/share/${encodeURIComponent(slug)}`}
+                    shareTitle={experiment.name}
+                    shareText={card.verdict.headline}
+                    showSignup={!isPro}
+                />
+                <div className="text-center text-xs text-[var(--color-text-secondary)]">
+                    {experiment.startDate} → {experiment.endDate}
                 </div>
             </div>
         </div>

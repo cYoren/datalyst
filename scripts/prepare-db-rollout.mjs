@@ -25,6 +25,7 @@ export const migrationPaths = [
   '20261206010000_medication_dose_supply_consumed',
   '20261207120000_perf_missing_indexes',
   '20261224000000_ai_last_explanation',
+  '20261225000000_share_cards',
 ].map(name => `prisma/migrations/${name}/migration.sql`);
 export const serverOnly = [
   'User', 'Habit', 'HabitEntry', 'Subvariable', 'SubvariableEntry', 'Experiment',
@@ -32,7 +33,7 @@ export const serverOnly = [
   'ApiKey', 'ApiKeyEvent', 'ApiKeyUsage', 'ConnectCode', 'Assignment', 'Protocol',
   'HealthImportConnection', 'Study', 'StudyMember', 'StudyParticipant', 'StudyConsent', 'StudyReceipt', 'StudyAuditEvent', 'StudyFreeze',
   'AiDailyUsage', 'InsightsCache', 'ExperimentAttestation', 'Medication', 'MedicationDose', 'MedicationDoseRevision', 'CancelledDoseRequest', 'LabResult',
-  'TimelineShare',
+  'TimelineShare', 'ShareCard',
 ];
 const hash = value => createHash('sha256').update(value).digest('hex');
 const quote = value => `'${value.replaceAll("'", "''")}'`;
@@ -159,7 +160,7 @@ function indexCheck() {
 
 function newTablePrimaryKeyCheck() {
   // CREATE TABLE IF NOT EXISTS skips a partially created table, so prove each new table's id key.
-  const tables = ['StudyReceipt', 'StudyAuditEvent', 'StudyFreeze', 'Medication', 'MedicationDose', 'MedicationDoseRevision', 'TimelineShare'];
+  const tables = ['StudyReceipt', 'StudyAuditEvent', 'StudyFreeze', 'Medication', 'MedicationDose', 'MedicationDoseRevision', 'TimelineShare', 'ShareCard'];
   return `DO $$\nDECLARE table_name TEXT;\nBEGIN\n  FOREACH table_name IN ARRAY ARRAY[${tables.map(quote).join(',')}] LOOP\n    IF NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.contype = 'p' AND c.convalidated AND c.conrelid = to_regclass(format('public.%I', table_name)) AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = 'id')]) THEN RAISE EXCEPTION 'Required primary key missing or incompatible: %', table_name; END IF;\n  END LOOP;\n  IF NOT EXISTS (SELECT 1 FROM pg_constraint c WHERE c.contype = 'p' AND c.convalidated AND c.conrelid = 'public."CancelledDoseRequest"'::regclass AND c.conkey = ARRAY[(SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = 'userId'), (SELECT attnum FROM pg_attribute WHERE attrelid = c.conrelid AND attname = 'requestId')]) THEN RAISE EXCEPTION 'Required primary key missing or incompatible: CancelledDoseRequest'; END IF;\nEND $$;\n`;
 }
 
@@ -167,7 +168,7 @@ function foreignKeyCheck() {
   const references = [
     ['HealthImportConnection', 'userId', 'User'], ['AiDailyUsage', 'userId', 'User'],
     ['ExperimentAttestation', 'experimentId', 'Experiment'],
-    ['Medication', 'userId', 'User'],
+    ['Medication', 'userId', 'User'], ['ShareCard', 'userId', 'User'],
     ['MedicationDoseRevision', 'doseId', 'MedicationDose'], ['CancelledDoseRequest', 'userId', 'User'],
     ['StudyMember', 'studyId', 'Study'], ['StudyMember', 'userId', 'User'],
     ['StudyParticipant', 'studyId', 'Study'], ['StudyParticipant', 'userId', 'User'],

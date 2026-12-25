@@ -52,9 +52,13 @@ describe('public experiment summary', () => {
     await html();
     expect(db.habitEntry.findMany.mock.calls[0][0].where.logicalDate.lt).toEqual(new Date('2026-01-06T00:00:00Z'));
   });
-  it('keeps the Datalyst watermark for free owners and removes it for Pro', async () => {
-    expect(await html()).toContain('tracked with');
+  it('shows the signup CTA for free owners and removes it for Pro, keeping share', async () => {
+    const free = await html();
+    expect(free).toContain('Track your own free');
+    expect(free).toContain('Share');
     db.isProUser.mockResolvedValue(true);
-    expect(await html()).not.toContain('tracked with');
+    const pro = await html();
+    expect(pro).not.toContain('Track your own free');
+    expect(pro).toContain('Share');
   });
 });

@@ -55,6 +55,7 @@ describe('mobile safe-area coverage', () => {
       'src/app/terms/page.tsx',
       'src/app/verify/page.tsx',
       'src/app/share/[slug]/page.tsx',
+      'src/app/share/card/[token]/page.tsx',
       'src/app/share/timeline/[token]/page.tsx',
       'src/app/studies/report/[uid]/page.tsx',
     ];
