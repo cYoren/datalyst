@@ -4,10 +4,12 @@ import { createHash, randomBytes } from 'crypto';
 
 const prismaMock = vi.hoisted(() => ({
     connectCode: { create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
-    habit: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
+    habit: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), count: vi.fn() },
     subvariable: { create: vi.fn() },
     apiKey: { create: vi.fn(), updateMany: vi.fn() },
+    $transaction: vi.fn(),
 }));
+prismaMock.$transaction.mockImplementation((fn: (tx: typeof prismaMock) => unknown) => fn(prismaMock));
 
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }));
 

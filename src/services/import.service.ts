@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { medicationImport } from '@/lib/medications';
+import { isProUser } from '@/lib/billing/entitlement.server';
+import { assertTrackerCapacity } from '@/lib/billing/caps.server';
 
 /**
  * Imports trackers and their entries from a Datalyst export file
@@ -89,8 +91,11 @@ export class HealthConsentRequired extends Error {}
 
 export async function importUserData(userId: string, input: unknown): Promise<ImportResult> {
     const data = importFileSchema.parse(input);
+    const isPro = await isProUser(userId);
+    const addingActive = data.habits.filter((habit) => habit.archived !== true).length;
 
     return prisma.$transaction(async (tx) => {
+        if (addingActive > 0) await assertTrackerCapacity(tx, userId, { adding: addingActive, isPro });
         if (data.medications?.length) {
             const profile = await tx.$queryRaw<Array<{ healthDataConsent: boolean }>>`SELECT "healthDataConsent" FROM "User" WHERE id = ${userId} FOR UPDATE`;
             if (!profile[0]?.healthDataConsent) throw new HealthConsentRequired();

@@ -16,8 +16,8 @@ import type { z } from 'zod';
 import type { experimentFormSchema } from '@/lib/validations';
 import { updateExperimentWithLock } from '@/services/attestation.service';
 import { hashExperimentData } from '@/lib/crypto/eas';
-import { FREE_CAPS, isFreeCapReached } from '@/lib/billing/plans';
 import { isProUser } from '@/lib/billing/entitlement.server';
+import { assertExperimentCapacity } from '@/lib/billing/caps.server';
 
 interface AssignmentRecord {
     date: string;
@@ -93,12 +93,6 @@ export async function createExperiment(userId: string, data: ExperimentFormInput
 
     // Free accounts get one ongoing Lab experiment; Pro has no cap.
     const isPro = await isProUser(userId);
-    if (!isPro) {
-        const ongoing = await prisma.experiment.count({ where: { userId, status: { in: ['PLANNING', 'ACTIVE'] } } });
-        if (isFreeCapReached(isPro, ongoing, FREE_CAPS.activeExperiments)) {
-            throw new ServiceError('Free plan supports 1 active Lab experiment. Upgrade to Pro for unlimited experiments.', 403);
-        }
-    }
 
     const totalDays = Math.round((new Date(data.endDate).getTime() - new Date(data.startDate).getTime()) / 86_400_000) + 1;
     if (!Number.isFinite(totalDays) || totalDays < 8 || totalDays > 366) throw new ServiceError('Experiment duration must be 8 to 366 days', 400);
@@ -117,6 +111,7 @@ export async function createExperiment(userId: string, data: ExperimentFormInput
     }
 
     const experiment = await prisma.$transaction(async tx => {
+        await assertExperimentCapacity(tx, userId, { isPro });
         const created = await tx.experiment.create({
             data: {
                 userId,

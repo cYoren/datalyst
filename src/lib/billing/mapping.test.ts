@@ -17,7 +17,7 @@ describe('RevenueCat adapter mapping', () => {
         price: 39.99,
         priceString: '$39.99',
         currencyCode: 'USD',
-        introPrice: { periodUnit: 'DAY', periodNumberOfUnits: 7 },
+        introPrice: { price: 0, periodUnit: 'DAY', periodNumberOfUnits: 7 },
       },
     });
     expect(mapped).toMatchObject({
@@ -34,6 +34,18 @@ describe('RevenueCat adapter mapping', () => {
       product: { identifier: 'datalyst_pro_monthly', title: 'Pro Monthly', price: 7.99, priceString: '$7.99', currencyCode: 'USD', introPrice: null },
     });
     expect(noTrial).toMatchObject({ planId: 'monthly', trialDays: null });
+    const paidIntro = mapNativePackage({
+      identifier: '$rc_annual',
+      product: {
+        identifier: 'datalyst_pro_annual',
+        title: 'Pro Annual',
+        price: 39.99,
+        priceString: '$39.99',
+        currencyCode: 'USD',
+        introPrice: { price: 9.99, periodUnit: 'DAY', periodNumberOfUnits: 7 },
+      },
+    });
+    expect(paidIntro.trialDays).toBeNull();
   });
 
   it('maps web packages, micro-unit prices and trial days', () => {

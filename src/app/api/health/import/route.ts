@@ -4,6 +4,7 @@ import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { checkAgentRateLimit, rateLimitedResponse } from '@/lib/agent-rate-limit';
 import { importSchema } from '@/lib/health-metrics';
 import { disconnectHealthImport, HealthImportError, importHealthBatch } from '@/services/health-import.service';
+import { ServiceError } from '@/lib/error-utils';
 
 export async function POST(request: Request) {
     const user = await getAuthenticatedUser();
@@ -29,5 +30,6 @@ export async function DELETE(request: Request) {
     catch (error) { return failure(error); }
 }
 function failure(error: unknown) {
+    if (error instanceof ServiceError) return NextResponse.json({ error: error.message }, { status: error.status });
     return NextResponse.json({ error: error instanceof HealthImportError ? error.message : 'Health import failed' }, { status: error instanceof HealthImportError ? error.status : 500 });
 }

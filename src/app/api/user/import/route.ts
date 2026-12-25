@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { ZodError } from 'zod';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { HealthConsentRequired, importUserData } from '@/services/import.service';
+import { ServiceError } from '@/lib/error-utils';
 
 const MAX_BYTES = 50 * 1024 * 1024;
 
@@ -26,6 +27,9 @@ export async function POST(request: Request) {
     } catch (error) {
         if (error instanceof HealthConsentRequired) {
             return NextResponse.json({ error: 'consent_required' }, { status: 403 });
+        }
+        if (error instanceof ServiceError) {
+            return NextResponse.json({ error: error.message }, { status: error.status });
         }
         if (error instanceof ZodError) {
             return NextResponse.json({ error: 'Not a Datalyst export file' }, { status: 400 });

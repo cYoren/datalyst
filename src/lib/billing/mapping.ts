@@ -20,13 +20,14 @@ export function mapNativePackage(pkg: {
     price: number;
     priceString: string;
     currencyCode: string;
-    introPrice: { periodUnit: string; periodNumberOfUnits: number } | null;
+    introPrice: { price: number; periodUnit: string; periodNumberOfUnits: number } | null;
   };
 }): BillingPackage {
   const plan = planForPackage({ productId: pkg.product.identifier, identifier: pkg.identifier });
   const intro = pkg.product.introPrice;
   let trialDays: number | null = null;
-  if (intro) {
+  // Only a zero-price introductory period is a free trial; paid intro discounts are not.
+  if (intro && intro.price === 0) {
     const unit = intro.periodUnit.toUpperCase();
     const units = intro.periodNumberOfUnits;
     trialDays = unit === 'DAY' ? units : unit === 'WEEK' ? units * 7 : unit === 'MONTH' ? units * 30 : null;

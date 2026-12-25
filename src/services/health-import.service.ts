@@ -2,6 +2,8 @@ import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import type { z } from 'zod';
 import { HEALTH_METRICS, aggregateDaily, dayToLogicalDate, importSchema, planImport } from '@/lib/health-metrics';
+import { isProUser } from '@/lib/billing/entitlement.server';
+import { assertTrackerCapacity } from '@/lib/billing/caps.server';
 
 type Tx = Prisma.TransactionClient;
 export class HealthImportError extends Error {
@@ -21,11 +23,12 @@ export async function connectHealthImport(userId: string, source: string, previo
     });
 }
 
-async function ensureTrackers(tx: Tx, userId: string, metricIds: string[]) {
+async function ensureTrackers(tx: Tx, userId: string, metricIds: string[], isPro: boolean) {
     const metrics = HEALTH_METRICS.filter(m => metricIds.includes(m.id));
     const existing = await tx.habit.findMany({ where: { userId, healthMetric: { in: metricIds } }, select: { healthMetric: true } });
-    for (const m of metrics) {
-        if (existing.some(h => h.healthMetric === m.id)) continue;
+    const missing = metrics.filter(m => !existing.some(h => h.healthMetric === m.id));
+    await assertTrackerCapacity(tx, userId, { adding: missing.length, isPro });
+    for (const m of missing) {
         await tx.habit.create({ data: {
             userId, healthMetric: m.id, name: m.name, icon: m.icon, color: m.color,
             description: 'Imported automatically from your phone.', scheduleType: 'ADHOC',
@@ -39,6 +42,7 @@ async function ensureTrackers(tx: Tx, userId: string, metricIds: string[]) {
 
 /** Connection revocation, deletion and imports use the same owner lock, across server processes. */
 export async function importHealthBatch(userId: string, body: z.infer<typeof importSchema>) {
+    const isPro = await isProUser(userId);
     return prisma.$transaction(async tx => {
         await lockOwner(tx, userId);
         const connection = await tx.healthImportConnection.findFirst({ where: { id: body.connectionId, userId, active: true, source: body.source } });
@@ -52,7 +56,7 @@ export async function importHealthBatch(userId: string, body: z.infer<typeof imp
         if (from >= until) throw new HealthImportError('Import range is outside the supported 92-day window', 400);
         const daily = aggregateDaily(body.samples.filter(s => s.date >= from && s.date < until));
         const days = Object.keys(daily).sort();
-        const habits = await ensureTrackers(tx, userId, body.metrics);
+        const habits = await ensureTrackers(tx, userId, body.metrics, isPro);
         const result = { created: 0, updated: 0, skippedManual: 0, removed: 0 };
         for (const habit of habits) {
             if (habit.archived) continue;

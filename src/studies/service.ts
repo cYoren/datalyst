@@ -13,6 +13,8 @@ import { appendAuditEvent } from './audit';
 import { canStudy, type StudyActor } from './permissions';
 import { checkSubjectRateLimit } from '@/lib/rate-limit';
 import { onParticipantWithdrawal } from '@cloud/research';
+import { isProUser } from '@/lib/billing/entitlement.server';
+import { assertExperimentCapacity, assertTrackerCapacity } from '@/lib/billing/caps.server';
 
 type Tx = Prisma.TransactionClient;
 // Invitation limits are counted durably in ApiKeyUsage (one window per subject), so two isolates
@@ -157,6 +159,7 @@ export async function joinStudy(userId: string, code: string, hashOrInput: strin
   }
   if (typeof hashOrInput !== 'string') throw new StudyError('This study uses the v1 consent flow', 400);
   const hash = hashOrInput;
+  const isPro = await isProUser(userId);
   const joined = await locked(invitation.id, async tx => {
     const study = await tx.study.findUniqueOrThrow({ where: { id: invitation.id } });
     if (study.status !== 'RECRUITING') throw new StudyError('Recruitment is closed', 409);
@@ -172,6 +175,8 @@ export async function joinStudy(userId: string, code: string, hashOrInput: strin
       return { id: study.id, experimentId: existing.experimentId };
     }
     if (await tx.studyParticipant.count({ where: { studyId: study.id } }) >= 200) throw new StudyError('Pilot study capacity reached', 409);
+    await assertTrackerCapacity(tx, userId, { adding: 2, isPro });
+    await assertExperimentCapacity(tx, userId, { isPro });
     const independent = await tx.habit.create({ data: { userId, name: `${study.name}: ${protocol.intervention.name}`, description: `A: ${protocol.intervention.a}\nB: ${protocol.intervention.b}`, scheduleType: 'DAILY', subvariables: { create: { name: 'Followed assignment', type: 'BOOLEAN' } } }, include: { subvariables: true } });
     const dependent = await tx.habit.create({ data: { userId, name: `${study.name}: ${protocol.outcome.name}`, description: `Study outcome in ${protocol.outcome.unit}. Only numeric study-day values are shared.`, scheduleType: 'DAILY', subvariables: { create: { name: protocol.outcome.name, type: 'NUMERIC', unit: protocol.outcome.unit, metadata: JSON.stringify({ min: protocol.outcome.min, max: protocol.outcome.max }) } } }, include: { subvariables: true } });
     const schedule = generateBlockedSchedule(protocol.startDate, protocol.durationDays, 4, 0, randomBytes(4).readUInt32LE(0), ['A', 'B']);
@@ -186,6 +191,7 @@ export async function joinStudy(userId: string, code: string, hashOrInput: strin
 }
 
 async function joinV2(userId: string, studyId: string, input: V2JoinInput) {
+  const isPro = await isProUser(userId);
   return locked(studyId, async tx => {
     const study = await tx.study.findUniqueOrThrow({ where: { id: studyId } });
     const protocol = v2Protocol(study);
@@ -223,6 +229,8 @@ async function joinV2(userId: string, studyId: string, input: V2JoinInput) {
     const seed = study.allocationSeed;
     if (!seed) throw new StudyError('Study allocation is not ready', 409);
     const assignments = allocateV2(seed, enrolled, protocol);
+    await assertTrackerCapacity(tx, userId, { adding: 2, isPro });
+    await assertExperimentCapacity(tx, userId, { isPro });
     const independent = await tx.habit.create({ data: { userId, name: `${study.name}: ${protocol.intervention.name}`, description: `A: ${protocol.intervention.a}\nB: ${protocol.intervention.b}`, scheduleType: 'DAILY', subvariables: { create: { name: 'Followed assignment', type: 'BOOLEAN' } } }, include: { subvariables: true } });
     const dependent = await tx.habit.create({ data: { userId, name: `${study.name}: ${protocol.outcome.name}`, description: `Study outcome in ${protocol.outcome.unit}. Only numeric study-day values are shared.`, scheduleType: 'DAILY', subvariables: { create: { name: protocol.outcome.name, type: 'NUMERIC', unit: protocol.outcome.unit, metadata: JSON.stringify({ min: protocol.outcome.min, max: protocol.outcome.max }) } } }, include: { subvariables: true } });
     const experimentAssignments = assignments.map((assignment, index) => ({ ...assignment, blockIndex: protocol.design.type === 'parallel-two-arm' ? Math.floor(enrolled / 4) : Math.floor(index / (protocol.design.type === 'within-person-blocks' ? protocol.design.blockSize : 4)), isWashout: false }));

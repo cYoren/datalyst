@@ -63,7 +63,7 @@ export function BillingProvider({
   const [purchasingPackageId, setPurchasingPackageId] = useState<string | null>(null);
   const [restoring, setRestoring] = useState(false);
   const adapterRef = useRef<BillingAdapter | null>(null);
-  const identifiedUserIdRef = useRef<string | null>(null);
+  const identifiedUserIdRef = useRef<string | null | undefined>(null);
   const runIdRef = useRef(0);
   const identityRunIdRef = useRef(0);
   const identityChainRef = useRef<Promise<void>>(Promise.resolve());
@@ -96,8 +96,10 @@ export function BillingProvider({
       let customer = await adapter.getCustomerInfo();
       const currentUserId = userIdRef.current;
       if (currentUserId && currentUserId !== identifiedUserIdRef.current) {
+        identifiedUserIdRef.current = undefined;
         customer = await adapter.identify(currentUserId);
-        identifiedUserIdRef.current = currentUserId;
+        if (runId !== runIdRef.current) return;
+        if (userIdRef.current === currentUserId) identifiedUserIdRef.current = currentUserId;
       }
       const loadedPackages = await adapter.getOfferings();
       if (runId !== runIdRef.current) return;
@@ -130,11 +132,13 @@ export function BillingProvider({
     const adapter = adapterRef.current;
     if (!adapter) return;
     const current = userId ?? null;
-    const previous = identifiedUserIdRef.current;
-    if (current === previous) return;
+    // Every change schedules reconciliation, even back to the previous user: an in-flight
+    // SDK logout or identify may still change the identity after this effect returns.
     const identityRunId = ++identityRunIdRef.current;
     identityChainRef.current = identityChainRef.current.catch(() => undefined).then(async () => {
       if (identityRunId !== identityRunIdRef.current) return;
+      if (identifiedUserIdRef.current === current) return;
+      identifiedUserIdRef.current = undefined;
       try {
         if (!current) {
           await adapter.logOut();

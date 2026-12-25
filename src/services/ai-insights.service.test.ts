@@ -138,7 +138,6 @@ describe('AI insight consent, ownership and durable budget', () => {
       aiLastExplanationAt: new Date(Date.now() - 2 * 86_400_000),
     });
     await expect(generateAiInsights('owner')).rejects.toMatchObject({ state: 'budget_exceeded', status: 429 });
-    expect(mocks.correlations).not.toHaveBeenCalled();
     expect(mocks.explain).not.toHaveBeenCalled();
 
     mocks.prisma.user.findUnique.mockResolvedValue({
@@ -148,6 +147,24 @@ describe('AI insight consent, ownership and durable budget', () => {
     });
     await generateAiInsights('owner');
     expect(mocks.explain).toHaveBeenCalled();
+  });
+
+  it('serves a cached answer even when the free weekly slot is already used', async () => {
+    const facts = buildEvidence([{ ...row, variable1: { ...row.variable1, habitId: 'habit-a' }, variable2: { ...row.variable2, habitId: 'habit-b' } }]);
+    mocks.prisma.user.findUnique.mockResolvedValue({
+      aiConsent: true,
+      aiConsentAt: consentAt,
+      aiLastExplanationAt: new Date(),
+    });
+    mocks.prisma.insightsCache.findUnique.mockResolvedValue({
+      aiEvidenceHash: evidenceHash(facts, {}, 'deepseek-flash'),
+      aiExpiresAt: new Date(Date.now() + 60000),
+      aiData: { version: 4, synthetic: true },
+    });
+    const result = await generateAiInsights('owner');
+    expect(result).toMatchObject({ state: 'ready', cached: true });
+    expect(mocks.prisma.aiDailyUsage.updateMany).not.toHaveBeenCalled();
+    expect(mocks.explain).not.toHaveBeenCalled();
   });
 
   it('lets Pro skip the free weekly quota and records the last explanation', async () => {

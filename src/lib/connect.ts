@@ -12,6 +12,8 @@ import { ServiceError } from '@/lib/error-utils';
 import { generateApiKey } from '@/lib/agent-auth';
 import { connectedAppById, isAllowedRedirect, type ConnectedApp } from '@/lib/connected-apps';
 import { APP_SCOPES } from '@/lib/connected-apps';
+import { isProUser } from '@/lib/billing/entitlement.server';
+import { assertTrackerCapacity } from '@/lib/billing/caps.server';
 
 export const CODE_TTL_MS = 60_000;
 export const CODE_PREFIX = 'dc_';
@@ -164,78 +166,82 @@ export async function redeemCode(input: { code: string | null; codeVerifier: str
  * person a second "Working memory" tracker.
  */
 export async function ensureAppTrackers(userId: string, app: ConnectedApp) {
-    const created: { id: string; name: string; variables: { name: string; type: string }[] }[] = [];
+    const isPro = await isProUser(userId);
+    return prisma.$transaction(async (tx) => {
+        const created: { id: string; name: string; variables: { name: string; type: string }[] }[] = [];
 
-    for (const tracker of app.creates) {
-        // Identity is the app's tracker key stored on the row, never the display name: a person
-        // may rename "Working memory" and reconnecting must not create a second one.
-        const existing =
-            (await prisma.habit.findFirst({
-                where: { userId, createdByAppId: app.id, appTrackerKey: appTrackerKey(app.id, tracker.key), archived: false },
-                include: { subvariables: { where: { active: true }, orderBy: { order: 'asc' } } },
-            }))
-            // Rows created before the key was stored have only the name to go on.
-            ?? (await prisma.habit.findFirst({
-                where: { userId, createdByAppId: app.id, name: tracker.name, archived: false },
-                include: { subvariables: { where: { active: true }, orderBy: { order: 'asc' } } },
-            }));
+        for (const tracker of app.creates) {
+            // Identity is the app's tracker key stored on the row, never the display name: a person
+            // may rename "Working memory" and reconnecting must not create a second one.
+            const existing =
+                (await tx.habit.findFirst({
+                    where: { userId, createdByAppId: app.id, appTrackerKey: appTrackerKey(app.id, tracker.key), archived: false },
+                    include: { subvariables: { where: { active: true }, orderBy: { order: 'asc' } } },
+                }))
+                // Rows created before the key was stored have only the name to go on.
+                ?? (await tx.habit.findFirst({
+                    where: { userId, createdByAppId: app.id, name: tracker.name, archived: false },
+                    include: { subvariables: { where: { active: true }, orderBy: { order: 'asc' } } },
+                }));
 
-        if (existing) {
-            // Adopt the key so the next reconnect matches on identity rather than on the name.
-            if ((existing as { appTrackerKey?: string | null }).appTrackerKey !== appTrackerKey(app.id, tracker.key)) {
-                await prisma.habit.update({ where: { id: existing.id }, data: { appTrackerKey: appTrackerKey(app.id, tracker.key) } });
-            }
-            // A variable the app added in a later version is created here, not silently missing.
-            const missing = tracker.variables.filter((variable) => !existing.subvariables.some((sub) => appKeyOf(sub.metadata) === variable.key || sub.name === variable.name));
-            for (const [index, variable] of missing.entries()) {
-                await prisma.subvariable.create({
-                    data: {
-                        habitId: existing.id,
-                        name: variable.name,
-                        type: variable.type,
-                        unit: variable.unit ?? null,
-                        order: existing.subvariables.length + index,
-                        metadata: JSON.stringify({ measured: Boolean(variable.measured), appKey: variable.key }),
-                    },
+            if (existing) {
+                // Adopt the key so the next reconnect matches on identity rather than on the name.
+                if ((existing as { appTrackerKey?: string | null }).appTrackerKey !== appTrackerKey(app.id, tracker.key)) {
+                    await tx.habit.update({ where: { id: existing.id }, data: { appTrackerKey: appTrackerKey(app.id, tracker.key) } });
+                }
+                // A variable the app added in a later version is created here, not silently missing.
+                const missing = tracker.variables.filter((variable) => !existing.subvariables.some((sub) => appKeyOf(sub.metadata) === variable.key || sub.name === variable.name));
+                for (const [index, variable] of missing.entries()) {
+                    await tx.subvariable.create({
+                        data: {
+                            habitId: existing.id,
+                            name: variable.name,
+                            type: variable.type,
+                            unit: variable.unit ?? null,
+                            order: existing.subvariables.length + index,
+                            metadata: JSON.stringify({ measured: Boolean(variable.measured), appKey: variable.key }),
+                        },
+                    });
+                }
+                created.push({
+                    id: existing.id,
+                    name: existing.name,
+                    variables: existing.subvariables.map((sub) => ({ name: sub.name, type: sub.type })),
                 });
+                continue;
             }
-            created.push({
-                id: existing.id,
-                name: existing.name,
-                variables: existing.subvariables.map((sub) => ({ name: sub.name, type: sub.type })),
+
+            await assertTrackerCapacity(tx, userId, { adding: 1, isPro });
+            const habit = await tx.habit.create({
+                data: {
+                    userId,
+                    name: tracker.name,
+                    description: tracker.description ?? null,
+                    icon: tracker.icon ?? 'brain',
+                    createdByAppId: app.id,
+                    appTrackerKey: appTrackerKey(app.id, tracker.key),
+                    subvariables: {
+                        create: tracker.variables.map((variable, index) => ({
+                            name: variable.name,
+                            type: variable.type,
+                            unit: variable.unit ?? null,
+                            order: index,
+                            metadata: JSON.stringify({ measured: Boolean(variable.measured), appKey: variable.key }),
+                        })),
+                    },
+                },
+                include: { subvariables: { where: { active: true }, orderBy: { order: 'asc' } } },
             });
-            continue;
+
+            created.push({
+                id: habit.id,
+                name: habit.name,
+                variables: habit.subvariables.map((sub) => ({ name: sub.name, type: sub.type })),
+            });
         }
 
-        const habit = await prisma.habit.create({
-            data: {
-                userId,
-                name: tracker.name,
-                description: tracker.description ?? null,
-                icon: tracker.icon ?? 'brain',
-                createdByAppId: app.id,
-                appTrackerKey: appTrackerKey(app.id, tracker.key),
-                subvariables: {
-                    create: tracker.variables.map((variable, index) => ({
-                        name: variable.name,
-                        type: variable.type,
-                        unit: variable.unit ?? null,
-                        order: index,
-                        metadata: JSON.stringify({ measured: Boolean(variable.measured), appKey: variable.key }),
-                    })),
-                },
-            },
-            include: { subvariables: { where: { active: true }, orderBy: { order: 'asc' } } },
-        });
-
-        created.push({
-            id: habit.id,
-            name: habit.name,
-            variables: habit.subvariables.map((sub) => ({ name: sub.name, type: sub.type })),
-        });
-    }
-
-    return created;
+        return created;
+    });
 }
 
 /** Reads a variable key back to the tracker it belongs to, for the connect screen and the API. */

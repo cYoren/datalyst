@@ -31,12 +31,6 @@ export async function generateAiInsights(userId: string) {
   const config = aiConfiguration();
   if (!config) throw new InsightAvailabilityError('unavailable');
   const isPro = await isProUser(userId);
-  if (!isPro && profile.aiLastExplanationAt) {
-    const windowMs = FREE_CAPS.aiExplanationWindowDays * 86_400_000;
-    if (Date.now() - profile.aiLastExplanationAt.getTime() < windowMs) {
-      throw new InsightAvailabilityError('budget_exceeded', 429);
-    }
-  }
   const correlations = await StatsService.calculateGlobalCorrelations(userId);
   const variables = await prisma.subvariable.findMany({
     where: { id: { in: correlations.flatMap(c => [c.variable1.id, c.variable2.id]) }, habit: { userId } },
@@ -76,6 +70,12 @@ export async function generateAiInsights(userId: string) {
   }
 
   const request = createInsightRequest(facts, config.modelId);
+  if (!isPro && profile.aiLastExplanationAt) {
+    const windowMs = FREE_CAPS.aiExplanationWindowDays * 86_400_000;
+    if (Date.now() - profile.aiLastExplanationAt.getTime() < windowMs) {
+      throw new InsightAvailabilityError('budget_exceeded', 429);
+    }
+  }
   await reserveAiBudget(userId, config, request, isPro);
   // Charged where the money is spent, after the reservation so a user already over budget
   // does not also burn minute quota. A cached answer returns above and is never charged.

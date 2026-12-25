@@ -4,9 +4,8 @@ import { z } from 'zod';
 import { SubvariableType } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { TemplateService } from './template.service';
-import { ServiceError } from '@/lib/error-utils';
-import { FREE_CAPS, isFreeCapReached } from '@/lib/billing/plans';
 import { isProUser } from '@/lib/billing/entitlement.server';
+import { assertTrackerCapacity } from '@/lib/billing/caps.server';
 import type { HabitSchedule } from '@/types';
 
 type SubvariableInput = Omit<z.infer<typeof createSubvariableSchema>, 'habitId'> & {
@@ -33,12 +32,6 @@ export class HabitService {
      */
     static async createHabit(userId: string, data: CreateHabitInput) {
         const isPro = await isProUser(userId);
-        if (!isPro) {
-            const activeTrackers = await prisma.habit.count({ where: { userId, archived: false } });
-            if (isFreeCapReached(isPro, activeTrackers, FREE_CAPS.trackers)) {
-                throw new ServiceError('Free plan supports up to 3 trackers. Upgrade to Pro for unlimited trackers.', 403);
-            }
-        }
         const { subvariables, templateId, templateOrigin, ...habitData } = data;
 
         // If templateId provided, load template and merge with provided data
@@ -72,6 +65,7 @@ export class HabitService {
 
         // Use a transaction to create habit and subvariables together
         const habit = await prisma.$transaction(async (tx) => {
+            await assertTrackerCapacity(tx, userId, { isPro });
             const newHabit = await tx.habit.create({
                 data: {
                     userId,
@@ -132,17 +126,12 @@ export class HabitService {
             throw new Error('Habit not found or access denied');
         }
 
-        if (existing.archived && data.archived === false) {
-            const isPro = await isProUser(userId);
-            if (!isPro) {
-                const activeTrackers = await prisma.habit.count({ where: { userId, archived: false } });
-                if (isFreeCapReached(isPro, activeTrackers, FREE_CAPS.trackers)) {
-                    throw new ServiceError('Free plan supports up to 3 trackers. Upgrade to Pro for unlimited trackers.', 403);
-                }
-            }
-        }
+        const isPro = existing.archived && data.archived === false ? await isProUser(userId) : true;
 
         return await prisma.$transaction(async (tx) => {
+            if (existing.archived && data.archived === false) {
+                await assertTrackerCapacity(tx, userId, { isPro });
+            }
             // Update habit basic fields
             const updateData: Prisma.HabitUpdateInput = {};
             if (data.name !== undefined) updateData.name = data.name;
