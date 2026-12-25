@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { UserMenu } from '@/components/ui/UserMenu';
 import { ToastProvider } from '@/components/ui/Toast';
 import { SWRProvider } from '@/providers/SWRProvider';
+import { BillingProvider } from '@/providers/BillingProvider';
 import { triggerSelectionHaptic } from '@/lib/haptics';
 import { syncHealth } from '@/lib/health';
 import { useT } from '@/i18n/client';
@@ -18,6 +19,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     const t = useT();
     const pathname = usePathname();
     const [user, setUser] = useState<{ id?: string; email?: string; name?: string } | null>(null);
+    const [userLoaded, setUserLoaded] = useState(false);
     const [currentHash, setCurrentHash] = useState('');
 
     useEffect(() => {
@@ -45,6 +47,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                             email: data.email,
                             name: data.name || data.email.split('@')[0]
                         });
+                        setUserLoaded(true);
                         return;
                     }
                 }
@@ -67,6 +70,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             } catch (authError) {
                 console.error('Auth session fetch failed:', authError);
             }
+            setUserLoaded(true);
         };
 
         loadUser();
@@ -214,7 +218,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <main className="max-w-5xl mx-auto px-4 py-5 sm:px-8 sm:py-8 animate-fade-in min-h-screen-safe">
                 <SWRProvider ownerId={user?.id}>
                     <ToastProvider>
-                        {children}
+                        <BillingProvider userId={user?.id ?? null} ready={userLoaded}>
+                            {children}
+                        </BillingProvider>
                     </ToastProvider>
                 </SWRProvider>
             </main>
