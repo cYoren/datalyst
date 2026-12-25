@@ -22,13 +22,14 @@ import levels from './messages/levels';
 import misc from './messages/misc';
 import native from './messages/native';
 import onboarding from './messages/onboarding';
+import pro from './messages/pro';
 import settings from './messages/settings';
 import share from './messages/share';
 import type { AreaMessages } from './messages/types';
 
 const areas: AreaMessages[] = [
   common, app, auth, landing, faq, legal, dashboard, data, lab, settings, habits, levels,
-  onboarding, about, cards, conditions, share, connect, extension, docs, misc, native,
+  onboarding, pro, about, cards, conditions, share, connect, extension, docs, misc, native,
 ];
 
 describe('message catalogs', () => {

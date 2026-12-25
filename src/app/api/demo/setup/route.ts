@@ -3,6 +3,10 @@ import { createClient } from '@/lib/supabase/server';
 import { prisma } from '@/lib/prisma';
 import { ensureUserExists } from '@/lib/ensure-user';
 import { DEMO_PROTOCOLS, generateMockEntries } from '@/lib/demo-data';
+import { FREE_CAPS } from '@/lib/billing/plans';
+import { isProUser } from '@/lib/billing/entitlement.server';
+import { assertTrackerCapacity } from '@/lib/billing/caps.server';
+import { ServiceError } from '@/lib/error-utils';
 
 /**
  * DELETE /api/demo/setup
@@ -87,35 +91,41 @@ export async function POST() {
             );
         }
 
-        // Create demo protocols
-        const createdProtocols = [];
-        for (const protocol of DEMO_PROTOCOLS) {
-            const habit = await prisma.habit.create({
-                data: {
-                    userId: dbUser.id,
-                    name: protocol.name,
-                    icon: protocol.icon,
-                    color: protocol.color,
-                    description: protocol.description,
-                    scheduleType: protocol.scheduleType,
-                    timeBlock: protocol.timeBlock,
-                    subvariables: {
-                        create: protocol.subvariables.map((sv, idx) => ({
-                            name: sv.name,
-                            type: sv.type,
-                            unit: 'unit' in sv ? (sv.unit ?? null) : null,
-                            goalDirection: sv.goalDirection,
-                            metadata: JSON.stringify(sv.metadata),
-                            order: idx
-                        }))
+        // Create demo protocols within the free tracker cap; Pro keeps the full sample set.
+        const isPro = await isProUser(dbUser.id);
+        const demoProtocols = isPro ? DEMO_PROTOCOLS : DEMO_PROTOCOLS.slice(0, FREE_CAPS.trackers);
+        const createdProtocols = await prisma.$transaction(async (tx) => {
+            await assertTrackerCapacity(tx, dbUser.id, { adding: demoProtocols.length, isPro });
+            const created = [];
+            for (const protocol of demoProtocols) {
+                const habit = await tx.habit.create({
+                    data: {
+                        userId: dbUser.id,
+                        name: protocol.name,
+                        icon: protocol.icon,
+                        color: protocol.color,
+                        description: protocol.description,
+                        scheduleType: protocol.scheduleType,
+                        timeBlock: protocol.timeBlock,
+                        subvariables: {
+                            create: protocol.subvariables.map((sv, idx) => ({
+                                name: sv.name,
+                                type: sv.type,
+                                unit: 'unit' in sv ? (sv.unit ?? null) : null,
+                                goalDirection: sv.goalDirection,
+                                metadata: JSON.stringify(sv.metadata),
+                                order: idx
+                            }))
+                        }
+                    },
+                    include: {
+                        subvariables: true
                     }
-                },
-                include: {
-                    subvariables: true
-                }
-            });
-            createdProtocols.push(habit);
-        }
+                });
+                created.push(habit);
+            }
+            return created;
+        });
 
         // Generate mock entries
         const mockEntries = generateMockEntries(30);
@@ -158,6 +168,9 @@ export async function POST() {
         });
 
     } catch (error) {
+        if (error instanceof ServiceError) {
+            return NextResponse.json({ error: error.message }, { status: error.status });
+        }
         console.error('Demo setup error:', error);
         return NextResponse.json(
             { error: 'Failed to create demo data', details: String(error) },

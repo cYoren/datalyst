@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { addStudyMember, assignStudyTeam, changeStudy, createStudy, grantableStudyRoles, inviteInfo, joinStudy, listStudies, participantView, studyEvidence, withdraw } from '@/studies/service';
 import { rowsToCsv, StudyError, withdrawalReasons } from '@/studies/policy';
+import { ServiceError } from '@/lib/error-utils';
 import { studyJoinV2Schema, studyProtocolSchema } from '@/studies/protocol';
 import { authenticateAccountAgent, hasScope } from '@/lib/agent-auth';
 import { checkKeyRateLimit } from '@/lib/rate-limit';
@@ -109,6 +110,7 @@ async function handle(request: Request, context: Context) {
     }
     return json({ error: 'Not found' }, 404);
   } catch (error) {
+    if (error instanceof ServiceError) return json({ error: error.message }, error.status);
     if (error instanceof StudyError) return json({ error: error.message }, error.status);
     if (error instanceof z.ZodError) return json({ error: 'Invalid study input', issues: error.issues.map(issue => ({ path: issue.path, message: issue.message })) }, 400);
     // Avoid logging sensitive protocol text, outcomes, or database query arguments.

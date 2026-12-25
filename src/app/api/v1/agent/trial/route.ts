@@ -13,6 +13,9 @@ import { generateBlockedSchedule } from '@/stats/analysis';
 import { appendRateLimitHeaders, checkAgentRateLimit, rateLimitedResponse } from '@/lib/agent-rate-limit';
 import { logApiKeyEvent } from '@/lib/app-api';
 import { updateExperimentWithLock } from '@/services/attestation.service';
+import { isProUser } from '@/lib/billing/entitlement.server';
+import { assertExperimentCapacity, assertTrackerCapacity } from '@/lib/billing/caps.server';
+import { ServiceError } from '@/lib/error-utils';
 
 const StartTrialSchema = z.object({
     protocolId: z.string().min(1, 'protocolId is required'),
@@ -104,9 +107,22 @@ export async function POST(request: NextRequest) {
             unit?: string;
         };
 
-        // Create habits for the trial
-        const [independentHabit, dependentHabit] = await Promise.all([
-            prisma.habit.create({
+        // Generate a unique slug and randomized assignments before the atomic create.
+        const slug = `${resolvedProtocol.slug}-${Date.now().toString(36)}`;
+        const schedule = generateBlockedSchedule(
+            formatDate(startDate),
+            trialDuration,
+            4,
+            resolvedProtocol.recommendedWashout,
+            undefined,
+            ['A', 'B']
+        );
+        const isPro = await isProUser(agent.userId);
+
+        const experiment = await prisma.$transaction(async (tx) => {
+            await assertTrackerCapacity(tx, agent.userId, { adding: 2, isPro });
+            await assertExperimentCapacity(tx, agent.userId, { isPro });
+            const independentHabit = await tx.habit.create({
                 data: {
                     userId: agent.userId,
                     name: independentTemplate.name,
@@ -121,8 +137,8 @@ export async function POST(request: NextRequest) {
                         },
                     },
                 },
-            }),
-            prisma.habit.create({
+            });
+            const dependentHabit = await tx.habit.create({
                 data: {
                     userId: agent.userId,
                     name: dependentTemplate.name,
@@ -137,59 +153,45 @@ export async function POST(request: NextRequest) {
                         },
                     },
                 },
-            }),
-        ]);
-
-        // Generate a unique slug for sharing
-        const slug = `${resolvedProtocol.slug}-${Date.now().toString(36)}`;
-
-        // Create the experiment
-        const experiment = await prisma.experiment.create({
-            data: {
-                userId: agent.userId,
-                name: resolvedProtocol.name,
-                hypothesis: resolvedProtocol.description,
-                protocolId: resolvedProtocol.id,
-                independentId: independentHabit.id,
-                dependentId: dependentHabit.id,
-                startDate: formatDate(startDate),
-                endDate: formatDate(endDate),
-                type: 'RANDOMIZED',
-                randomizationType: 'BLOCKED',
-                washoutPeriod: resolvedProtocol.recommendedWashout,
-                blockSize: 4,
-                isBlind: false,
-                status: 'PLANNING',
-                slug,
-                isPublic: false,
-            },
-            include: {
-                independent: {
-                    include: { subvariables: true },
+            });
+            const created = await tx.experiment.create({
+                data: {
+                    userId: agent.userId,
+                    name: resolvedProtocol.name,
+                    hypothesis: resolvedProtocol.description,
+                    protocolId: resolvedProtocol.id,
+                    independentId: independentHabit.id,
+                    dependentId: dependentHabit.id,
+                    startDate: formatDate(startDate),
+                    endDate: formatDate(endDate),
+                    type: 'RANDOMIZED',
+                    randomizationType: 'BLOCKED',
+                    washoutPeriod: resolvedProtocol.recommendedWashout,
+                    blockSize: 4,
+                    isBlind: false,
+                    status: 'PLANNING',
+                    slug,
+                    isPublic: false,
                 },
-                dependent: {
-                    include: { subvariables: true },
+                include: {
+                    independent: {
+                        include: { subvariables: true },
+                    },
+                    dependent: {
+                        include: { subvariables: true },
+                    },
                 },
-            },
-        });
-
-        // Generate randomized assignments so results can split baseline/intervention correctly.
-        const schedule = generateBlockedSchedule(
-            formatDate(startDate),
-            trialDuration,
-            4,
-            resolvedProtocol.recommendedWashout,
-            undefined,
-            ['A', 'B']
-        );
-        await prisma.assignment.createMany({
-            data: schedule.assignments.map((assignment) => ({
-                experimentId: experiment.id,
-                date: assignment.date,
-                condition: assignment.condition,
-                blockIndex: assignment.blockIndex,
-                isWashout: assignment.isWashout,
-            })),
+            });
+            await tx.assignment.createMany({
+                data: schedule.assignments.map((assignment) => ({
+                    experimentId: created.id,
+                    date: assignment.date,
+                    condition: assignment.condition,
+                    blockIndex: assignment.blockIndex,
+                    isWashout: assignment.isWashout,
+                })),
+            });
+            return created;
         });
 
         // Freeze and sign the completed plan only after assignments exist.
@@ -230,6 +232,12 @@ export async function POST(request: NextRequest) {
             },
         }));
     } catch (error) {
+        if (error instanceof ServiceError) {
+            return withRateLimit(NextResponse.json(
+                { success: false, error: error.message },
+                { status: error.status }
+            ));
+        }
         console.error('[Agent API] Failed to start trial:', error);
         return withRateLimit(NextResponse.json(
             { success: false, error: 'Failed to start trial' },

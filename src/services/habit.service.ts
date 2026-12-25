@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { SubvariableType } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { TemplateService } from './template.service';
+import { isProUser } from '@/lib/billing/entitlement.server';
+import { assertTrackerCapacity } from '@/lib/billing/caps.server';
 import type { HabitSchedule } from '@/types';
 
 type SubvariableInput = Omit<z.infer<typeof createSubvariableSchema>, 'habitId'> & {
@@ -29,6 +31,7 @@ export class HabitService {
      * Optionally uses a template to pre-populate data
      */
     static async createHabit(userId: string, data: CreateHabitInput) {
+        const isPro = await isProUser(userId);
         const { subvariables, templateId, templateOrigin, ...habitData } = data;
 
         // If templateId provided, load template and merge with provided data
@@ -62,6 +65,7 @@ export class HabitService {
 
         // Use a transaction to create habit and subvariables together
         const habit = await prisma.$transaction(async (tx) => {
+            await assertTrackerCapacity(tx, userId, { isPro });
             const newHabit = await tx.habit.create({
                 data: {
                     userId,
@@ -122,7 +126,12 @@ export class HabitService {
             throw new Error('Habit not found or access denied');
         }
 
+        const isPro = existing.archived && data.archived === false ? await isProUser(userId) : true;
+
         return await prisma.$transaction(async (tx) => {
+            if (existing.archived && data.archived === false) {
+                await assertTrackerCapacity(tx, userId, { isPro });
+            }
             // Update habit basic fields
             const updateData: Prisma.HabitUpdateInput = {};
             if (data.name !== undefined) updateData.name = data.name;

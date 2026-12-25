@@ -98,6 +98,7 @@ model User {
   planChangedAt DateTime?
   aiConsent Boolean @default(false)
   aiConsentAt DateTime?
+  aiLastExplanationAt DateTime?
   aiUsage AiDailyUsage[]
   connectCodes ConnectCode[]
   id        String   @id @default(cuid())

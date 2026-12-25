@@ -24,6 +24,7 @@ export const migrationPaths = [
   '20261203030000_timeline_share',
   '20261206010000_medication_dose_supply_consumed',
   '20261207120000_perf_missing_indexes',
+  '20261224000000_ai_last_explanation',
 ].map(name => `prisma/migrations/${name}/migration.sql`);
 export const serverOnly = [
   'User', 'Habit', 'HabitEntry', 'Subvariable', 'SubvariableEntry', 'Experiment',

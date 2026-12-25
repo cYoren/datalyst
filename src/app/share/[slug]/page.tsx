@@ -17,6 +17,7 @@ import { publicEffectSize } from '@/stats/public-effect';
 import { resultCard } from '@/lib/result-card';
 import { frozenPublicOutcomes, inclusiveStudyEnd } from '@/services/public-outcomes';
 import { getI18n } from '@/i18n/server';
+import { isProUser } from '@/lib/billing/entitlement.server';
 
 interface PageProps {
     params: Promise<{ slug: string }>;
@@ -80,6 +81,7 @@ export default async function SharePage({ params }: PageProps) {
     if (!experiment || !experiment.isPublic) {
         notFound();
     }
+    const isPro = await isProUser(experiment.userId);
 
     const dependentSub = experiment.dependent.subvariables[0];
     let frozen: ReturnType<typeof frozenPublicOutcomes>;
@@ -260,7 +262,9 @@ export default async function SharePage({ params }: PageProps) {
 
                 {/* Footer */}
                 <div className="text-center text-sm text-[var(--color-text-secondary)]">
-                    <p>{t('share.footer.trackedWith')} <a href="https://datalyst.one" className="text-[var(--color-violet)] hover:underline">Datalyst</a></p>
+                    {!isPro && (
+                        <p>{t('share.footer.trackedWith')} <a href="https://datalyst.one" className="text-[var(--color-violet)] hover:underline">Datalyst</a></p>
+                    )}
                     <p className="text-xs mt-1">
                         {experiment.startDate} → {experiment.endDate}
                     </p>

@@ -4,6 +4,7 @@ import { updateHabitSchema } from '@/lib/validations';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { idParamsSchema } from '@/lib/api-schemas';
 import { invalidInputResponse, parseJsonBody, parseRouteParams } from '@/lib/api-validation';
+import { ServiceError } from '@/lib/error-utils';
 
 export async function GET(
     _request: Request,
@@ -47,7 +48,10 @@ export async function PATCH(
 
         const habit = await HabitService.updateHabit(user.id, id, body);
         return NextResponse.json(habit);
-    } catch {
+    } catch (error) {
+        if (error instanceof ServiceError) {
+            return NextResponse.json({ error: error.message }, { status: error.status });
+        }
         return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
     }
 }

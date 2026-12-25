@@ -16,6 +16,8 @@ import type { z } from 'zod';
 import type { experimentFormSchema } from '@/lib/validations';
 import { updateExperimentWithLock } from '@/services/attestation.service';
 import { hashExperimentData } from '@/lib/crypto/eas';
+import { isProUser } from '@/lib/billing/entitlement.server';
+import { assertExperimentCapacity } from '@/lib/billing/caps.server';
 
 interface AssignmentRecord {
     date: string;
@@ -89,8 +91,9 @@ export async function listExperiments(userId: string, status?: ExperimentStatus 
 export async function createExperiment(userId: string, data: ExperimentFormInput) {
     if (!['PLANNING', 'ACTIVE'].includes(data.status)) throw new ServiceError('New experiments must start in planning or active status', 400);
 
-    // No plan gate: the consumer app is free everywhere (`PRODUCT.md` → Money), so an account
-    // can run as many experiments in parallel as it likes.
+    // Free accounts get one ongoing Lab experiment; Pro has no cap.
+    const isPro = await isProUser(userId);
+
     const totalDays = Math.round((new Date(data.endDate).getTime() - new Date(data.startDate).getTime()) / 86_400_000) + 1;
     if (!Number.isFinite(totalDays) || totalDays < 8 || totalDays > 366) throw new ServiceError('Experiment duration must be 8 to 366 days', 400);
 
@@ -108,6 +111,7 @@ export async function createExperiment(userId: string, data: ExperimentFormInput
     }
 
     const experiment = await prisma.$transaction(async tx => {
+        await assertExperimentCapacity(tx, userId, { isPro });
         const created = await tx.experiment.create({
             data: {
                 userId,

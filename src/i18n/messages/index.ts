@@ -22,6 +22,7 @@ import native from './native';
 import studiesSetup from './studies-setup';
 import studiesParticipant from './studies-participant';
 import onboarding from './onboarding';
+import pro from './pro';
 import settings from './settings';
 import share from './share';
 import type { AreaMessages, Messages } from './types';
@@ -41,6 +42,7 @@ const areas: AreaMessages[] = [
   levels,
   medications,
   onboarding,
+  pro,
   about,
   conditions,
   share,

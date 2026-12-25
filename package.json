@@ -39,6 +39,8 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@radix-ui/react-slot": "^1.5.3",
+    "@revenuecat/purchases-capacitor": "^15.4.0",
+    "@revenuecat/purchases-js": "^1.84.1",
     "@sentry/nextjs": "^11.27.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",

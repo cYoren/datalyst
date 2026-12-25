@@ -10,6 +10,7 @@ import { prisma } from '@/lib/prisma';
 import { publicEffectSize } from '@/stats/public-effect';
 import { frozenPublicOutcomes, inclusiveStudyEnd } from '@/services/public-outcomes';
 import { resultCard } from '@/lib/result-card';
+import { isProUser } from '@/lib/billing/entitlement.server';
 
 export const runtime = 'nodejs';
 
@@ -43,6 +44,7 @@ export async function GET(request: Request, { params }: RouteParams) {
     if (!experiment || !experiment.isPublic) {
         return new Response('Not found', { status: 404 });
     }
+    const isPro = await isProUser(experiment.userId);
 
     const dependentSub = experiment.dependent.subvariables[0];
     let frozen: ReturnType<typeof frozenPublicOutcomes>;
@@ -164,19 +166,21 @@ export async function GET(request: Request, { params }: RouteParams) {
                     </div>
                 )}
 
-                <div
-                    style={{
-                        position: 'absolute',
-                        bottom: 32,
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        color: '#64748b',
-                        fontSize: 18,
-                    }}
-                >
-                    <span>Datalyst · datalyst.one</span>
-                </div>
+                {!isPro && (
+                    <div
+                        style={{
+                            position: 'absolute',
+                            bottom: 32,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            color: '#64748b',
+                            fontSize: 18,
+                        }}
+                    >
+                        <span>Datalyst · datalyst.one</span>
+                    </div>
+                )}
             </div>
         ),
         {
