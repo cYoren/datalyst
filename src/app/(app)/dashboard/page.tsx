@@ -194,6 +194,7 @@ export default function DashboardPage() {
     };
 
     const dismissCorrelationModal = () => {
+        setShareIncludeNames(false);
         if (correlationModal === 'celebration') {
             setCorrelationModal(paywallEligible() ? 'paywall' : null);
             return;
@@ -433,7 +434,7 @@ export default function DashboardPage() {
                     <SectionLabel
                         index={3}
                         id="consistency-heading"
-                        aside={stats.totalLoggingDays > 0 ? <ShareResultButton kind="streak" variant="ghost" showStatus={false} /> : undefined}
+                        aside={(stats.currentStreak ?? 0) > 0 ? <ShareResultButton kind="streak" variant="ghost" showStatus={false} /> : undefined}
                     >
                         {t('dashboard.consistency.title')}
                     </SectionLabel>

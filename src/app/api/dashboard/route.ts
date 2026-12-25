@@ -28,6 +28,7 @@ export async function GET() {
             dailyProgress,
             weeklySummary,
             totalLoggingDays,
+            currentStreak,
             user,
             cachedInsights,
             readiness,
@@ -37,6 +38,7 @@ export async function GET() {
             DashboardService.getDailyProgress(userId),
             DashboardService.getWeeklySummary(userId),
             DashboardService.getTotalLoggingDays(userId),
+            DashboardService.calculateUserStreak(userId),
             prisma.user.findUnique({
                 where: { id: userId },
                 select: { email: true, name: true }
@@ -122,7 +124,8 @@ export async function GET() {
                 weeklyCompletion,
                 dailyProgress,
                 weeklySummary,
-                totalLoggingDays
+                totalLoggingDays,
+                currentStreak
             },
             insights,
             readiness,

@@ -17,6 +17,7 @@ import { ConnectedAppsSection } from '@/components/settings/ConnectedAppsSection
 import { CloudCard } from '@/components/settings/CloudCard';
 import { ConnectAiCard } from '@/components/settings/ConnectAiCard';
 import { DataInventoryCard } from '@/components/settings/DataInventoryCard';
+import { ShareCardsPanel } from '@/components/share/ShareCardsPanel';
 import { LanguageCard } from '@/components/settings/LanguageCard';
 import { ServerConfigCard } from '@/components/settings/ServerConfigCard';
 import { AiConsentToggle } from '@/components/settings/AiConsentToggle';
@@ -362,6 +363,8 @@ export default function SettingsPage() {
                 </Button>
                 <DataInventoryCard />
             </Card>
+
+            <ShareCardsPanel />
 
             <AiInsightsPanel />
 
