@@ -45,6 +45,14 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        source: '/share/card/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate, max-age=0' },
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
+      {
         // Public condition guides and published study reports can be cached at the edge while
         // still varying on language/cookie when the visitor switches locale.
         source: '/conditions/:path*',
@@ -63,7 +71,7 @@ const nextConfig: NextConfig = {
       {
         // Default safety net: private user API responses never enter shared caches.
         // Public API endpoints (/api/openapi.json, /api/v1/protocols) explicitly opt in.
-        source: '/api/((?!openapi\\.json|v1/protocols).*)',
+        source: '/api/((?!openapi\\.json|v1/protocols|og/card/).*)',
         headers: [
           { key: 'Cache-Control', value: 'private, no-store' },
         ],

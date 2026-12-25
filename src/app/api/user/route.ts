@@ -7,6 +7,7 @@ import { deleteAccountRecords } from '@/services/account.service';
 import { userDeleteSchema, userPatchSchema } from '@/lib/api-schemas';
 import { invalidInputResponse, parseJsonBody } from '@/lib/api-validation';
 import { revokeOpenTimelineShares } from '@/services/timeline-share.service';
+import { revokeOpenShareCards } from '@/services/share-card.service';
 
 export async function GET() {
     try {
@@ -102,6 +103,7 @@ export async function PATCH(request: NextRequest) {
             });
             if (withdrawingConsent && !updated.healthDataConsent) {
                 await revokeOpenTimelineShares(user.id, new Date(), tx);
+                await revokeOpenShareCards(user.id, new Date(), tx);
             }
             return updated;
         });

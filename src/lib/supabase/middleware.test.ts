@@ -17,7 +17,7 @@ describe('anonymous shared results routing', () => {
         expect(response.status).toBe(200);
         expect(response.headers.get('location')).toBeNull();
     });
-    it.each(['/share/timeline/synthetic-token'])('allows %s without a session, because the token is the credential', async path => {
+    it.each(['/share/timeline/synthetic-token', '/share/card/synthetic-token', '/api/og/card/synthetic-token'])('allows %s without a session, because the token is the credential', async path => {
         const response = await updateSession(new NextRequest(`http://localhost${path}`));
         expect(response.status).toBe(200);
         expect(response.headers.get('location')).toBeNull();

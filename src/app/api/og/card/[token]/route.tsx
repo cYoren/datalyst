@@ -7,8 +7,10 @@
 
 import { ImageResponse } from 'next/og';
 import { shareCardView } from '@/lib/share-card';
-import { findPublicShareCard } from '@/services/share-card.service';
+import { allowPublicShareCardRead, findPublicShareCard } from '@/services/share-card.service';
+import { callerAddress, hashShareToken, isShareToken } from '@/lib/timeline-share';
 import { getI18n } from '@/i18n/server';
+import { canonicalUrl } from '@/lib/brand';
 
 export const runtime = 'nodejs';
 
@@ -16,10 +18,33 @@ interface RouteParams {
     params: Promise<{ token: string }>;
 }
 
-export async function GET(_request: Request, { params }: RouteParams) {
+const NOINDEX = { 'X-Robots-Tag': 'noindex, nofollow, noarchive' };
+
+export async function GET(request: Request, { params }: RouteParams) {
     const { token } = await params;
+    if (!isShareToken(token)) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', ...NOINDEX } });
+
+    if (!(await allowPublicShareCardRead(callerAddress(request.headers)))) {
+        return new Response('Too many requests', {
+            status: 429,
+            headers: { 'Cache-Control': 'no-store', 'Retry-After': '60', ...NOINDEX },
+        });
+    }
+
     const card = await findPublicShareCard(token);
-    if (!card) return new Response('Not found', { status: 404 });
+    if (!card) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', ...NOINDEX } });
+
+    // Short public caching with conditional validation: a revalidation checks the row again,
+    // so revoked, expired or consent-withdrawn cards turn into 404 instead of a stale image.
+    const etag = `"${hashShareToken(token).slice(0, 16)}-${card.createdAt.getTime()}"`;
+    const cacheHeaders = {
+        'Cache-Control': 'public, max-age=0, s-maxage=60, must-revalidate',
+        ETag: etag,
+        ...NOINDEX,
+    };
+    if (request.headers.get('if-none-match') === etag) {
+        return new Response(null, { status: 304, headers: cacheHeaders });
+    }
 
     const { t } = await getI18n();
     const view = shareCardView(card.payload, t);
@@ -85,14 +110,14 @@ export async function GET(_request: Request, { params }: RouteParams) {
                         fontSize: 18,
                     }}
                 >
-                    <span>{`Datalyst · ${t('share.cta.trackFree')} · datalyst.one`}</span>
+                    <span>{`Datalyst · ${t('share.cta.trackFree')} · ${canonicalUrl('/').replace(/^https?:\/\//, '')}`}</span>
                 </div>
             </div>
         ),
         {
             width: 1200,
             height: 630,
-            headers: { 'Cache-Control': 'no-store, private' },
+            headers: cacheHeaders,
         }
     );
 }

@@ -131,8 +131,10 @@ export async function updateSession(request: NextRequest) {
         || request.nextUrl.pathname === '/conditions'
         || request.nextUrl.pathname.startsWith('/conditions/')
         || /^\/(?:share|api\/og)\/[^/]+$/.test(request.nextUrl.pathname)
-        // A shared timeline carries its own token: the clinician has no account here, so this
-        // path is reachable without a session and the page itself decides what the token may read.
+        // A shared timeline or result card carries its own token: the reader has no account
+        // here, so these paths are reachable without a session and the page itself decides
+        // what the token may read.
+        || /^\/(?:share\/card|api\/og\/card)\/[^/]+$/.test(request.nextUrl.pathname)
         || /^\/share\/timeline\/[^/]+$/.test(request.nextUrl.pathname)
     const isPublicDiscoveryPage = request.nextUrl.pathname.startsWith('/.well-known/') ||
         publicDiscoveryPaths.includes(request.nextUrl.pathname)

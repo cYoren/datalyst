@@ -36,9 +36,12 @@ export type CorrelationSharePayload = z.infer<typeof correlationPayloadSchema>;
 export type StreakSharePayload = z.infer<typeof streakPayloadSchema>;
 export type ShareCardPayload = z.infer<typeof shareCardPayloadSchema>;
 
+export const shareCardExpiryDays = [7, 14, 30] as const;
+
 export const shareCardInput = z.object({
     kind: z.enum(shareCardKinds),
     includeNames: z.boolean().default(false),
+    expiresInDays: z.union([z.literal(7), z.literal(14), z.literal(30)]).default(30),
 }).strict();
 
 export type ShareCardInput = z.infer<typeof shareCardInput>;

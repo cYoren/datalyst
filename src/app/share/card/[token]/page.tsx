@@ -3,33 +3,36 @@
  *
  * The token in the path is the only credential and reveals nothing about the finding.
  * The page title is generic; the body shows only the summary the owner chose to share.
+ * Like a shared timeline, the page is private to whoever has the link: no index, no cache.
  */
 
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { Flame, Sparkles } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { ShareCta } from '@/components/share/ShareCta';
 import { canonicalUrl } from '@/lib/brand';
 import { shareCardView } from '@/lib/share-card';
-import { findPublicShareCard, readPublicShareCard } from '@/services/share-card.service';
+import { callerAddress, isShareToken } from '@/lib/timeline-share';
+import { allowPublicShareCardRead, readPublicShareCard } from '@/services/share-card.service';
 import { getI18n } from '@/i18n/server';
 
 interface PageProps {
     params: Promise<{ token: string }>;
 }
 
+export const dynamic = 'force-dynamic';
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
     const { token } = await params;
     const { t } = await getI18n();
-    const card = await findPublicShareCard(token);
-    if (!card) return { title: t('share.card.meta.title') };
-
     const appUrl = canonicalUrl('/');
     const ogImage = `${appUrl}/api/og/card/${token}`;
     return {
         title: t('share.card.meta.title'),
         description: t('share.card.meta.description'),
+        robots: { index: false, follow: false, nocache: true },
         alternates: { canonical: canonicalUrl(`/share/card/${token}`) },
         openGraph: {
             title: t('share.card.meta.title'),
@@ -49,6 +52,27 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function ShareCardPage({ params }: PageProps) {
     const { token } = await params;
     const { t } = await getI18n();
+
+    // A path that cannot be one of our tokens is answered before it is counted, so a scanner
+    // cannot spend a real visitor's allowance or fill the counter table with garbage.
+    if (!isShareToken(token)) notFound();
+
+    let address = 'unknown';
+    try {
+        address = callerAddress(await headers());
+    } catch {
+        // No request scope: the limiter still counts the fallback bucket.
+    }
+
+    if (!(await allowPublicShareCardRead(address))) {
+        return (
+            <main className="mx-auto min-h-dvh max-w-2xl space-y-3 pt-[calc(3rem+env(safe-area-inset-top))] pb-[calc(3rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+                <h1 className="text-2xl font-semibold text-[var(--color-text-primary)]">{t('share.card.limitedTitle')}</h1>
+                <p className="text-[var(--color-text-secondary)]">{t('share.card.limitedBody')}</p>
+            </main>
+        );
+    }
+
     const card = await readPublicShareCard(token);
     if (!card) notFound();
 

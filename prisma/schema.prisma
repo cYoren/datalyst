@@ -283,11 +283,16 @@ model ShareCard {
   /// Small summary snapshot chosen at creation time.
   payload     Json
   createdAt   DateTime @default(now())
+  /// At most 30 days after creation, whatever the person picked.
+  expiresAt   DateTime
+  revokedAt   DateTime?
   lastViewedAt DateTime?
   viewCount   Int      @default(0)
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt])
+  @@index([expiresAt])
+  @@index([revokedAt])
 }
 
 // Cache for expensive insight calculations

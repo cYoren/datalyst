@@ -10,12 +10,16 @@ CREATE TABLE IF NOT EXISTS "ShareCard" (
   "kind" TEXT NOT NULL,
   "payload" JSONB NOT NULL,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "expiresAt" TIMESTAMP(3) NOT NULL,
+  "revokedAt" TIMESTAMP(3),
   "lastViewedAt" TIMESTAMP(3),
   "viewCount" INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS "ShareCard_tokenHash_key" ON "ShareCard"("tokenHash");
 CREATE INDEX IF NOT EXISTS "ShareCard_userId_createdAt_idx" ON "ShareCard"("userId", "createdAt");
+CREATE INDEX IF NOT EXISTS "ShareCard_expiresAt_idx" ON "ShareCard"("expiresAt");
+CREATE INDEX IF NOT EXISTS "ShareCard_revokedAt_idx" ON "ShareCard"("revokedAt");
 
 DO $$ BEGIN
   ALTER TABLE "ShareCard" ADD CONSTRAINT "ShareCard_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;

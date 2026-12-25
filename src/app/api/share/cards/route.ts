@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getAuthenticatedUser } from '@/lib/ensure-user';
 import { checkSubjectRateLimit } from '@/lib/rate-limit';
 import { shareCardInput } from '@/lib/share-card';
-import { createShareCard } from '@/services/share-card.service';
+import { createShareCard, listShareCards } from '@/services/share-card.service';
 
 const CREATE_LIMIT = 20;
 
@@ -12,11 +12,23 @@ const response = (body: unknown, status = 200) => NextResponse.json(body, {
     headers: { 'Cache-Control': 'no-store' },
 });
 
+/** GET /api/share/cards: the signed-in owner's cards, never the token or its hash. */
+export async function GET() {
+    try {
+        const user = await getAuthenticatedUser();
+        if (!user) return response({ error: 'unauthorized' }, 401);
+        return response({ cards: await listShareCards(user.id) });
+    } catch {
+        return response({ error: 'unavailable' }, 500);
+    }
+}
+
 /**
  * POST /api/share/cards: create a public share card for the signed-in person.
  *
- * The request chooses only the kind and whether tracker names are included. The summary is
- * built on the server from the owner's own data; raw values and notes never enter the card.
+ * The request chooses only the kind, whether tracker names are included and the expiry.
+ * The summary is built on the server from the owner's own data; raw values and notes never
+ * enter the card.
  */
 export async function POST(request: Request) {
     try {
